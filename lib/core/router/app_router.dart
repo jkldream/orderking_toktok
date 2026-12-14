@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:order_king/features/admin/presentation/admin_employer_view_page.dart';
+import 'package:order_king/features/admin/presentation/admin_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/site_dispatch_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/site_process_schedule_page.dart';
 import 'package:order_king/features/employer/job_register/presentation/job_registration_page.dart';
@@ -29,6 +31,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsPage(),
+      ),
+      // 관리자 — My 맨 아래 '관리자' 행에서 들어갑니다. (숫자 네 자리 잠금)
+      GoRoute(
+        path: '/admin',
+        builder: (context, state) => const AdminPage(),
+      ),
+      // 관리자가 고른 업체 화면 — 읽기 전용
+      GoRoute(
+        path: '/admin/employer/:employerId',
+        builder: (context, state) => AdminEmployerViewPage(
+          employerId: state.pathParameters['employerId']!,
+        ),
       ),
       GoRoute(
         path: '/jobs/register',

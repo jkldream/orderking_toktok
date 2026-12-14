@@ -112,6 +112,17 @@ class MyPage extends ConsumerWidget {
           label: '고객센터',
           detail: '데모',
         ),
+        const SizedBox(height: AppSpacing.sm),
+        const Divider(height: 1),
+        const SizedBox(height: AppSpacing.sm),
+        // 관리자는 탭이 아니라 My 맨 아래 행으로 들어갑니다. (숫자 네 자리 잠금)
+        _menuRow(
+          context,
+          icon: Icons.admin_panel_settings_outlined,
+          label: '관리자',
+          detail: '읽기 전용',
+          onTap: () => context.push('/admin'),
+        ),
         const SizedBox(height: AppSpacing.md),
         Center(
           child: Text('Order King 0.1 · 데모 화면', style: textTheme.bodySmall),

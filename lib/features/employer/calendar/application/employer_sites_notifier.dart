@@ -129,10 +129,10 @@ class EmployerSitesState {
 }
 
 class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
-  EmployerSitesNotifier()
+  EmployerSitesNotifier({List<EmployerSiteMock>? initialSites})
       : super(
           EmployerSitesState(
-            sites: List<EmployerSiteMock>.from(Mocks.sites),
+            sites: List<EmployerSiteMock>.from(initialSites ?? Mocks.sites),
             focusedMonth: DateTime(DateTime.now().year, DateTime.now().month),
             selectedDate: _dateOnly(DateTime.now()),
           ),

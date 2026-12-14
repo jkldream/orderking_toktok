@@ -10,7 +10,10 @@ import 'package:order_king/features/employer/calendar/presentation/widgets/site_
 
 /// 업체 모드 첫 탭 — 스케줄(캘린더 + 현장 카드)
 class EmployerCalendarPage extends ConsumerWidget {
-  const EmployerCalendarPage({super.key});
+  const EmployerCalendarPage({super.key, this.readOnly = false});
+
+  /// 관리자 열람용 — 추가/수정/삭제 버튼을 숨깁니다.
+  final bool readOnly;
 
   Future<void> _confirmDelete(
     BuildContext context,
@@ -64,7 +67,7 @@ class EmployerCalendarPage extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              SiteQuickAddBar(onAdd: notifier.addSite),
+              if (!readOnly) SiteQuickAddBar(onAdd: notifier.addSite),
               const SizedBox(height: AppSpacing.md),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -87,6 +90,7 @@ class EmployerCalendarPage extends ConsumerWidget {
                 ...state.sitesOnSelectedDay.map(
                   (site) => EmployerSiteCard(
                     site: site,
+                    readOnly: readOnly,
                     expanded: state.expandedSiteId == site.id,
                     onToggle: () => notifier.toggleExpanded(site.id),
                     onAddProcess: () =>

@@ -17,11 +17,15 @@ class JobCard extends ConsumerWidget {
     required this.onToggle,
     this.onApply,
     this.afterApply,
+    this.showApply = true,
   });
 
   final JobPostingMock job;
   final bool expanded;
   final VoidCallback onToggle;
+
+  /// 지원하기 버튼을 그릴지 (관리자 읽기 전용에서는 숨김)
+  final bool showApply;
 
   /// 지원하기 — presentation/application이 처리 (카드 UI는 콜백만 호출)
   final VoidCallback? onApply;
@@ -127,6 +131,7 @@ class JobCard extends ConsumerWidget {
                     ? _ExpandedDetail(
                         job: job,
                         onApply: onApply,
+                        showApply: showApply,
                         afterApply: afterApply,
                       )
                     : const SizedBox.shrink(),
@@ -185,11 +190,15 @@ class _ExpandedDetail extends ConsumerWidget {
     required this.job,
     this.onApply,
     this.afterApply,
+    this.showApply = true,
   });
 
   final JobPostingMock job;
   final VoidCallback? onApply;
   final Widget? afterApply;
+
+  /// false면 '지원하기' 버튼을 그리지 않습니다. (관리자 읽기 전용)
+  final bool showApply;
 
   static final _dateFormat = DateFormat('yyyy.MM.dd');
   static final _wonFormat = NumberFormat('#,###');
@@ -273,7 +282,7 @@ class _ExpandedDetail extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: AppSpacing.md),
-          SizedBox(
+          if (showApply) SizedBox(
             width: double.infinity,
             child: ElevatedButton(
               onPressed: onApply,

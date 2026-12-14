@@ -3,7 +3,8 @@ import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
 class JobBoardJobsNotifier extends StateNotifier<List<JobPostingMock>> {
-  JobBoardJobsNotifier() : super(List<JobPostingMock>.from(Mocks.jobPostings));
+  JobBoardJobsNotifier({List<JobPostingMock>? initialJobs})
+      : super(List<JobPostingMock>.from(initialJobs ?? Mocks.jobPostings));
 
   void addJob(JobPostingMock job) {
     state = [job, ...state];

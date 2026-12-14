@@ -19,6 +19,7 @@ class ContactsLedgerPage extends StatefulWidget {
     this.title = '인맥',
     this.emptyMessage = '저장된 인맥이 없습니다.',
     this.note,
+    this.readOnly = false,
   });
 
   /// 장부에 저장된 사람들 (모드마다 출처가 다름)
@@ -29,6 +30,9 @@ class ContactsLedgerPage extends StatefulWidget {
 
   /// 제목 아래 한 줄 안내 (없으면 그리지 않음)
   final String? note;
+
+  /// 관리자 열람용 — 전화 버튼을 숨깁니다.
+  final bool readOnly;
 
   @override
   State<ContactsLedgerPage> createState() => _ContactsLedgerPageState();
@@ -254,22 +258,23 @@ class _ContactsLedgerPageState extends State<ContactsLedgerPage> {
               ],
             ),
           ),
-          IconButton(
-            tooltip: '${c.nickname}에게 전화',
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('${c.nickname} · ${c.phone}')),
-              );
-            },
-            iconSize: 21,
-            color: AppColors.textPrimary,
-            style: IconButton.styleFrom(
-              minimumSize: const Size(46, 46),
-              backgroundColor: AppColors.navyElevated,
-              shape: const CircleBorder(),
+          if (!widget.readOnly)
+            IconButton(
+              tooltip: '${c.nickname}에게 전화',
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('${c.nickname} · ${c.phone}')),
+                );
+              },
+              iconSize: 21,
+              color: AppColors.textPrimary,
+              style: IconButton.styleFrom(
+                minimumSize: const Size(46, 46),
+                backgroundColor: AppColors.navyElevated,
+                shape: const CircleBorder(),
+              ),
+              icon: const Icon(Icons.call_outlined),
             ),
-            icon: const Icon(Icons.call_outlined),
-          ),
         ],
       ),
     );

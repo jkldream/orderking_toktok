@@ -11,7 +11,10 @@ import 'package:order_king/shared/widgets/ok_section_header.dart';
 
 /// 공통 모드 — 구인공고 (목업 + 필터/아코디언 상호작용)
 class JobBoardPage extends ConsumerWidget {
-  const JobBoardPage({super.key});
+  const JobBoardPage({super.key, this.readOnly = false});
+
+  /// 관리자 열람용 — 필터바와 지원하기 버튼을 숨깁니다.
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -22,16 +25,18 @@ class JobBoardPage extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        OkFilterBar(
-          filter: filter,
-          tradeOptions: Mocks.tradeOptions,
-          regionOptions: Mocks.regionOptions,
-          onChanged: (next) =>
-              ref.read(jobBoardFilterProvider.notifier).update(next),
-        ),
+        if (!readOnly)
+          OkFilterBar(
+            filter: filter,
+            tradeOptions: Mocks.tradeOptions,
+            regionOptions: Mocks.regionOptions,
+            onChanged: (next) =>
+                ref.read(jobBoardFilterProvider.notifier).update(next),
+          ),
         OkSectionHeader(
           title: '구인공고 ${jobs.length}건',
-          actionLabel: filter.trade != null || filter.region != null
+          actionLabel: !readOnly &&
+                  (filter.trade != null || filter.region != null)
               ? '필터 초기화'
               : null,
           onAction: () => ref
@@ -67,13 +72,17 @@ class JobBoardPage extends ConsumerWidget {
                         ref.read(expandedJobIdProvider.notifier).state =
                             expanded ? null : job.id;
                       },
-                      onApply: () {
-                        final message = applyToJobPending(job.id);
-                        ScaffoldMessenger.of(
-                          context,
-                        ).showSnackBar(SnackBar(content: Text(message)));
-                      },
-                      afterApply: expanded
+                      onApply: readOnly
+                          ? null
+                          : () {
+                              final message = applyToJobPending(job.id);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(message)),
+                              );
+                            },
+                      showApply: !readOnly,
+                      // 관리자 읽기 전용에서는 '현장 한마디' 입력도 숨긴다.
+                      afterApply: expanded && !readOnly
                           ? SiteCommentSection(jobId: job.id)
                           : null,
                     );

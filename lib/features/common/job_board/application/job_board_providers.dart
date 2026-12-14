@@ -6,8 +6,8 @@ export 'package:order_king/core/mocks/demo_data.dart' show Mocks;
 
 final jobBoardFilterProvider =
     StateNotifierProvider<JobBoardFilterNotifier, JobBoardFilter>((ref) {
-  return JobBoardFilterNotifier();
-});
+      return JobBoardFilterNotifier();
+    });
 
 class JobBoardFilterNotifier extends StateNotifier<JobBoardFilter> {
   JobBoardFilterNotifier() : super(const JobBoardFilter());
@@ -28,26 +28,32 @@ String applyToJobPending(String jobId) {
   return jobApplyPendingMessage;
 }
 
-final filteredJobsProvider = Provider<List<JobPostingMock>>((ref) {
-  final filter = ref.watch(jobBoardFilterProvider);
-  var list = List<JobPostingMock>.from(ref.watch(jobBoardJobsProvider));
+/// [jobBoardJobsProvider]를 읽으므로, 관리자 읽기 전용 화면처럼 하위
+/// ProviderScope에서 공고 목록을 바꿔 끼울 때 이 화면의 필터도 함께 따라오도록
+/// dependencies에 적어 둡니다.
+final filteredJobsProvider = Provider<List<JobPostingMock>>(
+  dependencies: [jobBoardJobsProvider, jobBoardFilterProvider],
+  (ref) {
+    final filter = ref.watch(jobBoardFilterProvider);
+    var list = List<JobPostingMock>.from(ref.watch(jobBoardJobsProvider));
 
-  if (filter.trade != null) {
-    list = list.where((j) => j.tradeName == filter.trade).toList();
-  }
-  if (filter.region != null) {
-    list = list.where((j) => j.region == filter.region).toList();
-  }
-  if (filter.skillLevel != null) {
-    final level = filter.skillLevel!;
-    list = list.where((j) => _jobMatchesSkillLevel(j, level)).toList();
-  }
+    if (filter.trade != null) {
+      list = list.where((j) => j.tradeName == filter.trade).toList();
+    }
+    if (filter.region != null) {
+      list = list.where((j) => j.region == filter.region).toList();
+    }
+    if (filter.skillLevel != null) {
+      final level = filter.skillLevel!;
+      list = list.where((j) => _jobMatchesSkillLevel(j, level)).toList();
+    }
 
-  // 기본 정렬: 최신(근무 시작일 내림차순)
-  list.sort((a, b) => b.workStartDate.compareTo(a.workStartDate));
+    // 기본 정렬: 최신(근무 시작일 내림차순)
+    list.sort((a, b) => b.workStartDate.compareTo(a.workStartDate));
 
-  return list;
-});
+    return list;
+  },
+);
 
 bool _jobMatchesSkillLevel(JobPostingMock job, SkillLevel level) {
   final grades = job.effectiveGradeRequirements

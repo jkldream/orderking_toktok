@@ -20,10 +20,14 @@ class EmployerSiteCard extends StatelessWidget {
     required this.onUpdate,
     required this.onColorChange,
     required this.onDelete,
+    this.readOnly = false,
   });
 
   final EmployerSiteMock site;
   final bool expanded;
+
+  /// 관리자 열람용 — 수정·공정추가·인력배치·삭제 버튼을 숨깁니다.
+  final bool readOnly;
   final VoidCallback onToggle;
   final VoidCallback onAddProcess;
   final VoidCallback onDispatch;
@@ -104,16 +108,18 @@ class EmployerSiteCard extends StatelessWidget {
                       ),
                     ),
                     GestureDetector(
-                      onTap: () => _openEditSheet(context),
+                      onTap: readOnly ? null : () => _openEditSheet(context),
                       behavior: HitTestBehavior.opaque,
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.xxs),
-                        child: Icon(
-                          Icons.edit_outlined,
-                          size: AppSpacing.iconMd,
-                          color: AppColors.gold,
-                        ),
-                      ),
+                      child: readOnly
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: const EdgeInsets.all(AppSpacing.xxs),
+                              child: Icon(
+                                Icons.edit_outlined,
+                                size: AppSpacing.iconMd,
+                                color: AppColors.gold,
+                              ),
+                            ),
                     ),
                     const SizedBox(width: AppSpacing.xxs),
                     OkChip(label: site.lifecycleBadge),
@@ -138,6 +144,7 @@ class EmployerSiteCard extends StatelessWidget {
                   child: expanded
                       ? _MiniDashboard(
                           site: site,
+                          readOnly: readOnly,
                           onAddProcess: onAddProcess,
                           onDispatch: onDispatch,
                           wonFormat: _won,
@@ -186,9 +193,11 @@ class _MiniDashboard extends StatelessWidget {
     required this.onAddProcess,
     required this.onDispatch,
     required this.wonFormat,
+    this.readOnly = false,
   });
 
   final EmployerSiteMock site;
+  final bool readOnly;
   final VoidCallback onAddProcess;
   final VoidCallback onDispatch;
   final NumberFormat wonFormat;
@@ -215,8 +224,8 @@ class _MiniDashboard extends StatelessWidget {
         children: [
           const Divider(),
           const SizedBox(height: AppSpacing.sm),
-          // 1. 액션
-          Row(
+          // 1. 액션 — 관리자 열람에서는 버튼을 숨긴다.
+          if (!readOnly) Row(
             children: [
               Expanded(
                 child: OutlinedButton(
