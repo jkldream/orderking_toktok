@@ -15,11 +15,15 @@ import 'package:order_king/shared/providers/nav_provider.dart';
 import 'package:order_king/shared/widgets/app_header.dart';
 import 'package:order_king/shared/widgets/ok_fab.dart';
 
-/// 다섯 메뉴를 좌우 스와이프로 넘기는 홈.
+/// 모드별 메뉴를 좌우 스와이프로 넘기는 홈.
 ///
+/// - 업체 모드: 스케줄 · 구인 · 인맥 · My (네 개)
+/// - 기술자 모드: 스케줄 · 구인 · 인맥 · 팀 · My (다섯 개)
 /// - 스와이프: [PageView]가 메뉴를 넘깁니다. (달력 안에서 밀어도 같습니다)
 /// - 탭: 아래 탭바가 같은 [PageController]를 움직입니다.
 /// - 월 이동은 달력 상단 ‹ › 버튼만 씁니다. (달력은 가로 제스처를 잡지 않음)
+/// - 모드를 바꾸면 메뉴 개수가 달라지므로, 보던 메뉴 이름을 따라 옮기고
+///   페이지 컨트롤러를 새 자리로 곧장 맞춥니다.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
@@ -31,39 +35,78 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   late final PageController _controller =
       PageController(initialPage: ref.read(navIndexProvider));
 
+  /// 모드 전환 중에는 탭 애니메이션 대신 그 자리로 곧장 옮깁니다.
+  bool _snapInsteadOfAnimate = false;
+
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
 
+  /// 모드에 맞는 화면 목록 — 순서는 [homeMenusFor]와 같아야 합니다.
   List<Widget> _pages(AppMode mode) {
     final isWorker = mode == AppMode.worker;
     return [
       isWorker ? const WorkerDashboardPage() : const EmployerCalendarPage(),
       const JobBoardPage(),
       isWorker ? const WorkerContactsPage() : const EmployerContactsPage(),
-      const TeamManagementPage(),
+      if (isWorker) const TeamManagementPage(),
       const MyPage(),
     ];
   }
 
+  /// 모드가 바뀌었을 때: 보던 메뉴 이름을 새 목록에서 찾아 자리를 옮깁니다.
+  /// (없으면 같은 번호, 그것도 넘치면 마지막 메뉴)
+  void _onModeChanged(AppMode previous, AppMode next) {
+    final oldMenus = homeMenusFor(previous);
+    final newMenus = homeMenusFor(next);
+    final oldIndex = ref.read(navIndexProvider).clamp(0, oldMenus.length - 1);
+    final label = oldMenus[oldIndex].label;
+    final found = newMenus.indexWhere((menu) => menu.label == label);
+    final target = found >= 0
+        ? found
+        : oldIndex.clamp(0, newMenus.length - 1);
+
+    _snapInsteadOfAnimate = true;
+    ref.read(navIndexProvider.notifier).syncTo(target);
+    _snapInsteadOfAnimate = false;
+
+    // 새 메뉴 목록으로 다시 그려진 다음 프레임에 페이지를 맞춥니다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_controller.hasClients) return;
+      final current = _controller.page?.round();
+      if (current == target) return;
+      _controller.jumpToPage(target);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    // 모드 전환 → 메뉴 개수가 달라지므로 인덱스·페이지를 다시 맞춘다.
+    ref.listen<AppMode>(modeProvider, (previous, next) {
+      if (previous == null || previous == next) return;
+      _onModeChanged(previous, next);
+    });
+
     // 탭에서 온 이동 → 페이지 애니메이션
     ref.listen<int>(navIndexProvider, (previous, next) {
+      if (_snapInsteadOfAnimate) return;
       if (!_controller.hasClients) return;
+      final menus = homeMenusFor(ref.read(modeProvider));
+      final target = next.clamp(0, menus.length - 1);
       final current = _controller.page?.round() ?? _controller.initialPage;
-      if (current == next) return;
+      if (current == target) return;
       _controller.animateToPage(
-        next,
+        target,
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
       );
     });
 
-    final index = ref.watch(navIndexProvider);
     final mode = ref.watch(modeProvider);
+    final menus = homeMenusFor(mode);
+    final index = ref.watch(navIndexProvider).clamp(0, menus.length - 1);
 
     return Scaffold(
       backgroundColor: AppColors.darkNavy,
@@ -90,7 +133,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         onDestinationSelected: (i) =>
             ref.read(navIndexProvider.notifier).select(i),
         destinations: [
-          for (final menu in homeMenus)
+          for (final menu in menus)
             NavigationDestination(
               icon: Icon(menu.icon),
               selectedIcon: Icon(menu.activeIcon),
@@ -98,7 +141,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             ),
         ],
       ),
-      floatingActionButton: index == 1
+      // 구인공고 등록은 업체 모드에만 있습니다.
+      floatingActionButton: mode == AppMode.order && index == 1
           ? OkFab(
               label: '구인공고 추가',
               onPressed: () => context.push('/jobs/register'),

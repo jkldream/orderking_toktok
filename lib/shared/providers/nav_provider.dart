@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:order_king/core/constants/app_mode.dart';
 
-/// 아래 메뉴 5개 — 좌우 스와이프와 탭이 같은 순서를 씁니다.
+/// 아래 메뉴 하나 — 좌우 스와이프와 탭이 같은 순서를 씁니다.
 class HomeMenu {
   const HomeMenu({
     required this.label,
@@ -14,7 +15,32 @@ class HomeMenu {
   final IconData activeIcon;
 }
 
-const homeMenus = <HomeMenu>[
+/// 업체 모드 아래 메뉴 네 개 — 팀은 업체 모드에 없습니다.
+const employerMenus = <HomeMenu>[
+  HomeMenu(
+    label: '스케줄',
+    icon: Icons.calendar_month_outlined,
+    activeIcon: Icons.calendar_month,
+  ),
+  HomeMenu(
+    label: '구인',
+    icon: Icons.work_outline_rounded,
+    activeIcon: Icons.work_rounded,
+  ),
+  HomeMenu(
+    label: '인맥',
+    icon: Icons.people_outline_rounded,
+    activeIcon: Icons.people_rounded,
+  ),
+  HomeMenu(
+    label: 'My',
+    icon: Icons.person_outline_rounded,
+    activeIcon: Icons.person_rounded,
+  ),
+];
+
+/// 기술자 모드 아래 메뉴 다섯 개 — 팀(팀 정산)은 기술자 모드에 있습니다.
+const workerMenus = <HomeMenu>[
   HomeMenu(
     label: '스케줄',
     icon: Icons.calendar_month_outlined,
@@ -42,7 +68,13 @@ const homeMenus = <HomeMenu>[
   ),
 ];
 
-/// 지금 보고 있는 메뉴 번호.
+/// 모드마다 메뉴 개수가 다릅니다. (2026-12-15 형님 확정: 업체=스케줄·구인·인맥·My,
+/// 팀은 기술자 모드로 이동)
+List<HomeMenu> homeMenusFor(AppMode mode) =>
+    mode == AppMode.worker ? workerMenus : employerMenus;
+
+/// 지금 보고 있는 메뉴 번호. 메뉴 목록은 모드에 따라 달라지므로
+/// 범위를 넘는지 확인하는 일은 화면([homeMenusFor]를 아는 쪽)이 맡습니다.
 final navIndexProvider = StateNotifierProvider<NavIndexNotifier, int>((ref) {
   return NavIndexNotifier();
 });
@@ -52,13 +84,14 @@ class NavIndexNotifier extends StateNotifier<int> {
 
   /// 탭·버튼으로 고를 때
   void select(int index) {
-    final next = index.clamp(0, homeMenus.length - 1);
+    final next = index < 0 ? 0 : index;
     if (next != state) state = next;
   }
 
   /// 스와이프로 넘어왔을 때 — 같은 값이면 다시 그리지 않습니다.
-  void fromSwipe(int index) {
-    final next = index.clamp(0, homeMenus.length - 1);
-    if (next != state) state = next;
-  }
+  void fromSwipe(int index) => select(index);
+
+  /// 모드가 바뀌어 메뉴 목록이 달라졌을 때, 값만 새 자리로 옮깁니다.
+  /// (화면 이동은 부르는 쪽이 직접 맞춥니다)
+  void syncTo(int index) => select(index);
 }
