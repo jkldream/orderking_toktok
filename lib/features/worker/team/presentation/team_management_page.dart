@@ -314,19 +314,6 @@ class TeamManagementPage extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (member.membership.canBeRemoved)
-                IconButton(
-                  tooltip: '${member.name} 팀에서 내보내기',
-                  onPressed: onRemove,
-                  iconSize: AppSpacing.iconMd,
-                  color: AppColors.textSecondary,
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size(36, 36),
-                    padding: EdgeInsets.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  icon: const Icon(Icons.person_remove_outlined),
-                ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -389,6 +376,30 @@ class TeamManagementPage extends ConsumerWidget {
                   ),
                 ),
               ],
+            ),
+            // 팀장 동작 자리 — 확인 시트까지 (2026-12-15: 팀원은 언제든 나갈 수 있고,
+            // 팀장은 언제든 내보낼 수 있음)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: onRemove,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textTertiary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                  ),
+                  minimumSize: const Size(0, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: const Icon(
+                  Icons.person_remove_outlined,
+                  size: AppSpacing.iconSm,
+                ),
+                label: const Text(
+                  '팀에서 내보내기',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
             ),
           ] else
             Text(
