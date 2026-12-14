@@ -121,6 +121,20 @@ void main() {
     );
     expect(find.text('세무 증빙'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    // 기술자 My(다섯 번째)에서 업체로 — 메뉴가 하나 줄어도 인덱스가 넘치지 않는다.
+    await switchMode(tester, '기술자');
+    await tester.tap(navLabel('My'));
+    await tester.pumpAndSettle();
+    expect(find.text('안심 서류'), findsOneWidget);
+
+    await switchMode(tester, '업체');
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      3,
+    );
+    expect(find.text('세무 증빙'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('달력 위를 가로로 밀면 다음 메뉴로 넘어간다', (tester) async {
