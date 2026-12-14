@@ -362,6 +362,31 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
         ? null
         : Mocks.adminRegionByCode(filterCode);
 
+    // 데모 스위치를 끄면(kUseMockData = false) 화면은 빈 상태로 떨어집니다.
+    if (Mocks.adminEmployers.isEmpty && Mocks.adminRegions.isEmpty) {
+      return Scaffold(
+        backgroundColor: AppColors.darkNavy,
+        appBar: AppBar(
+          backgroundColor: AppColors.navySurface,
+          foregroundColor: AppColors.textPrimary,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leading: IconButton(
+            tooltip: '뒤로',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+          title: const Text('관리자'),
+        ),
+        body: Center(
+          child: Text(
+            '아직 데이터가 없습니다.',
+            style: textTheme.bodyMedium,
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.darkNavy,
       appBar: AppBar(
