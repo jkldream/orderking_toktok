@@ -75,18 +75,30 @@ lib/
 2. SQL Editor에서 `supabase/migrations/001_core_schema.sql` 실행
 3. `.env`에 URL과 anon key 입력
 
-## 화면 구조 (2026-12 개편)
+## 데모 데이터 (가상)
 
-- 다섯 메뉴: **스케줄 · 구인 · 인맥 · 팀 · My** — 좌우 스와이프와 아래 탭이 같은 PageView를 움직입니다.
-- 달력 월 이동은 달력 위 **‹ › 버튼**만 사용합니다. (달력 안 가로 드래그는 메뉴 전환)
-- **My > 설정**에서 화면 색(밝게 / 어둡게 / 시스템 따름)을 바꿉니다. 선택은 `shared_preferences`에 남습니다.
-- **팀** 메뉴: 팀장 '정산 확인' → 팀원 확인 대기 → 팀원 확인 → 확인 완료 (2단계).
+- 데모 데이터는 **`lib/core/mocks/demo_data.dart` 한 파일**에 모여 있고, 화면은 `Mocks.xxx`로만 읽습니다.
+- 실제 Supabase를 붙일 때는 **`lib/core/mocks/` 폴더만 지우면** 됩니다. `kUseMockData = false`로 두면 기록형 데이터는 빈 목록으로 시작합니다.
+- Supabase 연결 코드는 아직 만들지 않았습니다(화면·목업까지).
 
-## 웹 배포
+## 스키마 대조 메모 (`/workspace/orderking/db/001_core_schema_v1.sql` 초안 기준)
 
-```bash
-flutter build web --release --base-href /orderking_toktok/ --pwa-strategy=none
-# build/web 결과를 gh-pages 브랜치 루트에 올린다. july/ 폴더는 옛 버전이라 지우지 않는다.
-```
+지금은 맞추지 않고, DB 붙일 때 결정할 것만 적어 둡니다.
 
-`.env`는 `.gitignore`에 있어 저장소에 없습니다. 처음 받으면 `cp .env.example .env`로 빈 파일을 만들어야 빌드됩니다.
+| 화면 필드 | 스키마 | 상태 |
+|---|---|---|
+| `JobPostingMock.siteName` | `job_posts.title` / `sites.title` | 이름만 다름 |
+| `JobPostingMock.region` ('서울 강남') | `si_do` + `si_gun_gu` | 한 문자열 → 두 컬럼으로 쪼개야 함 |
+| `gradeRequirements` (등급별 인원·일당) | `job_posts.headcount`, `daily_wage` 단일 값 | 등급별 표 없음 → 필요하면 별도 테이블 |
+| `employer` (체결·구인·평점 덩어리) | `contracts`·`directory_*` 집계 | 컬럼 아님(계산값) |
+| `isUrgent`, `viewCount`, `supportCount`, `equipmentNeeded`, `paymentMethods`, `recruitAsTeam`, `offerDailyWage` | 없음 | 컬럼 추가 필요 |
+| `EmployerSiteMock.siteName` | `sites.title` | 이름만 다름 |
+| `EmployerSiteMock.clientName/clientPhone` | 없음 | `sites`에 고객 연락처 컬럼 없음 |
+| `EmployerSiteMock.rainbowIndex` (막대 색) | 없음 | `sites.color_index` 같은 컬럼 필요 |
+| `SiteProcessMock.colorOverrideArgb` | `site_processes`에 없음 | `color_override integer` 필요 |
+| `SiteProcessMock` 등급별 인원(초/준/기공) | 없음 | 인력배치 테이블 필요 |
+| 팀 정산 2단계(팀장 확인 → 팀원 확인) | `contracts.paid_sent_at`(업체 확인) / `paid_confirmed_at`(기술자 확인) | 의미가 거의 같음 — 재사용 가능 |
+| 팀 정산 상태값 '정산 전/팀원 확인 대기/확인 완료' | `contracts.status`(제안·체결·입금대기·종결·취소) | 상태값 이름 불일치 |
+| 팀원 목록·팀 소속 | `users.is_team_leader` 뿐, 팀 테이블 없음 | `teams`/`team_members` 필요 |
+| `Mocks.myProfile.region` ('화성 봉담') | `worker_profiles.active_si_do` + `active_si_gun_gu` | 한 문자열 → 두 컬럼 |
+| `Mocks.myProfile.trade` ('목공') | `trade_code` | 코드값 매핑 필요 |

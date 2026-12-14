@@ -24,8 +24,8 @@ class JobBoardPage extends ConsumerWidget {
       children: [
         OkFilterBar(
           filter: filter,
-          tradeOptions: mockTradeOptions,
-          regionOptions: mockRegionOptions,
+          tradeOptions: Mocks.tradeOptions,
+          regionOptions: Mocks.regionOptions,
           onChanged: (next) =>
               ref.read(jobBoardFilterProvider.notifier).update(next),
         ),

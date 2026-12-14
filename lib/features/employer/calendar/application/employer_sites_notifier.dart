@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:order_king/core/mocks/employer_calendar_mocks.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
@@ -132,7 +132,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
   EmployerSitesNotifier()
       : super(
           EmployerSitesState(
-            sites: List<EmployerSiteMock>.from(mockEmployerSites),
+            sites: List<EmployerSiteMock>.from(Mocks.sites),
             focusedMonth: DateTime(DateTime.now().year, DateTime.now().month),
             selectedDate: _dateOnly(DateTime.now()),
           ),

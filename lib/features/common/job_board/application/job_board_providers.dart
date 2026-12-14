@@ -2,8 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
-export 'package:order_king/core/mocks/job_board_mocks.dart'
-    show mockTradeOptions, mockRegionOptions;
+export 'package:order_king/core/mocks/demo_data.dart' show Mocks;
 
 final jobBoardFilterProvider =
     StateNotifierProvider<JobBoardFilterNotifier, JobBoardFilter>((ref) {

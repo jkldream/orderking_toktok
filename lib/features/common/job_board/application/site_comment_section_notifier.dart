@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:order_king/core/mocks/job_board_mocks.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/phone_guard.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
@@ -70,7 +70,7 @@ final siteCommentSectionProvider = StateNotifierProvider.autoDispose
       ref,
       jobId,
     ) {
-      final matches = mockJobs.where((j) => j.id == jobId);
+      final matches = Mocks.jobPostings.where((j) => j.id == jobId);
       final initial = matches.isEmpty
           ? const <SiteCommentMock>[]
           : matches.first.comments;

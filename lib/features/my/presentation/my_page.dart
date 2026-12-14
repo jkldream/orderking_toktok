@@ -5,6 +5,7 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_mode.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
 
 /// My — 내 정보 + 설정 진입.
@@ -17,6 +18,7 @@ class MyPage extends ConsumerWidget {
     final mode = ref.watch(modeProvider);
     final textTheme = Theme.of(context).textTheme;
     final isWorker = mode == AppMode.worker;
+    final profile = Mocks.myProfile;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -66,14 +68,16 @@ class MyPage extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isWorker ? '봉담 목수' : '봉담 인테리어',
+                      isWorker ? profile.nickname : profile.companyName,
                       style: textTheme.titleMedium!.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      isWorker ? '목공 · 23년 · 화성 봉담' : '인테리어 업체 · 화성 봉담',
+                      isWorker
+                          ? '${profile.trade} · ${profile.careerYears}년 · ${profile.region}'
+                          : '인테리어 업체 · ${profile.region}',
                       style: textTheme.bodySmall,
                     ),
                   ],

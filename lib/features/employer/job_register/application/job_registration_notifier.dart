@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:order_king/core/mocks/job_board_mocks.dart';
-import 'package:order_king/core/mocks/job_register_mocks.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/phone_guard.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
@@ -45,8 +45,8 @@ class JobRegistrationState {
     this.description = '',
     this.descriptionHasPhone = false,
     this.paymentMethods = const {},
-    this.employerName = '홍길동',
-    this.employerPhone = '010-1234-5678',
+    this.employerName = '',
+    this.employerPhone = '',
   });
 
   final String siteName;
@@ -73,20 +73,22 @@ class JobRegistrationState {
       gradeSlots: [
         GradeSlotState(
           skillLevel: SkillLevel.junior,
-          dailyWageManwon: defaultDailyWageManwonByLevel['초공']!,
+          dailyWageManwon: Mocks.defaultDailyWageManwonByLevel['초공']!,
         ),
         GradeSlotState(
           skillLevel: SkillLevel.mid,
-          dailyWageManwon: defaultDailyWageManwonByLevel['준공']!,
+          dailyWageManwon: Mocks.defaultDailyWageManwonByLevel['준공']!,
         ),
         GradeSlotState(
           skillLevel: SkillLevel.senior,
           headcount: 1,
-          dailyWageManwon: defaultDailyWageManwonByLevel['기공']!,
+          dailyWageManwon: Mocks.defaultDailyWageManwonByLevel['기공']!,
         ),
       ],
       workStartDate: now.add(const Duration(days: 2)),
       workEndDate: now.add(const Duration(days: 4)),
+      employerName: Mocks.registerEmployerPrefill.name,
+      employerPhone: Mocks.registerEmployerPrefill.phone,
     );
   }
 
@@ -294,7 +296,7 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
       paymentMethods: state.paymentMethods.toList()..sort(),
       employerName: state.employerName.trim(),
       employerPhone: state.employerPhone.trim(),
-      employer: mockEmployers.first,
+      employer: Mocks.employers.first,
       viewCount: 0,
       supportCount: 0,
     );

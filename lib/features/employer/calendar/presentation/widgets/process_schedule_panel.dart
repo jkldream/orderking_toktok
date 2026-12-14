@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
-import 'package:order_king/core/mocks/job_register_mocks.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 
@@ -37,7 +37,7 @@ class ProcessSchedulePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final names = processNamesForSpaceFilter(spaceFilter);
+    final names = Mocks.processNamesForSpaceFilter(spaceFilter);
 
     return GestureDetector(
       onTap: onDismissActive,
@@ -82,7 +82,7 @@ class ProcessSchedulePanel extends StatelessWidget {
                             isExpanded: true,
                             isDense: true,
                             style: textTheme.labelMedium,
-                            items: mockProcessSpaceFilterLabels
+                            items: Mocks.processSpaceFilterLabels
                                 .map(
                                   (label) => DropdownMenuItem(
                                     value: label,

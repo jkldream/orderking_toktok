@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
-import 'package:order_king/core/mocks/job_register_mocks.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/phone_guard.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_providers.dart';
@@ -59,7 +59,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
         return SafeArea(
           child: ListView(
             shrinkWrap: true,
-            children: mockAddressOptions
+            children: Mocks.addressOptions
                 .map(
                   (a) => ListTile(
                     title: Text(a.region),
@@ -268,7 +268,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                               decoration:
                                   const InputDecoration(labelText: '공종'),
                               hint: const Text('공종 선택'),
-                              items: mockRegisterTradeOptions
+                              items: Mocks.registerTradeOptions
                                   .map(
                                     (t) => DropdownMenuItem(
                                       value: t,
@@ -387,7 +387,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                             return Wrap(
                               spacing: AppSpacing.xs,
                               runSpacing: AppSpacing.xs,
-                              children: mockRegisterEquipmentOptions
+                              children: Mocks.registerEquipmentOptions
                                   .map(
                                     (e) => RegisterSelectChip(
                                       label: e,
@@ -456,7 +456,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                         return Wrap(
                           spacing: AppSpacing.xs,
                           runSpacing: AppSpacing.xs,
-                          children: mockRegisterPaymentOptions
+                          children: Mocks.registerPaymentOptions
                               .map(
                                 (p) => RegisterSelectChip(
                                   label: p,
