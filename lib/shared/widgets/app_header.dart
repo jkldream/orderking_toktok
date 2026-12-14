@@ -58,83 +58,109 @@ class AppHeader extends ConsumerWidget {
             AppSpacing.sm,
             AppSpacing.xs,
           ),
-          child: Row(
-            children: [
-              if (onBack != null)
-                IconButton(
-                  tooltip: '뒤로',
-                  onPressed: onBack,
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  color: AppColors.textPrimary,
-                ),
-              Expanded(
-                child: GestureDetector(
-                  onTap: onBrandTap,
-                  behavior: HitTestBehavior.opaque,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // 폰 폭(360dp)에서도 넘치지 않게 — 좁으면 브랜드 글자를 접습니다.
+              final compact = box.maxWidth < 420;
+              final iconSize = compact ? 40.0 : 44.0;
+
+              return Row(
+                children: [
+                  if (onBack != null)
+                    IconButton(
+                      tooltip: '뒤로',
+                      onPressed: onBack,
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      color: AppColors.textPrimary,
                     ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 26,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: AppColors.gold,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            Icons.grid_view_rounded,
-                            size: 15,
-                            color: AppColors.textOnGold,
-                          ),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: onBrandTap,
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xs,
                         ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Text(
-                          'Order King',
-                          style: textTheme.titleLarge!.copyWith(fontSize: 17),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 26,
+                              height: 26,
+                              decoration: BoxDecoration(
+                                color: AppColors.gold,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                Icons.grid_view_rounded,
+                                size: 15,
+                                color: AppColors.textOnGold,
+                              ),
+                            ),
+                            if (!compact) ...[
+                              const SizedBox(width: AppSpacing.xs),
+                              Flexible(
+                                child: Text(
+                                  'Order King',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.titleLarge!.copyWith(
+                                    fontSize: 17,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              if (showModeSwitcher)
-                ModeSwitcher(
-                  current: mode,
-                  onChanged: (next) =>
-                      ref.read(modeProvider.notifier).setMode(next),
-                ),
-              if (showNotification) ...[
-                const SizedBox(width: AppSpacing.xxs),
-                IconButton(
-                  tooltip: '공지&알림',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => Scaffold(
-                        appBar: AppBar(title: const Text('공지 & 알림')),
-                        body: const NotificationPage(),
                       ),
                     ),
                   ),
-                  icon: Badge(
-                    isLabelVisible: badgeCount > 0,
-                    label: Text('$badgeCount'),
-                    child: const Icon(Icons.notifications_outlined),
-                  ),
-                ),
-              ],
-              if (showSettings)
-                IconButton(
-                  tooltip: '설정',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const SettingsPage()),
-                  ),
-                  icon: const Icon(Icons.settings_outlined),
-                ),
-            ],
+                  if (showModeSwitcher)
+                    ModeSwitcher(
+                      current: mode,
+                      onChanged: (next) =>
+                          ref.read(modeProvider.notifier).setMode(next),
+                    ),
+                  if (showNotification) ...[
+                    const SizedBox(width: AppSpacing.xxs),
+                    IconButton(
+                      tooltip: '공지&알림',
+                      style: IconButton.styleFrom(
+                        minimumSize: Size(iconSize, iconSize),
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => Scaffold(
+                            appBar: AppBar(title: const Text('공지 & 알림')),
+                            body: const NotificationPage(),
+                          ),
+                        ),
+                      ),
+                      icon: Badge(
+                        isLabelVisible: badgeCount > 0,
+                        label: Text('$badgeCount'),
+                        child: const Icon(Icons.notifications_outlined),
+                      ),
+                    ),
+                  ],
+                  if (showSettings)
+                    IconButton(
+                      tooltip: '설정',
+                      style: IconButton.styleFrom(
+                        minimumSize: Size(iconSize, iconSize),
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const SettingsPage()),
+                      ),
+                      icon: const Icon(Icons.settings_outlined),
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -173,10 +199,7 @@ class ModeSwitcher extends ConsumerWidget {
             behavior: HitTestBehavior.opaque,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 7,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: isOn ? AppColors.gold : Colors.transparent,
                 borderRadius: AppRadii.borderPill,
@@ -184,11 +207,9 @@ class ModeSwitcher extends ConsumerWidget {
               child: Text(
                 mode.label,
                 style: Theme.of(context).textTheme.labelMedium!.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: isOn
-                          ? AppColors.textOnGold
-                          : AppColors.textSecondary,
-                    ),
+                  fontWeight: FontWeight.w700,
+                  color: isOn ? AppColors.textOnGold : AppColors.textSecondary,
+                ),
               ),
             ),
           );
