@@ -3,36 +3,46 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_mode.dart';
 
 /// 아래 메뉴 하나 — 좌우 스와이프와 탭이 같은 순서를 씁니다.
+///
+/// [id]는 모드를 바꿀 때 '같은 자리를 지키기' 위한 이름표입니다.
+/// (업체 '스케줄'과 기술자 '내 스케줄'은 id가 같아서, 모드를 바꿔도 보던 화면을 따라갑니다)
 class HomeMenu {
   const HomeMenu({
+    required this.id,
     required this.label,
     required this.icon,
     required this.activeIcon,
   });
 
+  final String id;
   final String label;
   final IconData icon;
   final IconData activeIcon;
 }
 
 /// 업체 모드 아래 메뉴 네 개 — 팀은 업체 모드에 없습니다.
+/// (2026-12-15 형님 확정: 스케줄 · 구인 · 인맥 · My)
 const employerMenus = <HomeMenu>[
   HomeMenu(
+    id: 'schedule',
     label: '스케줄',
     icon: Icons.calendar_month_outlined,
     activeIcon: Icons.calendar_month,
   ),
   HomeMenu(
+    id: 'jobs',
     label: '구인',
     icon: Icons.work_outline_rounded,
     activeIcon: Icons.work_rounded,
   ),
   HomeMenu(
+    id: 'contacts',
     label: '인맥',
     icon: Icons.people_outline_rounded,
     activeIcon: Icons.people_rounded,
   ),
   HomeMenu(
+    id: 'my',
     label: 'My',
     icon: Icons.person_outline_rounded,
     activeIcon: Icons.person_rounded,
@@ -40,36 +50,41 @@ const employerMenus = <HomeMenu>[
 ];
 
 /// 기술자 모드 아래 메뉴 다섯 개 — 팀(팀 정산)은 기술자 모드에 있습니다.
+/// (2026-12-15 형님 확정: 일감 · 내 스케줄 · 인맥 · 팀 · My)
 const workerMenus = <HomeMenu>[
   HomeMenu(
-    label: '스케줄',
-    icon: Icons.calendar_month_outlined,
-    activeIcon: Icons.calendar_month,
-  ),
-  HomeMenu(
-    label: '구인',
+    id: 'jobs',
+    label: '일감',
     icon: Icons.work_outline_rounded,
     activeIcon: Icons.work_rounded,
   ),
   HomeMenu(
+    id: 'schedule',
+    label: '내 스케줄',
+    icon: Icons.calendar_month_outlined,
+    activeIcon: Icons.calendar_month,
+  ),
+  HomeMenu(
+    id: 'contacts',
     label: '인맥',
     icon: Icons.people_outline_rounded,
     activeIcon: Icons.people_rounded,
   ),
   HomeMenu(
+    id: 'team',
     label: '팀',
     icon: Icons.groups_outlined,
     activeIcon: Icons.groups_rounded,
   ),
   HomeMenu(
+    id: 'my',
     label: 'My',
     icon: Icons.person_outline_rounded,
     activeIcon: Icons.person_rounded,
   ),
 ];
 
-/// 모드마다 메뉴 개수가 다릅니다. (2026-12-15 형님 확정: 업체=스케줄·구인·인맥·My,
-/// 팀은 기술자 모드로 이동)
+/// 모드마다 메뉴 개수가 다릅니다.
 List<HomeMenu> homeMenusFor(AppMode mode) =>
     mode == AppMode.worker ? workerMenus : employerMenus;
 

@@ -67,30 +67,51 @@ void main() {
     expect(find.text('구인공고 추가'), findsOneWidget);
   });
 
-  testWidgets('기술자 모드는 다섯 메뉴(스케줄·구인·인맥·팀·My)로 바뀐다', (tester) async {
+  testWidgets('기술자 모드는 다섯 메뉴(일감·내 스케줄·인맥·팀·My)로 바뀐다', (tester) async {
     await pumpApp(tester);
     await switchMode(tester, '기술자');
 
-    for (final label in ['스케줄', '구인', '인맥', '팀', 'My']) {
+    for (final label in ['일감', '내 스케줄', '인맥', '팀', 'My']) {
       expect(navLabel(label), findsOneWidget, reason: label);
     }
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).destinations,
       hasLength(5),
     );
-    // 기술자 모드 첫 화면은 기술자 대시보드(7월 placeholder)
-    expect(find.text('기술자 대시보드'), findsOneWidget);
+    // 업체 '스케줄'에서 모드를 바꾸면 기술자 '내 스케줄'로 따라온다.
+    expect(find.text('이번 달 수입'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // 기술자 모드에서는 구인공고 등록 버튼이 없다.
-    await tester.tap(navLabel('구인'));
+    // 첫 메뉴 '일감'은 구인공고 목록 — 등록 버튼은 기술자 모드에 없다.
+    await tester.tap(navLabel('일감'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('구인공고'), findsWidgets);
     expect(find.text('구인공고 추가'), findsNothing);
 
-    // 인맥은 기술자 쪽 화면을 쓴다.
+    // 인맥은 기술자 쪽 장부(사람만)를 쓴다 — 업체 장부 데이터가 새어 들어오지 않는다.
     await tester.tap(navLabel('인맥'));
     await tester.pumpAndSettle();
-    expect(find.text('기술자 인맥'), findsOneWidget);
+    expect(find.text('내가 부르거나 함께 일한 기술자·팀원만 저장합니다.'), findsOneWidget);
+    expect(find.text('6명 저장'), findsOneWidget);
+    expect(find.text('성실한목수'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('기술자 내 스케줄은 이번 달 수입 합계를 보여 준다', (tester) async {
+    await pumpApp(tester);
+    await switchMode(tester, '기술자');
+
+    await tester.tap(navLabel('내 스케줄'));
+    await tester.pumpAndSettle();
+
+    // 값은 Mocks.workerIncome 한 곳에서 온다 (12일 × 1품 × 260,000원)
+    expect(find.text('이번 달 수입'), findsOneWidget);
+    expect(find.text('3,120,000원'), findsOneWidget);
+    expect(find.text('입금 확인 완료'), findsOneWidget);
+    expect(find.text('2,080,000원'), findsOneWidget);
+    expect(find.text('체결 예정'), findsOneWidget);
+    expect(find.text('1,040,000원'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('모드를 바꿔도 보던 메뉴에 그대로 머문다', (tester) async {
@@ -108,6 +129,26 @@ void main() {
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       4,
     );
+
+    // 기술자 일감(첫 번째) → 업체 구인(두 번째)
+    await tester.tap(navLabel('일감'));
+    await tester.pumpAndSettle();
+    await switchMode(tester, '업체');
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
+    expect(find.text('구인공고 추가'), findsOneWidget);
+
+    // 업체 스케줄(첫 번째) → 기술자 내 스케줄(두 번째)
+    await tester.tap(navLabel('스케줄'));
+    await tester.pumpAndSettle();
+    await switchMode(tester, '기술자');
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
+    expect(find.text('이번 달 수입'), findsOneWidget);
 
     // 기술자 팀(네 번째) → 업체 모드에서는 그 자리(My)
     await tester.tap(navLabel('팀'));
@@ -222,6 +263,45 @@ void main() {
     expect(prefs.getString('ok_theme_mode'), 'dark');
   });
 
+  testWidgets('팀원이 된 사람만 정산 합계에 들어간다 (초대 대기·나감 제외)', (tester) async {
+    await pumpApp(tester);
+    await switchMode(tester, '기술자');
+    await tester.tap(navLabel('팀'));
+    await tester.pumpAndSettle();
+
+    // 소속 배지와 정산 상태가 따로 보인다.
+    expect(find.text('초대 대기'), findsOneWidget);
+    expect(find.text('나감'), findsOneWidget);
+    expect(find.text('정산 전'), findsNWidgets(4));
+
+    // 팀원 4명 합계만 — 초대 대기(한지훈), 나감(오세영)은 빠진다.
+    expect(find.text('7,480,000원'), findsWidgets);
+    expect(find.text('960,000원'), findsNothing);
+
+    // 초대 대기 카드에는 정산 버튼이 없다.
+    expect(find.textContaining('상대가 오케이하면'), findsOneWidget);
+  });
+
+  testWidgets('팀장이 내보내면 그 사람은 정산에서 빠진다', (tester) async {
+    await pumpApp(tester);
+    await switchMode(tester, '기술자');
+    await tester.tap(navLabel('팀'));
+    await tester.pumpAndSettle();
+
+    // 첫 팀원(김성호) 내보내기 → 확인 시트
+    await tester.tap(find.byIcon(Icons.person_remove_outlined).first);
+    await tester.pumpAndSettle();
+    expect(find.text('팀에서 내보낼까요?'), findsOneWidget);
+
+    await tester.tap(find.text('내보내기'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('내보냄'), findsOneWidget);
+    // 7,480,000 - 3,120,000
+    expect(find.text('4,360,000원'), findsWidgets);
+    expect(find.text('7,480,000원'), findsNothing);
+  });
+
   testWidgets('팀 정산 상태는 앱을 다시 그려도 유지된다', (tester) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -237,5 +317,30 @@ void main() {
       container.read(teamSettlementProvider).first.stage,
       PayStage.memberOk,
     );
+  });
+
+  testWidgets('초대 대기·나감은 정산 확인에서도 제외된다', (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final notifier = container.read(teamSettlementProvider.notifier);
+    TeamMember byId(String id) =>
+        container.read(teamSettlementProvider).firstWhere((m) => m.id == id);
+
+    // 초대 대기 한지훈: 팀원이 아니라서 내보내기도 막혀 있다.
+    expect(byId('m5').membership, TeamMembership.invited);
+    expect(byId('m5').settledAmount, 0);
+    notifier.removeMember('m5');
+    expect(byId('m5').membership, TeamMembership.invited);
+
+    // 전체 정산 확인은 팀원에게만.
+    notifier.confirmAllLeader();
+    expect(byId('m6').stage, PayStage.before);
+    expect(byId('m1').stage, PayStage.leaderOk);
+
+    // 팀원 본인이 나가면 정산에서 빠진다.
+    notifier.leaveTeam('m1');
+    expect(byId('m1').membership, TeamMembership.left);
+    expect(byId('m1').settledAmount, 0);
   });
 }

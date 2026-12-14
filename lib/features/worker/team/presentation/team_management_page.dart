@@ -9,6 +9,11 @@ import 'package:order_king/features/worker/team/application/team_settlement_prov
 ///
 /// 1) 팀장이 '정산 확인'을 누르면  → 팀원 확인 대기
 /// 2) 팀원 확인 자리를 누르면      → 확인 완료
+///
+/// 팀 소속은 정산 상태와 별개입니다(2026-12-15 확정):
+/// 팀장이 초대장을 보내고 상대가 오케이해야 팀원이 됩니다.
+/// 팀원은 언제든 스스로 나갈 수 있고, 팀장은 언제든 내보낼 수 있습니다.
+/// **수락해서 팀원이 된 사람만** 정산 합계에 들어갑니다.
 class TeamManagementPage extends ConsumerWidget {
   const TeamManagementPage({super.key});
 
@@ -31,14 +36,18 @@ class TeamManagementPage extends ConsumerWidget {
     final notifier = ref.read(teamSettlementProvider.notifier);
     final textTheme = Theme.of(context).textTheme;
 
-    final total = team.fold<int>(0, (s, m) => s + m.amount);
+    // 정산은 수락해서 팀원이 된 사람만 — 초대 대기·나감·내보냄은 빠집니다.
+    final members = team.where((m) => m.membership.isMember).toList();
+    final invitedCount =
+        team.where((m) => m.membership == TeamMembership.invited).length;
+    final total = members.fold<int>(0, (s, m) => s + m.amount);
     final doneCount =
-        team.where((m) => m.stage == PayStage.memberOk).length;
-    final doneSum = team
+        members.where((m) => m.stage == PayStage.memberOk).length;
+    final doneSum = members
         .where((m) => m.stage == PayStage.memberOk)
         .fold<int>(0, (s, m) => s + m.amount);
-    final anyBefore = team.any((m) => m.stage == PayStage.before);
-    final allDone = doneCount == team.length;
+    final anyBefore = members.any((m) => m.stage == PayStage.before);
+    final allDone = members.isNotEmpty && doneCount == members.length;
     final now = DateTime.now();
 
     return Column(
@@ -64,16 +73,22 @@ class TeamManagementPage extends ConsumerWidget {
                       ),
                     ),
                     const Spacer(),
-                    Text(
-                      '${now.year}년 ${now.month}월 · ${team.length}명',
-                      style: textTheme.bodySmall,
+                    Flexible(
+                      child: Text(
+                        '${now.month}월 · 팀원 ${members.length}명'
+                        '${invitedCount > 0 ? ' · 초대 $invitedCount' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: textTheme.bodySmall,
+                      ),
                     ),
                   ],
                 ),
               ),
               _progressCard(
                 context,
-                team: team,
+                memberCount: members.length,
                 doneCount: doneCount,
                 anyBefore: anyBefore,
                 allDone: allDone,
@@ -86,6 +101,7 @@ class TeamManagementPage extends ConsumerWidget {
                   member: m,
                   onLeaderConfirm: () => notifier.confirmLeader(m.id),
                   onMemberConfirm: () => notifier.confirmMember(m.id),
+                  onRemove: () => _confirmRemove(context, notifier, m),
                 ),
                 const SizedBox(height: AppSpacing.sm),
               ],
@@ -94,7 +110,8 @@ class TeamManagementPage extends ConsumerWidget {
                   horizontal: AppSpacing.xxs,
                 ),
                 child: Text(
-                  '팀장이 정산을 확인하면 ‘팀원 확인 대기’가 되고, 팀원이 확인하면 ‘확인 완료’로 끝납니다.',
+                  '팀장이 정산을 확인하면 ‘팀원 확인 대기’가 되고, 팀원이 확인하면 ‘확인 완료’로 끝납니다.\n'
+                  '팀원은 언제든 스스로 팀을 나갈 수 있고(팀원 화면의 ‘팀 나가기’), 팀장은 이 화면에서 내보낼 수 있습니다.',
                   style: textTheme.bodySmall,
                 ),
               ),
@@ -106,9 +123,38 @@ class TeamManagementPage extends ConsumerWidget {
     );
   }
 
+  /// 팀장이 팀원을 내보낼 때 — 한 번 확인하고 진행합니다.
+  Future<void> _confirmRemove(
+    BuildContext context,
+    TeamSettlementNotifier notifier,
+    TeamMember member,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('팀에서 내보낼까요?'),
+        content: Text(
+          '${member.name} 님은 이번 달 정산에서 빠집니다.\n'
+          '내보낸 뒤에도 다시 초대할 수 있습니다.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('내보내기'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) notifier.removeMember(member.id);
+  }
+
   Widget _progressCard(
     BuildContext context, {
-    required List<TeamMember> team,
+    required int memberCount,
     required int doneCount,
     required bool anyBefore,
     required bool allDone,
@@ -130,7 +176,7 @@ class TeamManagementPage extends ConsumerWidget {
               Text('확인 진행', style: textTheme.bodySmall),
               const Spacer(),
               Text(
-                '$doneCount / ${team.length} 확인 완료',
+                '$doneCount / $memberCount 확인 완료',
                 style: textTheme.labelMedium!.copyWith(
                   fontWeight: FontWeight.w700,
                   color: allDone ? AppColors.success : AppColors.textPrimary,
@@ -142,7 +188,7 @@ class TeamManagementPage extends ConsumerWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
-              value: team.isEmpty ? 0 : doneCount / team.length,
+              value: memberCount == 0 ? 0 : doneCount / memberCount,
               minHeight: 8,
               backgroundColor: AppColors.chipBackground,
               valueColor: AlwaysStoppedAnimation<Color>(AppColors.success),
@@ -174,12 +220,21 @@ class TeamManagementPage extends ConsumerWidget {
     required TeamMember member,
     required VoidCallback onLeaderConfirm,
     required VoidCallback onMemberConfirm,
+    required VoidCallback onRemove,
   }) {
     final textTheme = Theme.of(context).textTheme;
+    final isMember = member.membership.isMember;
     final (label, color) = switch (member.stage) {
       PayStage.before => ('정산 전', AppColors.textSecondary),
       PayStage.leaderOk => ('팀원 확인 대기', AppColors.info),
       PayStage.memberOk => ('확인 완료', AppColors.success),
+    };
+    // 소속 상태는 정산 상태와 별개 배지로 보여 줍니다.
+    final (membershipLabel, membershipColor) = switch (member.membership) {
+      TeamMembership.member => ('팀원', AppColors.textSecondary),
+      TeamMembership.invited => ('초대 대기', AppColors.warning),
+      TeamMembership.left => ('나감', AppColors.textTertiary),
+      TeamMembership.removed => ('내보냄', AppColors.error),
     };
 
     return Container(
@@ -193,7 +248,7 @@ class TeamManagementPage extends ConsumerWidget {
         color: AppColors.navySurface,
         borderRadius: AppRadii.borderMd,
         border: Border.all(
-          color: member.stage == PayStage.memberOk
+          color: member.stage == PayStage.memberOk && isMember
               ? AppColors.success.withValues(alpha: 0.55)
               : AppColors.divider,
         ),
@@ -208,13 +263,14 @@ class TeamManagementPage extends ConsumerWidget {
                 height: 38,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.18),
+                  color: (isMember ? color : membershipColor)
+                      .withValues(alpha: 0.18),
                   shape: BoxShape.circle,
                 ),
                 child: Text(
                   member.name.substring(0, 1),
                   style: textTheme.titleSmall!.copyWith(
-                    color: color,
+                    color: isMember ? color : membershipColor,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -237,64 +293,114 @@ class TeamManagementPage extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
+              // 소속 배지 — 초대 대기 / 팀원 / 나감 / 내보냄
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.xs,
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.16),
+                  color: membershipColor.withValues(alpha: 0.16),
                   borderRadius: AppRadii.borderPill,
+                  border: Border.all(
+                    color: membershipColor.withValues(alpha: 0.55),
+                  ),
                 ),
                 child: Text(
-                  label,
+                  membershipLabel,
                   style: textTheme.labelSmall!.copyWith(
-                    color: color,
+                    color: membershipColor,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
+              if (member.membership.canBeRemoved)
+                IconButton(
+                  tooltip: '${member.name} 팀에서 내보내기',
+                  onPressed: onRemove,
+                  iconSize: AppSpacing.iconMd,
+                  color: AppColors.textSecondary,
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(36, 36),
+                    padding: EdgeInsets.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: const Icon(Icons.person_remove_outlined),
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
           Divider(height: 1, color: AppColors.divider),
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text('합계', style: textTheme.bodySmall),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                _won(member.amount),
-                style: textTheme.titleMedium!.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
+          if (isMember) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('합계', style: textTheme.bodySmall),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  _won(member.amount),
+                  style: textTheme.titleMedium!.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: _stageButton(
-                  label: member.stage == PayStage.before ? '정산 확인' : '팀장 확인됨',
-                  enabled: member.stage == PayStage.before,
-                  filled: false,
-                  onTap: onLeaderConfirm,
+                const Spacer(),
+                // 정산 2단계 배지 — 소속 배지와 따로
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.16),
+                    borderRadius: AppRadii.borderPill,
+                  ),
+                  child: Text(
+                    label,
+                    style: textTheme.labelSmall!.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: _stageButton(
-                  label: member.stage == PayStage.memberOk ? '확인 완료' : '팀원 확인',
-                  enabled: member.stage == PayStage.leaderOk,
-                  filled: true,
-                  onTap: onMemberConfirm,
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: _stageButton(
+                    label:
+                        member.stage == PayStage.before ? '정산 확인' : '팀장 확인됨',
+                    enabled: member.stage == PayStage.before,
+                    filled: false,
+                    onTap: onLeaderConfirm,
+                  ),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: _stageButton(
+                    label:
+                        member.stage == PayStage.memberOk ? '확인 완료' : '팀원 확인',
+                    enabled: member.stage == PayStage.leaderOk,
+                    filled: true,
+                    onTap: onMemberConfirm,
+                  ),
+                ),
+              ],
+            ),
+          ] else
+            Text(
+              switch (member.membership) {
+                TeamMembership.invited =>
+                  '초대장을 보냈습니다. 상대가 오케이하면 팀원이 되고, 그때부터 정산에 들어갑니다.',
+                TeamMembership.left => '스스로 팀을 나갔습니다. 이번 달 정산 합계에서 빠집니다.',
+                TeamMembership.removed => '팀장이 내보냈습니다. 이번 달 정산 합계에서 빠집니다.',
+                TeamMembership.member => '',
+              },
+              style: textTheme.bodySmall,
+            ),
         ],
       ),
     );
@@ -359,7 +465,7 @@ class TeamManagementPage extends ConsumerWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('이번 달 총 지급액', style: textTheme.bodySmall),
+              Text('이번 달 총 지급액 (팀원)', style: textTheme.bodySmall),
               const SizedBox(height: 2),
               Text(
                 _won(total),

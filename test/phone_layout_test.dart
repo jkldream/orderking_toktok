@@ -52,7 +52,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: '모드 전환');
 
-    for (final label in ['구인', '인맥', '팀', 'My', '스케줄']) {
+    for (final label in ['내 스케줄', '인맥', '팀', 'My', '일감']) {
       await tapNav(tester, label);
     }
 

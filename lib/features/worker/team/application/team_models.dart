@@ -4,6 +4,31 @@
 /// before(정산 전) → leaderOk(팀장 확인 · 팀원 확인 대기) → memberOk(확인 완료)
 enum PayStage { before, leaderOk, memberOk }
 
+/// 팀 소속 상태 — 정산 상태([PayStage])와는 별개입니다.
+///
+/// 팀장이 초대장을 보내면 invited(초대 대기)이고,
+/// 상대가 수락(오케이)해야 member(팀원)가 됩니다. 초대만으로는 팀원이 아닙니다.
+/// 팀원은 언제든 스스로 나갈 수 있고(left), 팀장은 언제든 내보낼 수 있습니다(removed).
+enum TeamMembership {
+  invited('초대 대기'),
+  member('팀원'),
+  left('나감'),
+  removed('내보냄');
+
+  const TeamMembership(this.label);
+
+  final String label;
+
+  /// 이 사람이 실제 팀원인가 — 정산 합계에 들어가는지는 이 값으로 갈립니다.
+  bool get isMember => this == TeamMembership.member;
+
+  /// 팀장이 내보낼 수 있는 상태인가 (초대 대기·나감·내보냄은 대상 아님)
+  bool get canBeRemoved => this == TeamMembership.member;
+
+  /// 팀원 본인이 '팀 나가기'를 할 수 있는 상태인가
+  bool get canLeave => this == TeamMembership.member;
+}
+
 class TeamMember {
   const TeamMember({
     required this.id,
@@ -13,6 +38,7 @@ class TeamMember {
     required this.poom,
     required this.dailyWage,
     this.stage = PayStage.before,
+    this.membership = TeamMembership.member,
   });
 
   final String id;
@@ -28,11 +54,19 @@ class TeamMember {
   /// 하루 노임
   final int dailyWage;
 
+  /// 정산 2단계 상태 (팀장 확인 → 팀원 확인)
   final PayStage stage;
+
+  /// 팀 소속 상태 (초대 대기 / 팀원 / 나감 / 내보냄)
+  final TeamMembership membership;
 
   int get amount => (days * poom * dailyWage).round();
 
-  TeamMember copyWith({PayStage? stage}) => TeamMember(
+  /// 정산 합계에 들어가는 금액 — 수락해서 팀원이 된 사람만.
+  int get settledAmount => membership.isMember ? amount : 0;
+
+  TeamMember copyWith({PayStage? stage, TeamMembership? membership}) =>
+      TeamMember(
         id: id,
         name: name,
         trade: trade,
@@ -40,5 +74,6 @@ class TeamMember {
         poom: poom,
         dailyWage: dailyWage,
         stage: stage ?? this.stage,
+        membership: membership ?? this.membership,
       );
 }

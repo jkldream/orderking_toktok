@@ -650,10 +650,105 @@ abstract final class Mocks {
     ];
   }
 
+  // ── 기술자 인맥(장부) ────────────────────────────────────────────
+  /// 기술자가 팀장으로서 부르거나 함께 일한 기술자·팀원 장부.
+  /// 업체는 넣지 않습니다 — 업체와의 이력은 계약·스케줄 기록에만 납습니다.
+  /// (7월 코드의 '단골 소장님'처럼 기술자가 업체에 전화하는 통로가 아닙니다)
+  static List<DirectoryContactMock> get workerContacts =>
+      kUseMockData ? _workerContacts() : const <DirectoryContactMock>[];
+
+  static List<DirectoryContactMock> _workerContacts() {
+    final t = DateTime.now();
+    DateTime ago(int days) =>
+        DateTime(t.year, t.month, t.day).subtract(Duration(days: days));
+    return [
+      DirectoryContactMock(
+        workerId: 'w-11',
+        nickname: '김성호',
+        tradeCode: '목공',
+        techTier: '기공',
+        phone: '010-4412-7788',
+        grade: DirectoryGrade.ace,
+        memo: '내 팀 단골. 손 빠르고 마감 깔끔',
+        lastWorked: ago(1),
+        contractCount: 9,
+      ),
+      DirectoryContactMock(
+        workerId: 'w-12',
+        nickname: '박정수',
+        tradeCode: '문틀·중문',
+        techTier: '기공',
+        phone: '010-2288-3311',
+        grade: DirectoryGrade.ace,
+        memo: '중문 달기 좋아함. 자재 미리 챙겨 옴',
+        lastWorked: ago(3),
+        contractCount: 7,
+      ),
+      DirectoryContactMock(
+        workerId: 'w-13',
+        nickname: '이현우',
+        tradeCode: '목공',
+        techTier: '준공',
+        phone: '010-5590-1144',
+        grade: DirectoryGrade.reserve,
+        memo: '반나절 품으로 부르기 좋음',
+        lastWorked: ago(8),
+        contractCount: 5,
+      ),
+      DirectoryContactMock(
+        workerId: 'w-14',
+        nickname: '최민재',
+        tradeCode: '집기',
+        techTier: '준공',
+        phone: '010-3311-6622',
+        grade: DirectoryGrade.reserve,
+        memo: '붙박이장 단독 가능',
+        lastWorked: ago(14),
+        contractCount: 3,
+      ),
+      DirectoryContactMock(
+        workerId: 'w-15',
+        nickname: '한지훈',
+        tradeCode: '전기',
+        techTier: '준공',
+        phone: '010-7788-9900',
+        grade: DirectoryGrade.normal,
+        memo: '증빙 서류는 확실',
+        lastWorked: ago(30),
+        contractCount: 2,
+      ),
+      DirectoryContactMock(
+        workerId: 'w-16',
+        nickname: '오세영',
+        tradeCode: '도배',
+        techTier: '초공',
+        phone: '010-6420-3377',
+        grade: DirectoryGrade.normal,
+        memo: '작은 방 단독은 아직 무리',
+        lastWorked: ago(52),
+        contractCount: 1,
+      ),
+    ];
+  }
+
   // ── 팀 정산 ──────────────────────────────────────────────────────
   /// 팀원별 일한 날짜 × 품수 × 노임. (팀장 정산 확인 → 팀원 확인 2단계)
-  static List<TeamMember> get teamMembers =>
-      kUseMockData ? const <TeamMember>[_team1, _team2, _team3, _team4] : const <TeamMember>[];
+  ///
+  /// 팀 소속 상태도 여기에 같이 있습니다.
+  /// - 팀원: 초대를 받아 수락한 사람 — 정산 합계에 들어감
+  /// - 초대 대기: 팀장이 초대장을 보냈지만 아직 오케이하지 않음 — 정산 제외
+  /// - 나감: 팀원이 스스로 나간 사람 — 정산 제외
+  /// - 내보냄: 팀장이 내보낸 사람 — 정산 제외
+  static List<TeamMember> get teamMembers => kUseMockData
+      ? const <TeamMember>[
+          _team1,
+          _team2,
+          _team3,
+          _team4,
+          _teamInvited,
+          _teamLeft,
+        ]
+      : const <TeamMember>[];
 
   static const _team1 = TeamMember(
     id: 'm1',
@@ -688,6 +783,43 @@ abstract final class Mocks {
     dailyWage: 240000,
   );
 
+  /// 팀장이 초대장을 보낸 회원 — 아직 오케이하지 않아 팀원이 아니고, 정산에도 안 들어감
+  static const _teamInvited = TeamMember(
+    id: 'm5',
+    name: '한지훈',
+    trade: '전기',
+    days: 0,
+    poom: 1.0,
+    dailyWage: 270000,
+    membership: TeamMembership.invited,
+  );
+
+  /// 일하다가 팀을 나간 회원 — 팀 정산 합계에서 빠진다
+  static const _teamLeft = TeamMember(
+    id: 'm6',
+    name: '오세영',
+    trade: '도배',
+    days: 4,
+    poom: 1.0,
+    dailyWage: 240000,
+    membership: TeamMembership.left,
+  );
+
+  // ── 기술자 내 스케줄(이번 달 수입) ──────────────────────────────
+  /// 기술자 본인의 이번 달 일한 날짜 × 품수 × 노임.
+  /// (팀 정산은 팀장이 보는 팀원 데이터, 여기는 내 수입만 봅니다)
+  static WorkerIncomeMock get workerIncome =>
+      kUseMockData ? _workerIncome : WorkerIncomeMock.empty;
+
+  /// 12일 × 1품 × 26만원 = 3,120,000원 — 그중 8일치가 입금 확인 완료,
+  /// 4일치가 체결 예정으로 남아 있는 상태.
+  static const _workerIncome = WorkerIncomeMock(
+    days: 12,
+    poom: 1.0,
+    dailyWage: 260000,
+    paidDays: 8,
+  );
+
   // ── My ──────────────────────────────────────────────────────────
   /// 내 프로필 (데모). 실제 연결 시 profiles / companies 테이블이 됩니다.
   static const myProfile = (
@@ -697,6 +829,49 @@ abstract final class Mocks {
     careerYears: 23,
     region: '화성 봉담',
   );
+}
+
+/// 기술자 본인의 이번 달 수입 (데모).
+///
+/// 일한 날짜(days) × 하루 품수(poom) × 하루 노임(dailyWage)에서 합계를 뽑고,
+/// 그중 입금 확인이 끝난 날짜(paidDays)만 따로 나눠 보여 줍니다.
+class WorkerIncomeMock {
+  const WorkerIncomeMock({
+    required this.days,
+    required this.poom,
+    required this.dailyWage,
+    required this.paidDays,
+  });
+
+  /// 기록이 없을 때 (kUseMockData = false)
+  static const empty = WorkerIncomeMock(
+    days: 0,
+    poom: 1.0,
+    dailyWage: 0,
+    paidDays: 0,
+  );
+
+  /// 이번 달 일한 날짜 수
+  final int days;
+
+  /// 하루 품수 (1품 = 그날 하루치)
+  final double poom;
+
+  /// 하루 노임(원)
+  final int dailyWage;
+
+  /// 그중 입금 확인이 끝난 날짜 수
+  final int paidDays;
+
+  int get amountPerDay => (poom * dailyWage).round();
+
+  int get paidAmount => paidDays * amountPerDay;
+
+  int get upcomingDays => days > paidDays ? days - paidDays : 0;
+
+  int get upcomingAmount => upcomingDays * amountPerDay;
+
+  int get totalAmount => days * amountPerDay;
 }
 
 /// 구인공고 등록 폼의 주소 선택지 (데모).

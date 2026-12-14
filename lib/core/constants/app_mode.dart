@@ -18,16 +18,16 @@ extension AppModeTabs on AppMode {
             AppTab('공지&알림', '/common/notifications'),
           ],
         AppMode.order => const [
-            AppTab('업체', '/order/schedule'),
-            AppTab('구인관리', '/order/manage'),
+            AppTab('스케줄', '/order/schedule'),
+            AppTab('구인', '/order/manage'),
             AppTab('인맥', '/order/contacts'),
             AppTab('My', '/order/my'),
           ],
         AppMode.worker => const [
-            AppTab('기술자', '/worker/dashboard'),
-            AppTab('팀', '/worker/team'),
-            AppTab('구인구직', '/worker/jobs'),
+            AppTab('일감', '/worker/jobs'),
+            AppTab('내 스케줄', '/worker/dashboard'),
             AppTab('인맥', '/worker/contacts'),
+            AppTab('팀', '/worker/team'),
             AppTab('My', '/worker/my'),
           ],
       };
