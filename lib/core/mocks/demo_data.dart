@@ -582,6 +582,74 @@ abstract final class Mocks {
   };
 
 
+  // ── 인맥(장부) ───────────────────────────────────────────────────
+  /// 업체가 저장한 기술자 장부. 등급 A/B/C 가 곧 평가가 됩니다.
+  static List<DirectoryContactMock> get directory =>
+      kUseMockData ? _directory() : const <DirectoryContactMock>[];
+
+  static List<DirectoryContactMock> _directory() {
+    final t = DateTime.now();
+    DateTime ago(int days) => DateTime(t.year, t.month, t.day)
+        .subtract(Duration(days: days));
+    return [
+      DirectoryContactMock(
+        workerId: 'w-1',
+        nickname: '성실한목수',
+        tradeCode: '목공',
+        techTier: '기공',
+        phone: '010-4412-7788',
+        grade: DirectoryGrade.ace,
+        memo: '손 빠르고 마감 깔끔. 중문 달기 좋아함',
+        lastWorked: ago(2),
+        contractCount: 14,
+      ),
+      DirectoryContactMock(
+        workerId: 'w-2',
+        nickname: '문틀장인',
+        tradeCode: '문틀·중문',
+        techTier: '기공',
+        phone: '010-2288-3311',
+        grade: DirectoryGrade.ace,
+        memo: '수평 잘 잡음. 자재 미리 챙겨 옴',
+        lastWorked: ago(9),
+        contractCount: 11,
+      ),
+      DirectoryContactMock(
+        workerId: 'w-3',
+        nickname: '타일대장',
+        tradeCode: '타일',
+        techTier: '준공',
+        phone: '010-5590-1144',
+        grade: DirectoryGrade.reserve,
+        memo: '욕실 위주. 이틀 전엔 연락해야 함',
+        lastWorked: ago(23),
+        contractCount: 6,
+      ),
+      DirectoryContactMock(
+        workerId: 'w-4',
+        nickname: '전기아저씨',
+        tradeCode: '전기',
+        techTier: '준공',
+        phone: '010-3311-6622',
+        grade: DirectoryGrade.reserve,
+        memo: '증빙 서류 잘 챙김',
+        lastWorked: ago(41),
+        contractCount: 4,
+      ),
+      DirectoryContactMock(
+        workerId: 'w-5',
+        nickname: '도배초보',
+        tradeCode: '도배',
+        techTier: '초공',
+        phone: '010-7788-9900',
+        grade: DirectoryGrade.normal,
+        memo: '작은 방 단독은 아직 무리',
+        lastWorked: ago(76),
+        contractCount: 1,
+      ),
+    ];
+  }
+
   // ── 팀 정산 ──────────────────────────────────────────────────────
   /// 팀원별 일한 날짜 × 품수 × 노임. (팀장 정산 확인 → 팀원 확인 2단계)
   static List<TeamMember> get teamMembers =>

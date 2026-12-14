@@ -244,6 +244,54 @@ class JobBoardFilter {
   }
 }
 
+/// 인맥 장부 등급 (스키마 후보: directory_entries.grade A/B/C)
+enum DirectoryGrade {
+  ace('에이스', 'A'),
+  reserve('예비', 'B'),
+  normal('일반', 'C');
+
+  const DirectoryGrade(this.label, this.code);
+
+  final String label;
+  final String code;
+}
+
+/// 인맥 장부 한 줄 (스키마 후보: directory_entries + users + worker_profiles)
+class DirectoryContactMock {
+  const DirectoryContactMock({
+    required this.workerId,
+    required this.nickname,
+    required this.tradeCode,
+    required this.techTier,
+    required this.phone,
+    required this.grade,
+    this.memo = '',
+    this.lastWorked,
+    this.contractCount = 0,
+  });
+
+  final String workerId;
+  final String nickname;
+
+  /// 공종 (스키마 후보: worker_profiles.trade_code)
+  final String tradeCode;
+
+  /// 기술 등급 (초공/준공/기공)
+  final String techTier;
+
+  final String phone;
+  final DirectoryGrade grade;
+
+  /// 장부 메모 (스키마 후보: directory_entries.memo)
+  final String memo;
+
+  /// 마지막으로 함께 일한 날 (스키마 후보: directory_entries.last_worked)
+  final DateTime? lastWorked;
+
+  /// 함께한 체결 건수 (스키마 후보: contracts 집계)
+  final int contractCount;
+}
+
 /// 캘린더 팝오버용 가용/배정 날짜
 class ScheduleDayMark {
   const ScheduleDayMark({
