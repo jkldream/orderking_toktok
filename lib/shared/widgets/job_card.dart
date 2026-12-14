@@ -1,0 +1,303 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:order_king/core/constants/app_colors.dart';
+import 'package:order_king/core/constants/app_radii.dart';
+import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/shared/models/ui_models.dart';
+import 'package:order_king/shared/widgets/nickname_bundle.dart';
+import 'package:order_king/shared/widgets/ok_chip.dart';
+
+/// 구인공고 카드 + 아코디언 상세
+class JobCard extends ConsumerWidget {
+  const JobCard({
+    super.key,
+    required this.job,
+    required this.expanded,
+    required this.onToggle,
+    this.onApply,
+    this.afterApply,
+  });
+
+  final JobPostingMock job;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  /// 지원하기 — presentation/application이 처리 (카드 UI는 콜백만 호출)
+  final VoidCallback? onApply;
+
+  /// 지원하기 버튼 아래 추가 영역 (예: 현장 한마디)
+  final Widget? afterApply;
+
+  static final _wageFormat = NumberFormat('#,###');
+  static final _dateFormat = DateFormat('M/d');
+  static final _countFormat = NumberFormat('#,###');
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textTheme = Theme.of(context).textTheme;
+    final muted = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
+
+    return Card(
+      child: InkWell(
+        borderRadius: AppRadii.borderMd,
+        onTap: onToggle,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.cardPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            if (job.isUrgent) ...[
+                              const OkChip(
+                                label: '긴급',
+                                selected: true,
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                            ],
+                            OkChip(label: job.tradeName),
+                            const SizedBox(width: AppSpacing.xs),
+                            OkChip(
+                              label: job.skillLevel.label,
+                              color: Theme.of(context).colorScheme.tertiary,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(job.siteName, style: textTheme.titleMedium),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          '${job.region} · 모집 ${job.headcount}명 · '
+                          '${_dateFormat.format(job.workStartDate)}'
+                          '–${_dateFormat.format(job.workEndDate)}',
+                          style: textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${_wageFormat.format(job.dailyWage)}원',
+                        style: textTheme.titleSmall!.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      Text('일당', style: textTheme.labelSmall),
+                      const SizedBox(height: AppSpacing.xs),
+                      Icon(
+                        expanded ? Icons.expand_less : Icons.expand_more,
+                        color: muted,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: NicknameBundle(data: job.employer),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  _VitalityCounts(
+                    viewCount: job.viewCount,
+                    supportCount: job.supportCount,
+                    format: _countFormat,
+                  ),
+                ],
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.fastOutSlowIn,
+                alignment: Alignment.topCenter,
+                clipBehavior: Clip.hardEdge,
+                child: expanded
+                    ? _ExpandedDetail(
+                        job: job,
+                        onApply: onApply,
+                        afterApply: afterApply,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 접힌 카드 우측 하단 — 조회수 · 지원자 수
+class _VitalityCounts extends StatelessWidget {
+  const _VitalityCounts({
+    required this.viewCount,
+    required this.supportCount,
+    required this.format,
+  });
+
+  final int viewCount;
+  final int supportCount;
+  final NumberFormat format;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final color = AppColors.textSecondary;
+    final style = textTheme.labelSmall!.copyWith(color: color);
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.visibility_outlined,
+          size: AppSpacing.iconSm,
+          color: color,
+        ),
+        const SizedBox(width: AppSpacing.hairline),
+        Text(format.format(viewCount), style: style),
+        const SizedBox(width: AppSpacing.xs),
+        Icon(
+          Icons.person_outline,
+          size: AppSpacing.iconSm,
+          color: color,
+        ),
+        const SizedBox(width: AppSpacing.hairline),
+        Text('지원 ${format.format(supportCount)}', style: style),
+      ],
+    );
+  }
+}
+
+class _ExpandedDetail extends ConsumerWidget {
+  const _ExpandedDetail({
+    required this.job,
+    this.onApply,
+    this.afterApply,
+  });
+
+  final JobPostingMock job;
+  final VoidCallback? onApply;
+  final Widget? afterApply;
+
+  static final _dateFormat = DateFormat('yyyy.MM.dd');
+  static final _wonFormat = NumberFormat('#,###');
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Divider(),
+          const SizedBox(height: AppSpacing.sm),
+          Text('상세 설명', style: textTheme.titleSmall),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(job.description, style: textTheme.bodyMedium),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            '근무기간  ${_dateFormat.format(job.workStartDate)}'
+            ' ~ ${_dateFormat.format(job.workEndDate)}',
+            style: textTheme.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            '근무시간  ${job.workStartTime} ~ ${job.workEndTime}',
+            style: textTheme.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text('모집 요건', style: textTheme.titleSmall),
+          const SizedBox(height: AppSpacing.xxs),
+          if (job.recruitAsTeam) ...[
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: const [
+                OkChip(label: '팀으로 구함'),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+          ],
+          ...job.effectiveGradeRequirements
+              .where((r) => r.headcount > 0)
+              .map(
+                (r) => Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+                  child: Text(
+                    '${r.skillLevel.label} ${r.headcount}명 · '
+                    '일당 ${_wonFormat.format(r.dailyWageWon)}원',
+                    style: textTheme.bodySmall,
+                  ),
+                ),
+              ),
+          if (job.paymentMethods.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            const Divider(),
+            const SizedBox(height: AppSpacing.sm),
+            Text('지급 방식', style: textTheme.titleSmall),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: job.paymentMethods
+                  .map((p) => OkChip(label: p))
+                  .toList(),
+            ),
+          ],
+          if (job.equipmentNeeded.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            const Divider(),
+            const SizedBox(height: AppSpacing.sm),
+            Text('준비물', style: textTheme.titleSmall),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: job.equipmentNeeded
+                  .map((e) => OkChip(label: e))
+                  .toList(),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: onApply,
+              child: const Text('지원하기'),
+            ),
+          ),
+          if (afterApply != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            // 카드 전체 InkWell이 입력·등록 탭을 가로채지 않도록 흡수
+            GestureDetector(
+              onTap: () {},
+              behavior: HitTestBehavior.opaque,
+              child: afterApply!,
+            ),
+          ],
+          if (job.employerName.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              '구인자 ${job.employerName} · 연락처는 체결 확정 후 공개됩니다.',
+              style: textTheme.bodySmall,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

@@ -1,3 +1,11 @@
+# ----------------------------------------------------
+# [보안 중요] 환경변수 및 비밀번호 파일 유출 차단 (최우선 추가)
+# ----------------------------------------------------
+.env
+.env.[a-zA-Z]*
+*.env
+# ----------------------------------------------------
+
 # Miscellaneous
 *.class
 *.log
@@ -43,6 +51,3 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
-
-# Widget Preview related
-.widget_preview/

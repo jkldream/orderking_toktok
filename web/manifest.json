@@ -1,11 +1,11 @@
 {
-    "name": "오더킹",
-    "short_name": "오더킹",
+    "name": "order_king",
+    "short_name": "order_king",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#F7F7F5",
-    "theme_color": "#F7F7F5",
-    "description": "오더킹 - 인테리어 구인구직",
+    "background_color": "#0175C2",
+    "theme_color": "#0175C2",
+    "description": "A new Flutter project.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
@@ -31,6 +31,5 @@
             "type": "image/png",
             "purpose": "maskable"
         }
-    ],
-    "lang": "ko"
+    ]
 }

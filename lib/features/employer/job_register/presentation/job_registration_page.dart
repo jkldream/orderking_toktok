@@ -1,0 +1,546 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:order_king/core/constants/app_colors.dart';
+import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/mocks/job_register_mocks.dart';
+import 'package:order_king/core/utils/phone_guard.dart';
+import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
+import 'package:order_king/features/common/job_board/application/job_board_providers.dart';
+import 'package:order_king/features/employer/job_register/application/job_registration_notifier.dart';
+import 'package:order_king/features/employer/job_register/presentation/widgets/grade_counter_row.dart';
+import 'package:order_king/features/employer/job_register/presentation/widgets/job_register_section.dart';
+import 'package:order_king/features/employer/job_register/presentation/widgets/register_select_chip.dart';
+
+/// 구인공고 등록 — 전체 화면 (상단 메뉴 없음, 뒤로가기)
+class JobRegistrationPage extends ConsumerStatefulWidget {
+  const JobRegistrationPage({super.key});
+
+  @override
+  ConsumerState<JobRegistrationPage> createState() =>
+      _JobRegistrationPageState();
+}
+
+class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
+  final _siteController = TextEditingController();
+  final _addressDetailController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  final _employerNameController = TextEditingController();
+  final _employerPhoneController = TextEditingController();
+  final _dateFormat = DateFormat('yyyy.MM.dd');
+  final _wageFormat = NumberFormat('#,###');
+
+  @override
+  void initState() {
+    super.initState();
+    final form = JobRegistrationState.initial();
+    _siteController.text = form.siteName;
+    _addressDetailController.text = form.addressDetail;
+    _descriptionController.text = form.description;
+    _employerNameController.text = form.employerName;
+    _employerPhoneController.text = form.employerPhone;
+  }
+
+  @override
+  void dispose() {
+    _siteController.dispose();
+    _addressDetailController.dispose();
+    _descriptionController.dispose();
+    _employerNameController.dispose();
+    _employerPhoneController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickMockAddress() async {
+    final picked = await showModalBottomSheet<MockAddressOption>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: mockAddressOptions
+                .map(
+                  (a) => ListTile(
+                    title: Text(a.region),
+                    subtitle: Text(a.fullAddress),
+                    onTap: () => Navigator.pop(context, a),
+                  ),
+                )
+                .toList(),
+          ),
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    ref.read(jobRegistrationProvider.notifier).setAddress(
+          region: picked.region,
+          addressDetail: picked.fullAddress,
+        );
+    _addressDetailController.text = picked.fullAddress;
+  }
+
+  Future<void> _pickDate({required bool isStart}) async {
+    final form = ref.read(jobRegistrationProvider);
+    final initial = isStart
+        ? (form.workStartDate ?? DateTime.now())
+        : (form.workEndDate ?? DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime.now().subtract(const Duration(days: 1)),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked == null) return;
+    final notifier = ref.read(jobRegistrationProvider.notifier);
+    if (isStart) {
+      notifier.setWorkStartDate(picked);
+    } else {
+      notifier.setWorkEndDate(picked);
+    }
+  }
+
+  Future<void> _pickTime({required bool isStart}) async {
+    final form = ref.read(jobRegistrationProvider);
+    final parts = (isStart ? form.workStartTime : form.workEndTime).split(':');
+    final initial = TimeOfDay(
+      hour: int.parse(parts[0]),
+      minute: int.parse(parts[1]),
+    );
+    final picked = await showTimePicker(context: context, initialTime: initial);
+    if (picked == null) return;
+    final formatted =
+        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    final notifier = ref.read(jobRegistrationProvider.notifier);
+    if (isStart) {
+      notifier.setWorkStartTime(formatted);
+    } else {
+      notifier.setWorkEndTime(formatted);
+    }
+  }
+
+  void _submit() {
+    final notifier = ref.read(jobRegistrationProvider.notifier);
+    notifier.setSiteName(_siteController.text);
+    notifier.setDescription(_descriptionController.text);
+    notifier.setEmployerName(_employerNameController.text);
+    notifier.setEmployerPhone(_employerPhoneController.text);
+
+    final job = notifier.buildJobPosting();
+    if (job == null) return;
+
+    ref.read(jobBoardJobsProvider.notifier).addJob(job);
+    ref.read(expandedJobIdProvider.notifier).state = job.id;
+
+    Navigator.of(context).pop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('구인공고가 등록되었습니다: ${job.siteName}')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    // 전체 watch 금지 — 섹션별 Consumer + select 로만 부분 갱신
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xxs,
+                AppSpacing.sm,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('구인공고 등록', style: textTheme.headlineSmall),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          '정확한 현장 정보를 입력하여 최적의 기술자를 매칭받으세요.',
+                          style: textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                children: [
+                  JobRegisterSection(
+                    number: '01',
+                    title: '기본 현장 정보',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: _siteController,
+                          decoration: const InputDecoration(
+                            labelText: '현장명(공고 타이틀)',
+                            hintText: '예) 강남구 역삼동 아파트 인테리어 목공 공사',
+                          ),
+                          onChanged: (v) => ref
+                              .read(jobRegistrationProvider.notifier)
+                              .setSiteName(v),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final region = ref.watch(
+                              jobRegistrationProvider.select((s) => s.region),
+                            );
+                            return Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    region.isEmpty
+                                        ? '현장 위치를 선택해 주세요'
+                                        : region,
+                                    style: textTheme.bodyMedium,
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: _pickMockAddress,
+                                  child: const Text('우편번호 찾기'),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        TextField(
+                          controller: _addressDetailController,
+                          readOnly: true,
+                          decoration: const InputDecoration(
+                            labelText: '기본 주소',
+                            hintText: '우편번호 찾기로 주소를 선택해 주세요',
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          '※ 구인공고에는 구/동까지만 표기되며, 상세주소는 체결 후 공개됩니다.',
+                          style: textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  JobRegisterSection(
+                    number: '02',
+                    title: '모집 요건',
+                    child: Consumer(
+                      builder: (context, ref, _) {
+                        final slice = ref.watch(
+                          jobRegistrationProvider.select(
+                            (s) => (
+                              s.tradeName,
+                              s.recruitAsTeam,
+                              s.gradeSlots,
+                              s.workStartDate,
+                              s.workEndDate,
+                              s.workStartTime,
+                              s.workEndTime,
+                            ),
+                          ),
+                        );
+                        final notifier =
+                            ref.read(jobRegistrationProvider.notifier);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            DropdownButtonFormField<String>(
+                              key: ValueKey(slice.$1),
+                              initialValue: slice.$1,
+                              decoration:
+                                  const InputDecoration(labelText: '공종'),
+                              hint: const Text('공종 선택'),
+                              items: mockRegisterTradeOptions
+                                  .map(
+                                    (t) => DropdownMenuItem(
+                                      value: t,
+                                      child: Text(t),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) notifier.setTrade(v);
+                              },
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
+                              children: [
+                                RegisterSelectChip(
+                                  label: '팀으로 구함',
+                                  selected: slice.$2,
+                                  onSelected: notifier.setRecruitAsTeam,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            ...slice.$3.map(
+                              (slot) => GradeCounterRow(
+                                label: slot.skillLevel.label,
+                                headcount: slot.headcount,
+                                wageManwon: slot.dailyWageManwon,
+                                highlight: slot.headcount > 0,
+                                onHeadcountChanged: (v) => notifier
+                                    .setGradeHeadcount(slot.skillLevel, v),
+                                onWageChanged: (v) => notifier
+                                    .setGradeWageManwon(slot.skillLevel, v),
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Text('근무 일정', style: textTheme.titleSmall),
+                            const SizedBox(height: AppSpacing.xxs),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: () => _pickDate(isStart: true),
+                                    child: Text(
+                                      slice.$4 != null
+                                          ? _dateFormat.format(slice.$4!)
+                                          : '시작일',
+                                    ),
+                                  ),
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.xs,
+                                  ),
+                                  child: Text('~'),
+                                ),
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: () => _pickDate(isStart: false),
+                                    child: Text(
+                                      slice.$5 != null
+                                          ? _dateFormat.format(slice.$5!)
+                                          : '종료일',
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Text('근무 시간', style: textTheme.titleSmall),
+                            const SizedBox(height: AppSpacing.xxs),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: () => _pickTime(isStart: true),
+                                    child: Text(slice.$6),
+                                  ),
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.xs,
+                                  ),
+                                  child: Text('~'),
+                                ),
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: () => _pickTime(isStart: false),
+                                    child: Text(slice.$7),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                  JobRegisterSection(
+                    number: '03',
+                    title: '준비물 및 상세내용',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('요청 장비', style: textTheme.titleSmall),
+                        const SizedBox(height: AppSpacing.xs),
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final selected = ref.watch(
+                              jobRegistrationProvider
+                                  .select((s) => s.equipmentSelected),
+                            );
+                            final notifier =
+                                ref.read(jobRegistrationProvider.notifier);
+                            return Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
+                              children: mockRegisterEquipmentOptions
+                                  .map(
+                                    (e) => RegisterSelectChip(
+                                      label: e,
+                                      selected: selected.contains(e),
+                                      onSelected: (_) =>
+                                          notifier.toggleEquipment(e),
+                                    ),
+                                  )
+                                  .toList(),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        TextField(
+                          controller: _descriptionController,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            labelText: '상세 설명',
+                            hintText: '작업 내용 및 특이사항을 입력해 주세요.',
+                          ),
+                          onChanged: (v) => ref
+                              .read(jobRegistrationProvider.notifier)
+                              .setDescription(v),
+                        ),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          '※ 전화번호등 연락처 기재는 할 수 없으며 이용이 제한될 수 있습니다.',
+                          style: textTheme.bodySmall,
+                        ),
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final hasPhone = ref.watch(
+                              jobRegistrationProvider
+                                  .select((s) => s.descriptionHasPhone),
+                            );
+                            if (!hasPhone) {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.only(
+                                top: AppSpacing.xxs,
+                              ),
+                              child: Text(
+                                PhoneGuard.warningMessage,
+                                style: textTheme.bodySmall!.copyWith(
+                                  color: AppColors.warning,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  JobRegisterSection(
+                    number: '04',
+                    title: '노무비 지급 방식',
+                    child: Consumer(
+                      builder: (context, ref, _) {
+                        final selected = ref.watch(
+                          jobRegistrationProvider
+                              .select((s) => s.paymentMethods),
+                        );
+                        final notifier =
+                            ref.read(jobRegistrationProvider.notifier);
+                        return Wrap(
+                          spacing: AppSpacing.xs,
+                          runSpacing: AppSpacing.xs,
+                          children: mockRegisterPaymentOptions
+                              .map(
+                                (p) => RegisterSelectChip(
+                                  label: p,
+                                  selected: selected.contains(p),
+                                  onSelected: (_) =>
+                                      notifier.togglePayment(p),
+                                ),
+                              )
+                              .toList(),
+                        );
+                      },
+                    ),
+                  ),
+                  JobRegisterSection(
+                    number: '05',
+                    title: '구인자 정보',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: _employerNameController,
+                          decoration: const InputDecoration(labelText: '이름'),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        TextField(
+                          controller: _employerPhoneController,
+                          decoration: const InputDecoration(labelText: '연락처'),
+                          keyboardType: TextInputType.phone,
+                        ),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          '※ 계약 체결 확정 즉시 구인자의 이름과 전화번호가 상호간에 교환됩니다.',
+                          style: textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+              ),
+            ),
+            Consumer(
+              builder: (context, ref, _) {
+                final summary = ref.watch(
+                  jobRegistrationProvider.select(
+                    (s) => (
+                      s.summaryRecruitLabel,
+                      s.estimatedTotalWon,
+                      s.workDays,
+                      s.canSubmit,
+                    ),
+                  ),
+                );
+                return Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    border: Border(
+                      top: BorderSide(color: Theme.of(context).dividerColor),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        '${summary.$1} | '
+                        '예상총액 ${_wageFormat.format(summary.$2)}원 | '
+                        '근무 ${summary.$3}일',
+                        style: textTheme.bodySmall,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      ElevatedButton(
+                        onPressed: summary.$4 ? _submit : null,
+                        child: const Text('구인 공고 등록하기'),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

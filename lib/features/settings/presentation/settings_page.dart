@@ -1,0 +1,241 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:order_king/core/constants/app_colors.dart';
+import 'package:order_king/core/constants/app_radii.dart';
+import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/shared/providers/theme_mode_provider.dart';
+
+/// My > 설정
+///
+/// 화면 색(밝게 / 어둡게 / 시스템 따름)을 고르면 앱 전체에 바로 적용되고,
+/// 고른 값은 다음에 앱을 열어도 그대로 남습니다.
+class SettingsPage extends ConsumerWidget {
+  const SettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(themeModeProvider);
+    final textTheme = Theme.of(context).textTheme;
+
+    return Scaffold(
+      backgroundColor: AppColors.darkNavy,
+      appBar: AppBar(
+        backgroundColor: AppColors.navySurface,
+        foregroundColor: AppColors.textPrimary,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          tooltip: '뒤로',
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.arrow_back_rounded),
+        ),
+        title: const Text('설정'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.xxl,
+        ),
+        children: [
+          _sectionLabel(textTheme, '화면 색'),
+          _ColorOption(
+            mode: ThemeMode.light,
+            current: mode,
+            icon: Icons.light_mode_rounded,
+            title: '밝게',
+            description: '낮·실내에서 화면이 밝게 보입니다',
+            onTap: () => ref.read(themeModeProvider.notifier).select(
+                  ThemeMode.light,
+                ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          _ColorOption(
+            mode: ThemeMode.dark,
+            current: mode,
+            icon: Icons.dark_mode_rounded,
+            title: '어둡게',
+            description: '밤·실외에서 눈부심을 줄입니다',
+            onTap: () => ref.read(themeModeProvider.notifier).select(
+                  ThemeMode.dark,
+                ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          _ColorOption(
+            mode: ThemeMode.system,
+            current: mode,
+            icon: Icons.phone_android_rounded,
+            title: '시스템 따름',
+            description: '폰 설정(다크 모드)을 그대로 따릅니다',
+            onTap: () => ref.read(themeModeProvider.notifier).select(
+                  ThemeMode.system,
+                ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+            child: Text(
+              '고른 색은 바로 앱 전체에 적용되고, 다음에 열어도 그대로 유지됩니다.',
+              style: textTheme.bodySmall,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          _sectionLabel(textTheme, '알림'),
+          _PlainRow(
+            icon: Icons.notifications_none_rounded,
+            label: '새 구인 알림',
+            trailing: '준비 중',
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          _sectionLabel(textTheme, '앱 정보'),
+          _PlainRow(
+            icon: Icons.info_outline_rounded,
+            label: '버전',
+            trailing: '0.1 (데모)',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionLabel(TextTheme textTheme, String label) {
+    return Padding(
+      padding: const EdgeInsets.only(
+        left: AppSpacing.xxs,
+        bottom: AppSpacing.xs,
+      ),
+      child: Text(
+        label,
+        style: textTheme.labelMedium!.copyWith(
+          color: AppColors.textTertiary,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _ColorOption extends StatelessWidget {
+  const _ColorOption({
+    required this.mode,
+    required this.current,
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.onTap,
+  });
+
+  final ThemeMode mode;
+  final ThemeMode current;
+  final IconData icon;
+  final String title;
+  final String description;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final on = mode == current;
+
+    return Material(
+      color: AppColors.navySurface,
+      borderRadius: AppRadii.borderMd,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadii.borderMd,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: AppRadii.borderMd,
+            border: Border.all(
+              color: on ? AppColors.gold : AppColors.divider,
+              width: on ? 1.6 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: on ? AppColors.goldSoft : AppColors.navyElevated,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  icon,
+                  size: 19,
+                  color: on ? AppColors.gold : AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: textTheme.titleSmall!.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(description, style: textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Icon(
+                on ? Icons.radio_button_checked : Icons.radio_button_off,
+                size: 22,
+                color: on ? AppColors.gold : AppColors.divider,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlainRow extends StatelessWidget {
+  const _PlainRow({
+    required this.icon,
+    required this.label,
+    required this.trailing,
+  });
+
+  final IconData icon;
+  final String label;
+  final String trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.navySurface,
+        borderRadius: AppRadii.borderMd,
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: SizedBox(
+        height: 58,
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: AppColors.textSecondary),
+            const SizedBox(width: AppSpacing.sm),
+            Text(label, style: textTheme.titleSmall),
+            const Spacer(),
+            Text(trailing, style: textTheme.bodySmall),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>오더킹 20색 팔레트 (최종 확정)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #1A1F36;
+      color: #F5F5F5;
+      padding: 32px 24px 48px;
+      min-height: 100vh;
+    }
+    h1 { font-size: 1.25rem; font-weight: 600; margin-bottom: 8px; }
+    .sub {
+      color: #A8B2C4;
+      font-size: 0.875rem;
+      margin-bottom: 28px;
+      line-height: 1.5;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      max-width: 720px;
+    }
+    .swatch {
+      border-radius: 8px;
+      overflow: hidden;
+      background: #252B45;
+      border: 1px solid #343B58;
+    }
+    .color {
+      height: 72px;
+      width: 100%;
+    }
+    .meta {
+      padding: 10px 12px;
+      font-size: 0.75rem;
+    }
+    .num {
+      font-weight: 700;
+      color: #E4B114;
+      margin-bottom: 2px;
+    }
+    .hex {
+      font-family: ui-monospace, monospace;
+      color: #B0B8C8;
+    }
+    .bar-demo {
+      margin-top: 36px;
+      max-width: 720px;
+    }
+    .bar-demo h2 {
+      font-size: 0.875rem;
+      color: #B0B8C8;
+      margin-bottom: 12px;
+    }
+    .bars {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .bar {
+      height: 4px;
+      border-radius: 0;
+    }
+    @media (max-width: 560px) {
+      .grid { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <h1>오더킹 20색 팔레트 (최종 확정)</h1>
+  <p class="sub">
+    1~20번 최종 배치 — 다크 네이비(#1A1F36) 배경 위 전체 조화 검토.<br>
+    앱 반영: <code>lib/core/theme/site_color_palette.dart</code>
+  </p>
+  <div class="grid" id="grid"></div>
+  <div class="bar-demo">
+    <h2>캘린더 막대 높이 4px 예시 (1~6번 색)</h2>
+    <div class="bars" id="bars"></div>
+  </div>
+  <script>
+    const palette = [
+      { n: 1,  hex: '#7986CB' },
+      { n: 2,  hex: '#4CAF50' },
+      { n: 3,  hex: '#83C5BE' },
+      { n: 4,  hex: '#E9C46A' },
+      { n: 5,  hex: '#C8B6E2' },
+      { n: 6,  hex: '#7A9A60' },
+      { n: 7,  hex: '#CE93D8' },
+      { n: 8,  hex: '#00897B' },
+      { n: 9,  hex: '#5C6BC0' },
+      { n: 10, hex: '#B2DFDB' },
+      { n: 11, hex: '#F4A261' },
+      { n: 12, hex: '#B195A7' },
+      { n: 13, hex: '#F4D35E' },
+      { n: 14, hex: '#7A9A60' },
+      { n: 15, hex: '#80CBC4' },
+      { n: 16, hex: '#E06666' },
+      { n: 17, hex: '#2979FF' },
+      { n: 18, hex: '#0097A7' },
+      { n: 19, hex: '#D4A373' },
+      { n: 20, hex: '#FFF176' },
+    ];
+    const grid = document.getElementById('grid');
+    palette.forEach(({ n, hex }) => {
+      const el = document.createElement('div');
+      el.className = 'swatch';
+      el.innerHTML = `
+        <div class="color" style="background:${hex}"></div>
+        <div class="meta">
+          <div class="num">${n}번</div>
+          <div class="hex">${hex}</div>
+        </div>`;
+      grid.appendChild(el);
+    });
+    const bars = document.getElementById('bars');
+    palette.slice(0, 6).forEach(({ hex }) => {
+      const b = document.createElement('div');
+      b.className = 'bar';
+      b.style.background = hex;
+      b.style.width = (40 + Math.random() * 50) + '%';
+      bars.appendChild(b);
+    });
+  </script>
+</body>
+</html>

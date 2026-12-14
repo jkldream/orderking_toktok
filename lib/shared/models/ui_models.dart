@@ -1,0 +1,483 @@
+// UI에 보이는 필드 = 이후 DB 스키마 후보.
+// 지금은 목업 전용 DTO이며 Supabase와 연결하지 않습니다.
+
+/// 닉네임 덩어리 (랭킹/공고/인맥 공통)
+class NicknameBundleData {
+  const NicknameBundleData({
+    required this.profileId,
+    required this.nickname,
+    required this.totalContracts,
+    required this.totalHiredCount,
+    required this.rating,
+    this.representativeBadge = '',
+    this.topPartnerships = const [],
+  });
+
+  /// 프로필 ID (스키마 후보: profiles.id)
+  final String profileId;
+
+  /// 닉네임 (스키마 후보: profiles.nickname)
+  final String nickname;
+
+  /// 대표 칭호 배지 — My 페이지용. 구인공고 카드 한 줄에는 노출하지 않음.
+  final String representativeBadge;
+
+  /// 체결: 구인공고를 올려 성사된 공고 건수
+  final int totalContracts;
+
+  /// 총 구인: 체결을 통해 고용한 누적 인원수
+  final int totalHiredCount;
+
+  /// 평점 10점 만점 (스키마 후보: ranking_snapshot.rating)
+  final double rating;
+
+  /// 재고용 우수 상위 파트너 (팝오버용)
+  final List<PartnershipSnapshot> topPartnerships;
+}
+
+class PartnershipSnapshot {
+  const PartnershipSnapshot({
+    required this.companyName,
+    required this.contractCount,
+    required this.ratingByCompany,
+  });
+
+  /// 업체명 (스키마 후보: companies.name 또는 스냅샷)
+  final String companyName;
+
+  /// 해당 업체와의 체결 수
+  final int contractCount;
+
+  /// 해당 업체가 준 평점
+  final double ratingByCompany;
+}
+
+/// 기술 등급 (초공 / 준공 / 기공)
+enum SkillLevel {
+  junior('초공'),
+  mid('준공'),
+  senior('기공');
+
+  const SkillLevel(this.label);
+  final String label;
+}
+
+/// 현장 한마디 (스키마 후보: site_comments)
+class SiteCommentMock {
+  const SiteCommentMock({
+    required this.id,
+    required this.authorNickname,
+    required this.content,
+    this.parentId,
+    this.isAuthorReply = false,
+  });
+
+  /// 댓글 ID (스키마 후보: site_comments.comment_id)
+  final String id;
+
+  /// 작성자 닉네임 표시용
+  final String authorNickname;
+
+  /// 본문 — 최대 20자 (스키마 후보: site_comments.content)
+  final String content;
+
+  /// 대댓글 부모 ID (스키마 후보: site_comments.parent_comment_id)
+  final String? parentId;
+
+  /// 공고 게시자 답글 여부 (스키마 후보: site_comments.is_author_reply)
+  final bool isAuthorReply;
+}
+
+/// 등급별 모집 요건 (등록 02 → 카드 펼침)
+class GradeRequirement {
+  const GradeRequirement({
+    required this.skillLevel,
+    required this.headcount,
+    required this.dailyWageWon,
+  });
+
+  final SkillLevel skillLevel;
+  final int headcount;
+  final int dailyWageWon;
+}
+
+/// 구인공고 카드에 쓰는 목업
+class JobPostingMock {
+  const JobPostingMock({
+    required this.id,
+    required this.siteName,
+    required this.tradeName,
+    required this.region,
+    required this.skillLevel,
+    required this.headcount,
+    required this.dailyWage,
+    required this.workStartDate,
+    required this.workEndDate,
+    required this.description,
+    required this.equipmentNeeded,
+    required this.employer,
+    this.isUrgent = false,
+    this.viewCount = 0,
+    this.supportCount = 0,
+    this.comments = const [],
+    this.addressDetail = '',
+    this.gradeRequirements = const [],
+    this.recruitAsTeam = false,
+    this.offerDailyWage = true,
+    this.workStartTime = '08:00',
+    this.workEndTime = '17:00',
+    this.paymentMethods = const [],
+    this.employerName = '',
+    this.employerPhone = '',
+  });
+
+  /// 공고 ID (스키마 후보: job_postings.id)
+  final String id;
+
+  /// 현장명 (스키마 후보: job_postings.site_name / sites.name)
+  final String siteName;
+
+  /// 공정명 (스키마 후보: trades.name / job_postings.trade_code)
+  final String tradeName;
+
+  /// 지역 (스키마 후보: job_postings.region) — 구/동 공개
+  final String region;
+
+  /// 상세 주소 — 카드 미노출, 체결 후 공개
+  final String addressDetail;
+
+  /// 기술 등급 (스키마 후보: job_postings.skill_level) — 접힌 카드 대표 칩
+  final SkillLevel skillLevel;
+
+  /// 모집 인원 합계 (스키마 후보: job_postings.headcount)
+  final int headcount;
+
+  /// 최고 일당 원 (정렬·접힌 카드 표시)
+  final int dailyWage;
+
+  /// 등급별 모집 상세
+  final List<GradeRequirement> gradeRequirements;
+
+  final bool recruitAsTeam;
+  final bool offerDailyWage;
+
+  /// 공사 시작일 (스키마 후보: job_postings.work_start_date)
+  final DateTime workStartDate;
+
+  /// 공사 종료일 (스키마 후보: job_postings.work_end_date)
+  final DateTime workEndDate;
+
+  /// HH:mm
+  final String workStartTime;
+  final String workEndTime;
+
+  /// 상세 설명 (스키마 후보: job_postings.description)
+  final String description;
+
+  /// 준비물 목록 (스키마 후보: job_postings.equipment_needed[])
+  final List<String> equipmentNeeded;
+
+  /// 지급 일정
+  final List<String> paymentMethods;
+
+  /// 구인자 — 펼침 안내용 (연락처는 정책상 미노출)
+  final String employerName;
+  final String employerPhone;
+
+  /// 등록 업체 닉네임 덩어리
+  final NicknameBundleData employer;
+
+  /// 긴급 여부 (스키마 후보: job_postings.is_urgent)
+  final bool isUrgent;
+
+  /// 조회수 (스키마 후보: job_posts.view_count)
+  final int viewCount;
+
+  /// 지원자 수 (스키마 후보: job_posts.support_count)
+  final int supportCount;
+
+  /// 현장 한마디 목록 (스키마 후보: site_comments)
+  final List<SiteCommentMock> comments;
+
+  /// 펼침 카드용 — gradeRequirements 없으면 단일 등급으로 표시
+  List<GradeRequirement> get effectiveGradeRequirements {
+    if (gradeRequirements.isNotEmpty) return gradeRequirements;
+    if (headcount <= 0) return const [];
+    return [
+      GradeRequirement(
+        skillLevel: skillLevel,
+        headcount: headcount,
+        dailyWageWon: dailyWage,
+      ),
+    ];
+  }
+}
+
+/// 필터바 상태
+class JobBoardFilter {
+  const JobBoardFilter({
+    this.trade,
+    this.region,
+    this.skillLevel,
+  });
+
+  final String? trade;
+  final String? region;
+
+  /// 기술 등급 필터 (초공/준공/기공). null이면 전체.
+  final SkillLevel? skillLevel;
+
+  JobBoardFilter copyWith({
+    String? trade,
+    String? region,
+    SkillLevel? skillLevel,
+    bool clearTrade = false,
+    bool clearRegion = false,
+    bool clearSkillLevel = false,
+  }) {
+    return JobBoardFilter(
+      trade: clearTrade ? null : (trade ?? this.trade),
+      region: clearRegion ? null : (region ?? this.region),
+      skillLevel:
+          clearSkillLevel ? null : (skillLevel ?? this.skillLevel),
+    );
+  }
+}
+
+/// 캘린더 팝오버용 가용/배정 날짜
+class ScheduleDayMark {
+  const ScheduleDayMark({
+    required this.date,
+    required this.isAvailable,
+  });
+
+  final DateTime date;
+  final bool isAvailable;
+}
+
+/// 현장 하위 공정 (스키마 후보: order_project_trades)
+class SiteProcessMock {
+  const SiteProcessMock({
+    required this.id,
+    required this.name,
+    required this.startDate,
+    required this.endDate,
+    this.colorOverrideArgb,
+    this.seniorHeadcount = 0,
+    this.midHeadcount = 0,
+    this.juniorHeadcount = 0,
+  });
+
+  final String id;
+  final String name;
+
+  /// null이면 `AppColors.colorForProcess(name)`, 있으면 사용자 지정 ARGB
+  final int? colorOverrideArgb;
+  final DateTime startDate;
+  final DateTime endDate;
+  final int seniorHeadcount;
+  final int midHeadcount;
+  final int juniorHeadcount;
+
+  int get totalHeadcount =>
+      seniorHeadcount + midHeadcount + juniorHeadcount;
+
+  SiteProcessMock copyWith({
+    DateTime? startDate,
+    DateTime? endDate,
+    int? colorOverrideArgb,
+    bool clearColorOverride = false,
+    int? seniorHeadcount,
+    int? midHeadcount,
+    int? juniorHeadcount,
+  }) {
+    return SiteProcessMock(
+      id: id,
+      name: name,
+      colorOverrideArgb: clearColorOverride
+          ? null
+          : (colorOverrideArgb ?? this.colorOverrideArgb),
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+      seniorHeadcount: seniorHeadcount ?? this.seniorHeadcount,
+      midHeadcount: midHeadcount ?? this.midHeadcount,
+      juniorHeadcount: juniorHeadcount ?? this.juniorHeadcount,
+    );
+  }
+}
+
+/// 업체 스케줄 현장 카드·무지개 타임라인 목업 (스키마 후보: order_projects)
+class EmployerSiteMock {
+  const EmployerSiteMock({
+    required this.id,
+    required this.siteName,
+    required this.startDate,
+    required this.endDate,
+    required this.rainbowIndex,
+    this.address = '',
+    this.clientName = '',
+    this.clientPhone = '',
+    this.processes = const [],
+    this.progressPercent = 0,
+    this.elapsedDays = 0,
+    this.remainingDays = 0,
+    this.activeTrade = '',
+    this.headcountToday = 0,
+    this.seniorActual = 0,
+    this.seniorPlanned = 0,
+    this.midActual = 0,
+    this.midPlanned = 0,
+    this.juniorActual = 0,
+    this.juniorPlanned = 0,
+    this.seniorManDaysActual = 0,
+    this.seniorManDaysPlanned = 0,
+    this.midManDaysActual = 0,
+    this.midManDaysPlanned = 0,
+    this.juniorManDaysActual = 0,
+    this.juniorManDaysPlanned = 0,
+    this.budgetWon = 0,
+    this.spentWon = 0,
+    this.laborCostsByTrade = const [],
+    this.topTradeShares = const [],
+    this.confirmedProcessNames = const [],
+    this.waitingApplicants = 0,
+    this.acceptedContacts = 0,
+    this.lifecycleBadge = '🚧 공정진행',
+  });
+
+  final String id;
+  final String siteName;
+  final DateTime startDate;
+  final DateTime endDate;
+
+  /// 0~19 → [SiteColorPalette] (DB 컬럼 `rainbow_color_index` 레거시명)
+  final int rainbowIndex;
+
+  /// UI용 별칭 — [rainbowIndex]와 동일
+  int get colorIndex => rainbowIndex;
+
+  final String address;
+  final String clientName;
+  final String clientPhone;
+
+  /// 등록된 공정 목록 — 비어 있으면 인력배치 비활성
+  final List<SiteProcessMock> processes;
+
+  final int progressPercent;
+  final int elapsedDays;
+  final int remainingDays;
+  final String activeTrade;
+  final int headcountToday;
+  final int seniorActual;
+  final int seniorPlanned;
+  final int midActual;
+  final int midPlanned;
+  final int juniorActual;
+  final int juniorPlanned;
+
+  /// 등급별 투입 품수 목업 (실제/계획)
+  final int seniorManDaysActual;
+  final int seniorManDaysPlanned;
+  final int midManDaysActual;
+  final int midManDaysPlanned;
+  final int juniorManDaysActual;
+  final int juniorManDaysPlanned;
+
+  final int budgetWon;
+  final int spentWon;
+
+  /// 공정별 노무비 목업 (상세 통계·비중 막대)
+  final List<({String trade, int won})> laborCostsByTrade;
+
+  final List<({String trade, int percent})> topTradeShares;
+
+  /// 공정별 인원 투입 확인에 체크된 공정명
+  final List<String> confirmedProcessNames;
+
+  final int waitingApplicants;
+  final int acceptedContacts;
+  final String lifecycleBadge;
+
+  bool get hasProcesses => processes.isNotEmpty;
+
+  int get totalActualHeadcount =>
+      seniorActual + midActual + juniorActual;
+
+  int get totalPlannedHeadcount =>
+      seniorPlanned + midPlanned + juniorPlanned;
+
+  int get totalManDaysPlanned =>
+      seniorManDaysPlanned + midManDaysPlanned + juniorManDaysPlanned;
+
+  int get totalManDaysActual =>
+      seniorManDaysActual + midManDaysActual + juniorManDaysActual;
+
+  int get totalDays => endDate.difference(startDate).inDays + 1;
+
+  int manDaysSharePercent(int planned) {
+    final total = totalManDaysPlanned;
+    if (total <= 0) return 0;
+    return ((planned / total) * 100).round();
+  }
+
+  bool coversDay(DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    final s = DateTime(startDate.year, startDate.month, startDate.day);
+    final e = DateTime(endDate.year, endDate.month, endDate.day);
+    return !d.isBefore(s) && !d.isAfter(e);
+  }
+
+  EmployerSiteMock copyWith({
+    String? siteName,
+    DateTime? startDate,
+    DateTime? endDate,
+    String? address,
+    String? clientName,
+    String? clientPhone,
+    List<SiteProcessMock>? processes,
+    String? activeTrade,
+    int? progressPercent,
+    int? elapsedDays,
+    int? remainingDays,
+    List<String>? confirmedProcessNames,
+    int? rainbowIndex,
+  }) {
+    return EmployerSiteMock(
+      id: id,
+      siteName: siteName ?? this.siteName,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+      rainbowIndex: rainbowIndex ?? this.rainbowIndex,
+      address: address ?? this.address,
+      clientName: clientName ?? this.clientName,
+      clientPhone: clientPhone ?? this.clientPhone,
+      processes: processes ?? this.processes,
+      progressPercent: progressPercent ?? this.progressPercent,
+      elapsedDays: elapsedDays ?? this.elapsedDays,
+      remainingDays: remainingDays ?? this.remainingDays,
+      activeTrade: activeTrade ?? this.activeTrade,
+      headcountToday: headcountToday,
+      seniorActual: seniorActual,
+      seniorPlanned: seniorPlanned,
+      midActual: midActual,
+      midPlanned: midPlanned,
+      juniorActual: juniorActual,
+      juniorPlanned: juniorPlanned,
+      seniorManDaysActual: seniorManDaysActual,
+      seniorManDaysPlanned: seniorManDaysPlanned,
+      midManDaysActual: midManDaysActual,
+      midManDaysPlanned: midManDaysPlanned,
+      juniorManDaysActual: juniorManDaysActual,
+      juniorManDaysPlanned: juniorManDaysPlanned,
+      budgetWon: budgetWon,
+      spentWon: spentWon,
+      laborCostsByTrade: laborCostsByTrade,
+      topTradeShares: topTradeShares,
+      confirmedProcessNames:
+          confirmedProcessNames ?? this.confirmedProcessNames,
+      waitingApplicants: waitingApplicants,
+      acceptedContacts: acceptedContacts,
+      lifecycleBadge: lifecycleBadge,
+    );
+  }
+}
