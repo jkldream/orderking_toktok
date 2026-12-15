@@ -12,14 +12,26 @@ Color applicationStatusColor(ApplicationStatus status) => switch (status) {
       ApplicationStatus.expired => AppColors.textSecondary,
     };
 
-/// 상태 배지 (지원 / 제안 받음 / 확정 / 거절 / 만료)
+/// 상태 배지 (지원 / 제안 받음 · 제안 보냄 / 확정 / 거절 / 만료)
+///
+/// 같은 값이 기술자 화면에서는 '제안 받음', 업체 화면에서는 '제안 보냄'입니다.
 class ApplicationStatusChip extends StatelessWidget {
-  const ApplicationStatusChip({super.key, required this.status});
+  const ApplicationStatusChip({
+    super.key,
+    required this.status,
+    this.employerSide = false,
+  });
 
   final ApplicationStatus status;
 
+  /// 업체 쪽 목록이면 true — '제안 받음' 대신 '제안 보냄'으로 찍습니다.
+  final bool employerSide;
+
   @override
   Widget build(BuildContext context) {
-    return OkChip(label: status.label, color: applicationStatusColor(status));
+    return OkChip(
+      label: status.labelFor(employerSide: employerSide),
+      color: applicationStatusColor(status),
+    );
   }
 }

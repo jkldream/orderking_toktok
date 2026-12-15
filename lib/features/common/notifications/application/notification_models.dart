@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart';
 ///
 /// DB로 옮길 때 `notifications.kind` 컬럼 값이 됩니다.
 /// (team_invite / hire_offer / application_received / application_hired /
-///  application_rejected / payment_confirm / settlement_confirm / system)
+///  application_rejected / offer_sent / offer_received / offer_accepted /
+///  offer_declined / offer_closed / payment_confirm / settlement_confirm / system)
 enum AlertKind {
   teamInvite,
   hireOffer,
@@ -17,6 +18,21 @@ enum AlertKind {
 
   /// 기술자에게 — 지원이 거절되었습니다.
   applicationRejected,
+
+  /// 업체에게 — 체결 제안을 보냈습니다. (보낸 사람 확인용)
+  offerSent,
+
+  /// 기술자에게 — 체결 요청이 왔습니다. ('체결하기'로 답하는 자리)
+  offerReceived,
+
+  /// 업체에게 — 기술자가 제안을 수락해 채용이 확정되었습니다.
+  offerAccepted,
+
+  /// 업체에게 — 기술자가 제안을 거절했습니다.
+  offerDeclined,
+
+  /// 기술자에게 — 누르려는 사이 자리가 먼저 찼습니다. ('이미 체결된 건입니다')
+  offerClosed,
   paymentConfirm,
   settlementConfirm,
   system,
@@ -36,6 +52,7 @@ class AppNotification {
     required this.createdAt,
     this.read = false,
     this.targetRoute = '',
+    this.targetPath = '',
     this.actionLabel,
   });
 
@@ -62,6 +79,11 @@ class AppNotification {
   /// (스키마 후보: notifications.target_route)
   final String targetRoute;
 
+  /// 메뉴보다 더 깊은 화면 — 있으면 그 경로로 바로 들어갑니다.
+  /// (예: '/jobs/my-applications?jobId=job-3', '/jobs/job-3/applicants')
+  /// (스키마 후보: notifications.target_path)
+  final String targetPath;
+
   /// 항목 오른쪽에 붙는 동작 이름 (예: '확인하러 가기'). 없으면 안 붙입니다.
   final String? actionLabel;
 
@@ -73,6 +95,7 @@ class AppNotification {
         createdAt: createdAt,
         read: read ?? this.read,
         targetRoute: targetRoute,
+        targetPath: targetPath,
         actionLabel: actionLabel,
       );
 }

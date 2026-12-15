@@ -3,20 +3,31 @@ import 'package:flutter/foundation.dart';
 /// 지원 상태 — 기술자 '내 지원 현황'과 업체 '지원자 관리'가 **같은 값**을 씁니다.
 ///
 /// 한 기기·한 계정 목업이라 지원 한 건은 양쪽 화면에서 같은 행입니다.
-/// 채용하면 이 값이 [hired]로 바뀌고, 정원이 차면 남은 지원이 [expired]로 내려갑니다.
+/// - 업체가 여러 명에게 **체결 제안**을 보내면 [offered] ('제안 보냄' / 기술자 쪽 '제안 받음').
+/// - 제안은 **유효 시간이 없습니다**. 자리가 남아 있는 동안 살아 있고,
+///   자리(정원)가 찰 때까지 업체는 몇 차수든 더 보낼 수 있습니다.
+/// - 기술자가 '체결하기'를 누른 순간 자리가 있으면 [hired], 이미 찼으면 [expired]
+///   (사유 [ApplicationExpireReason.alreadyFilled]) 입니다.
 ///
 /// (스키마 후보: job_applications.status — applied / offered / hired / rejected / expired)
 enum ApplicationStatus {
   applied('지원'),
-  offered('제안 받음'),
+  offered('제안 받음', employerLabel: '제안 보냄'),
   hired('확정'),
   rejected('거절'),
   expired('만료');
 
-  const ApplicationStatus(this.label);
+  const ApplicationStatus(this.label, {this.employerLabel = ''});
 
-  /// 배지에 찍는 말 — 목록·카드가 이 글자만 씁니다.
+  /// 배지에 찍는 말 — 목록·카드가 이 글자만 씁니다. (기술자 쪽 말)
   final String label;
+
+  /// 업체 쪽에서 같은 상태를 부르는 말 — '제안 받음'은 업체에게 '제안 보냄'입니다.
+  /// 비어 있으면 [label]을 그대로 씁니다.
+  final String employerLabel;
+
+  String labelFor({bool employerSide = false}) =>
+      employerSide && employerLabel.isNotEmpty ? employerLabel : label;
 
   /// 아직 끝나지 않은 지원 — 취소도, 채용·거절도 이 상태에서만 됩니다.
   bool get isOpen => this == ApplicationStatus.applied || this == ApplicationStatus.offered;
@@ -32,6 +43,19 @@ enum ApplicationStatus {
         ApplicationStatus.rejected => 3,
         ApplicationStatus.expired => 4,
       };
+}
+
+/// '만료'로 내려간 까닭 — 배지 옆 한 줄에 이 말을 붙입니다.
+enum ApplicationExpireReason {
+  /// 눌렀을 때 이미 자리가 찼다 (다른 지원자가 먼저 체결).
+  alreadyFilled('이미 체결된 건'),
+
+  /// 그 공고의 정원이 다 차서 남은 지원·제안을 내렸다.
+  headcountFilled('모집 마감');
+
+  const ApplicationExpireReason(this.label);
+
+  final String label;
 }
 
 /// 공고에 남긴 지원 한 건.
@@ -50,6 +74,8 @@ class JobApplication {
     required this.appliedAt,
     required this.status,
     this.intro = '',
+    this.offerSentAt,
+    this.expireReason,
   });
 
   /// 지원 ID (스키마 후보: job_applications.id)
@@ -78,7 +104,22 @@ class JobApplication {
 
   final ApplicationStatus status;
 
-  JobApplication copyWith({ApplicationStatus? status}) => JobApplication(
+  /// 체결 제안을 보낸 시각 (스키마 후보: job_applications.offered_at).
+  /// 유효 시간은 두지 않습니다 — 이 값은 '언제 보냈나'만 남깁니다.
+  final DateTime? offerSentAt;
+
+  /// [ApplicationStatus.expired]로 내려간 까닭.
+  final ApplicationExpireReason? expireReason;
+
+  /// 제안이 아직 답을 기다리는 중인가.
+  bool get isOfferPending => status == ApplicationStatus.offered;
+
+  JobApplication copyWith({
+    ApplicationStatus? status,
+    DateTime? offerSentAt,
+    ApplicationExpireReason? expireReason,
+  }) =>
+      JobApplication(
         id: id,
         jobId: jobId,
         workerName: workerName,
@@ -88,6 +129,8 @@ class JobApplication {
         intro: intro,
         appliedAt: appliedAt,
         status: status ?? this.status,
+        offerSentAt: offerSentAt ?? this.offerSentAt,
+        expireReason: expireReason ?? this.expireReason,
       );
 }
 
@@ -135,3 +178,23 @@ enum ApplyOutcome { applied, alreadyApplied, full }
 
 /// 채용 결과
 enum HireOutcome { hired, notHireable, full, jobMissing }
+
+/// 기술자가 '체결하기'(YES)를 눌렀을 때의 판정 결과.
+///
+/// 판정은 **누른 그 순간의 남은 자리**로만 합니다 — 보낸 시각·지난 시간은 보지 않습니다.
+enum OfferAcceptOutcome {
+  /// 자리가 남아 있어 확정 — 계약과 스케줄 배치가 생깁니다.
+  confirmed,
+
+  /// 누르는 사이 자리가 먼저 찼다 — 상태는 '만료'(사유 '이미 체결된 건'), 계약은 없습니다.
+  alreadyFilled,
+
+  /// 이미 확정·거절·만료된 지원이라 누를 수 없다.
+  notOfferable,
+
+  /// 공고를 찾을 수 없다.
+  jobMissing,
+}
+
+/// 기술자가 제안을 거절했을 때의 결과.
+enum OfferDeclineOutcome { declined, notOfferable }

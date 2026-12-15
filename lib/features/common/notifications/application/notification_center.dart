@@ -46,6 +46,7 @@ class NotificationCenter extends ChangeNotifier {
     required String title,
     required String body,
     String targetRoute = '',
+    String targetPath = '',
     String? actionLabel,
     String? id,
     DateTime? createdAt,
@@ -60,6 +61,7 @@ class NotificationCenter extends ChangeNotifier {
       body: body,
       createdAt: at,
       targetRoute: targetRoute,
+      targetPath: targetPath,
       actionLabel: actionLabel,
     );
 

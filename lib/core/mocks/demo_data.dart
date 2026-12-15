@@ -335,7 +335,7 @@ abstract final class Mocks {
         isUrgent: true,
         viewCount: 186,
         // 아래 Mocks.applications 의 이 공고 지원 건수와 같은 값으로 맞춥니다.
-        supportCount: 1,
+        supportCount: 4,
         comments: const [
           SiteCommentMock(id: 'c1', authorNickname: '목수민수', content: '주차 되나요?'),
           SiteCommentMock(
@@ -404,7 +404,7 @@ abstract final class Mocks {
         equipmentNeeded: const ['테스터', '절단기'],
         employer: employers[0],
         viewCount: 210,
-        supportCount: 1,
+        supportCount: 3,
         comments: const [
           SiteCommentMock(id: 'c4', authorNickname: '전기호', content: '자격증 필수?'),
           SiteCommentMock(
@@ -839,9 +839,12 @@ abstract final class Mocks {
 
   // ── 지원 · 채용 (지원 현황 / 지원자 관리 / 목업 계약) ─────────────
   /// 공고에 남은 지원 — 기술자 '내 지원 현황'과 업체 '지원자 관리'가
-  /// **같은 목록**을 봅니다. (한 기기·한 계정 목업)
+  /// **같은 목록**을 봅니다. 그리고 제안에는 유효 시간이 없습니다.
   ///
-  /// 상태를 골고루 둡니다: 확정 1 · 지원 2 · 거절 1 · 만료 1.
+  /// 상태를 골고루 둡니다: 확정 2 · 제안 보냄(답 기다리는 중) 1 · 지원 3 ·
+  /// 거절 1 · 만료 2(이미 체결된 건 1, 모집 마감 1).
+  /// app-2 는 이틀 전에 보낸 제안인데도 아직 살아 있습니다 — 자리가 남아 있는 한
+  /// 제안은 그대로 유효하기 때문입니다(먼저 수락한 사람이 확정).
   /// 공고는 [jobPostings], 지원자 이름·등급은 [workerContacts]·
   /// [teamInviteCandidates]·[directory] 에서 그대로 가져다 썼습니다.
   /// (공고 카드의 `supportCount` 도 이 건수와 맞춰 두었습니다)
@@ -855,7 +858,7 @@ abstract final class Mocks {
         now.subtract(Duration(days: days, hours: hours));
 
     return [
-      // 공고 1 (목공 2명) — 채용까지 끝난 지원
+      // 공고 1 (목공 2명) — 두 명 채용으로 정원이 다 찼습니다.
       JobApplication(
         id: 'app-1',
         jobId: 'job-1',
@@ -867,7 +870,45 @@ abstract final class Mocks {
         appliedAt: ago(days: 8, hours: 3),
         status: ApplicationStatus.hired,
       ),
-      // 공고 3 (도배 1명) — 두 명이 지원, 한 명만 자리가 있습니다
+      JobApplication(
+        id: 'app-8',
+        jobId: 'job-1',
+        workerName: '박정수',
+        trade: '목공',
+        techTier: '기공',
+        phone: '010-2288-3311',
+        intro: '문틀·중문 위주로 합니다. 자재는 제가 챙겨 갑니다.',
+        appliedAt: ago(days: 5, hours: 2),
+        status: ApplicationStatus.hired,
+      ),
+      // 제안을 받았지만 그사이 자리가 먼저 차서 '이미 체결된 건'으로 내려간 지원
+      JobApplication(
+        id: 'app-9',
+        jobId: 'job-1',
+        workerName: '최민재',
+        trade: '목공',
+        techTier: '준공',
+        phone: '010-3311-6622',
+        intro: '붙박이장 단독 가능합니다.',
+        appliedAt: ago(days: 4),
+        status: ApplicationStatus.expired,
+        offerSentAt: ago(days: 3, hours: 4),
+        expireReason: ApplicationExpireReason.alreadyFilled,
+      ),
+      // 정원이 찬 뒤에 들어온 지원 — 화면의 '모집이 끝났습니다'(버튼 비활성) 상태를
+      // 보여 주려고 남겨 둔 목업 한 건입니다. (서버에서는 채용 순간 만료로 내려갑니다)
+      JobApplication(
+        id: 'app-10',
+        jobId: 'job-1',
+        workerName: '남기훈',
+        trade: '목공',
+        techTier: '준공',
+        phone: '010-9090-1122',
+        intro: '몰딩·걸레받이 위주로 합니다. 이번 주 바로 가능합니다.',
+        appliedAt: ago(hours: 9),
+        status: ApplicationStatus.applied,
+      ),
+      // 공고 3 (도배 1명) — 한 명에게 체결 제안을 보냈고 답을 기다리는 중
       JobApplication(
         id: 'app-2',
         jobId: 'job-3',
@@ -877,7 +918,8 @@ abstract final class Mocks {
         phone: '010-6420-3377',
         intro: '실크벽지 초공입니다. 팀장님과 함께 움직입니다.',
         appliedAt: ago(days: 2, hours: 5),
-        status: ApplicationStatus.applied,
+        status: ApplicationStatus.offered,
+        offerSentAt: ago(days: 2, hours: 1),
       ),
       JobApplication(
         id: 'app-3',
@@ -890,7 +932,7 @@ abstract final class Mocks {
         appliedAt: ago(hours: 20),
         status: ApplicationStatus.applied,
       ),
-      // 공고 4 (전기 1명) — 거절한 지원
+      // 공고 4 (전기 1명) — 거절 1 · 지원 2 (여러 명 선택 화면용)
       JobApplication(
         id: 'app-4',
         jobId: 'job-4',
@@ -901,6 +943,28 @@ abstract final class Mocks {
         intro: '조명·콘센트 배선 작업을 많이 했습니다.',
         appliedAt: ago(days: 5, hours: 7),
         status: ApplicationStatus.rejected,
+      ),
+      JobApplication(
+        id: 'app-6',
+        jobId: 'job-4',
+        workerName: '정대현',
+        trade: '전기',
+        techTier: '기공',
+        phone: '010-3344-5566',
+        intro: '자격증 사본 있고, 분전반 교체까지 봅니다.',
+        appliedAt: ago(days: 1, hours: 2),
+        status: ApplicationStatus.applied,
+      ),
+      JobApplication(
+        id: 'app-7',
+        jobId: 'job-4',
+        workerName: '문태수',
+        trade: '전기',
+        techTier: '준공',
+        phone: '010-8899-2233',
+        intro: '조명 배선 주력입니다. 이번 주 가능합니다.',
+        appliedAt: ago(hours: 6),
+        status: ApplicationStatus.applied,
       ),
       // 공고 2 (타일 3명) — 자리가 나지 않아 만료된 지원 (내 장부에 없는 사람)
       JobApplication(
@@ -913,6 +977,7 @@ abstract final class Mocks {
         intro: '욕실·주방 타일 위주로 합니다.',
         appliedAt: ago(days: 9, hours: 2),
         status: ApplicationStatus.expired,
+        expireReason: ApplicationExpireReason.headcountFilled,
       ),
     ];
   }
@@ -1007,6 +1072,19 @@ abstract final class Mocks {
         read: true,
         targetRoute: 'jobs',
         actionLabel: '일감 보기',
+      ),
+      // 체결 요청 — 이틀 전에 보낸 제안이 아직 살아 있습니다(유효 시간 없음).
+      // 읽음 상태로 두어 종 배지 수(2)는 그대로입니다.
+      AppNotification(
+        id: 'seed-offer-received',
+        kind: AlertKind.offerReceived,
+        title: '체결 요청 · 분당 아파트 도배',
+        body: '먼저 수락한 사람이 확정됩니다 · 일당 180,000원',
+        createdAt: ago(days: 2, hours: 1),
+        read: true,
+        targetRoute: 'jobs',
+        targetPath: '/jobs/my-applications?jobId=job-3',
+        actionLabel: '체결하기',
       ),
       AppNotification(
         id: 'seed-payment-done',

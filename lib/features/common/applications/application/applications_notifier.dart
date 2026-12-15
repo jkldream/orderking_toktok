@@ -11,17 +11,29 @@ export 'package:order_king/features/common/applications/application/application_
 
 String _md(DateTime d) => '${d.month}/${d.day}';
 
-/// 지원·채용의 **유일한 상태 창구**.
+/// 이름 여럿을 '김성호·이현우'로.
+String _namesOf(List<JobApplication> rows) =>
+    rows.map((a) => a.workerName).join('·');
+
+/// 지원·채용·체결 제안의 **유일한 상태 창구**.
 ///
 /// - 기술자: [apply] 로 지원을 남기고, [cancel] 로 '지원·제안 받음'만 거둡니다.
-/// - 업체: [hire] 로 채용(→ 확정 + 계약 + 스케줄 배치), [reject] 로 거절합니다.
+///   제안을 받으면 [acceptOffer]('체결하기') / [declineOffer]('거절') 로 답합니다.
+/// - 업체: [sendOffers] 로 여러 명에게 체결 제안, [hire] 로 바로 채용,
+///   [reject] 로 거절합니다.
+/// - **체결 판정은 오직 '누른 순간의 남은 자리'**입니다. 제안에 유효 시간은 없고,
+///   자리가 찰 때까지 몇 차수든 보낸 제안이 동시에 살아 있습니다.
 /// - 알림은 여기서만 [NotificationCenter.emit] 으로 남깁니다.
 ///   (화면에서 누른 동작의 결과로만 생깁니다 — 상대 계정을 흉내내지 않습니다)
 class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
-  ApplicationsNotifier(this._ref)
-      : super(List<JobApplication>.from(Mocks.applications));
+  ApplicationsNotifier(this._ref, {DateTime Function()? clock})
+      : _clock = clock ?? DateTime.now,
+        super(List<JobApplication>.from(Mocks.applications));
 
   final Ref _ref;
+
+  /// 제안 시각·테스트용 시계. 만료 계산에는 쓰지 않습니다.
+  final DateTime Function() _clock;
 
   /// 최근 지원이 위로.
   List<JobApplication> get all => List<JobApplication>.unmodifiable(
@@ -44,6 +56,19 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
   int hiredCountForJob(String jobId) =>
       state.where((a) => a.jobId == jobId && a.status.isHired).length;
 
+  /// 답을 기다리는 제안 수 — 업체 화면의 '제안 보냄' 묶음.
+  int offeredCountForJob(String jobId) => state
+      .where((a) => a.jobId == jobId && a.status == ApplicationStatus.offered)
+      .length;
+
+  /// 남은 자리 — 정원에서 확정 인원을 뺀 값. 체결 판정이 보는 유일한 숫자입니다.
+  int seatsLeftForJob(String jobId) {
+    final job = _jobOf(jobId);
+    if (job == null) return 0;
+    final left = job.headcount - hiredCountForJob(jobId);
+    return left < 0 ? 0 : left;
+  }
+
   ApplicationStatus? statusForJob(String jobId) {
     for (final a in state) {
       if (a.jobId == jobId) return a.status;
@@ -63,7 +88,7 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     if (hasApplied(job.id)) return ApplyOutcome.alreadyApplied;
     if (hiredCountForJob(job.id) >= job.headcount) return ApplyOutcome.full;
 
-    final now = DateTime.now();
+    final now = _clock();
     final application = JobApplication(
       id: 'app-${now.microsecondsSinceEpoch}',
       jobId: job.id,
@@ -82,6 +107,7 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
           title: '${application.workerName} 님이 지원했습니다',
           body: '${job.siteName} · ${job.tradeName} ${job.skillLevel.label}',
           targetRoute: 'jobs',
+          targetPath: '/jobs/${job.id}/applicants',
           actionLabel: '지원자 보기',
         );
 
@@ -96,10 +122,141 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     return true;
   }
 
-  /// 업체 — 채용.
+  /// 업체 — 여러 명(또는 한 명)에게 **체결 제안** 보내기.
+  ///
+  /// 제안에는 유효 시간이 없습니다. 자리가 찰 때까지 살아 있고, 그동안 업체는
+  /// 2차·3차로 더 보낼 수 있습니다. 이미 정리가 끝난 지원은 건너뜁니다.
+  /// 돌려주는 값은 실제로 제안이 나간 지원들입니다.
+  List<JobApplication> sendOffers(String jobId, Iterable<String> applicationIds) {
+    final job = _jobOf(jobId);
+    if (job == null) return const <JobApplication>[];
+    if (seatsLeftForJob(jobId) <= 0) return const <JobApplication>[];
+
+    final ids = applicationIds.toSet();
+    final now = _clock();
+    final sent = <JobApplication>[];
+    final next = <JobApplication>[];
+    for (final application in state) {
+      final offers = application.jobId == jobId &&
+          ids.contains(application.id) &&
+          application.status == ApplicationStatus.applied;
+      final updated = offers
+          ? application.copyWith(
+              status: ApplicationStatus.offered,
+              offerSentAt: now,
+            )
+          : application;
+      if (offers) sent.add(updated);
+      next.add(updated);
+    }
+    if (sent.isEmpty) return const <JobApplication>[];
+    state = next;
+
+    // 업체에게 — 보냈다는 확인 한 줄.
+    _ref.read(notificationCenterProvider).emit(
+          kind: AlertKind.offerSent,
+          title: '${_namesOf(sent)} 님에게 체결 제안을 보냈습니다',
+          body: '${job.siteName} · 자리가 남아 있는 동안 먼저 수락한 사람이 확정됩니다',
+          targetRoute: 'jobs',
+          targetPath: '/jobs/${job.id}/applicants',
+          actionLabel: '지원자 보기',
+        );
+
+    // 기술자에게 — 체결 요청. 누르면 내 지원 현황의 그 카드로 갑니다.
+    _ref.read(notificationCenterProvider).emit(
+          kind: AlertKind.offerReceived,
+          title: '체결 요청 · ${job.siteName}',
+          body: '먼저 수락한 사람이 확정됩니다 · 일당 ${MoneyFormat.won(job.dailyWage)}',
+          targetRoute: 'jobs',
+          targetPath: '/jobs/my-applications?jobId=${job.id}',
+          actionLabel: '체결하기',
+        );
+
+    return List<JobApplication>.unmodifiable(sent);
+  }
+
+  /// 기술자 — '체결하기'(YES).
+  ///
+  /// 누른 **그 순간** 정원을 다시 세어 판정합니다.
+  /// - 자리가 남아 있으면 → 확정 + 계약 + 업체 스케줄 배치.
+  /// - 이미 찼으면 → '만료'(사유 '이미 체결된 건'), 계약·배치는 만들지 않습니다.
+  /// 제안을 받은 지 얼마나 지났는지는 보지 않습니다 — 12시간 뒤라도 자리가 있으면 확정입니다.
+  /// 정원이 찬 뒤에도 남의 제안·지원을 함부로 내리지 않습니다(업체가 정리할 몫).
+  OfferAcceptOutcome acceptOffer(String applicationId) {
+    final application = byId(applicationId);
+    if (application == null) return OfferAcceptOutcome.notOfferable;
+
+    final job = _jobOf(application.jobId);
+    if (job == null) return OfferAcceptOutcome.jobMissing;
+
+    final wasOffered = application.status == ApplicationStatus.offered ||
+        application.offerSentAt != null;
+    if (!wasOffered) return OfferAcceptOutcome.notOfferable;
+
+    if (application.status == ApplicationStatus.expired &&
+        application.expireReason == ApplicationExpireReason.alreadyFilled) {
+      return OfferAcceptOutcome.alreadyFilled;
+    }
+
+    // 판정은 오직 '누른 순간의 남은 자리' — 시간 조건은 없습니다.
+    if (hiredCountForJob(job.id) >= job.headcount) {
+      _close(application.id, ApplicationExpireReason.alreadyFilled);
+
+      // 기술자에게 — 먼저 찼다는 한 줄.
+      _ref.read(notificationCenterProvider).emit(
+            kind: AlertKind.offerClosed,
+            title: '이미 체결된 건입니다',
+            body: '${job.siteName} · 자리가 먼저 찼습니다. 다른 일감을 확인해 보세요',
+            targetRoute: 'jobs',
+            targetPath: '/jobs/my-applications?jobId=${job.id}',
+            actionLabel: '내 지원 현황',
+          );
+      return OfferAcceptOutcome.alreadyFilled;
+    }
+
+    if (application.status != ApplicationStatus.offered) {
+      return OfferAcceptOutcome.notOfferable;
+    }
+
+    _confirm(application, job, byWorker: true);
+    return OfferAcceptOutcome.confirmed;
+  }
+
+  /// 기술자 — 제안 거절. 업체는 다른 지원자를 보면 됩니다.
+  OfferDeclineOutcome declineOffer(String applicationId) {
+    final application = byId(applicationId);
+    if (application == null || application.status != ApplicationStatus.offered) {
+      return OfferDeclineOutcome.notOfferable;
+    }
+
+    state = [
+      for (final a in state)
+        a.id == application.id
+            ? a.copyWith(status: ApplicationStatus.rejected)
+            : a,
+    ];
+
+    final job = _jobOf(application.jobId);
+    _ref.read(notificationCenterProvider).emit(
+          kind: AlertKind.offerDeclined,
+          title: '${application.workerName} 님이 제안을 거절했습니다',
+          body: job == null
+              ? '다른 지원자를 보세요'
+              : '${job.siteName} · 다른 지원자에게 제안해 보세요',
+          targetRoute: 'jobs',
+          targetPath: job == null ? '' : '/jobs/${job.id}/applicants',
+          actionLabel: '지원자 보기',
+        );
+
+    return OfferDeclineOutcome.declined;
+  }
+
+  /// 업체 — 바로 채용 (현장에서 이미 아는 사람에게는 제안 없이 확정).
   ///
   /// 지원이 '확정'이 되고, 계약이 생겨 업체 스케줄의 그 현장·날짜에 배치됩니다.
-  /// 정원이 차면 남은 '지원·제안 받음'은 '만료'로 내려갑니다.
+  /// 정원이 차면 남은 '지원·제안 보냄'은 그대로 두고 버튼만 닫습니다
+  /// ('모집이 끝났습니다') — 남의 제안을 함부로 내리지 않고, 늦게 누른 사람에게
+  /// 그 순간 '이미 체결된 건입니다'로 답합니다.
   HireOutcome hire(String applicationId) {
     final application = byId(applicationId);
     if (application == null || !application.status.isOpen) {
@@ -110,6 +267,47 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     if (job == null) return HireOutcome.jobMissing;
     if (hiredCountForJob(job.id) >= job.headcount) return HireOutcome.full;
 
+    _confirm(application, job, byWorker: false);
+    return HireOutcome.hired;
+  }
+
+  /// 업체 — 거절.
+  bool reject(String applicationId) {
+    final application = byId(applicationId);
+    if (application == null || !application.status.isOpen) return false;
+
+    state = [
+      for (final a in state)
+        a.id == application.id
+            ? a.copyWith(status: ApplicationStatus.rejected)
+            : a,
+    ];
+
+    final job = _jobOf(application.jobId);
+    _ref.read(notificationCenterProvider).emit(
+          kind: AlertKind.applicationRejected,
+          title: job == null
+              ? '${application.workerName} 님의 지원을 거절했습니다'
+              : '${job.siteName} 지원이 거절되었습니다',
+          body: job == null
+              ? '지원자 관리에서 정리했습니다'
+              : '${job.employer.nickname} · 다른 일감을 확인해 보세요',
+          targetRoute: 'jobs',
+          actionLabel: '일감 보기',
+        );
+
+    return true;
+  }
+
+  /// 확정 한 길 — [hire]와 [acceptOffer]가 같이 씁니다.
+  ///
+  /// 지원을 '확정'으로 올리고 계약을 만들어 현장에 배치합니다.
+  /// [byWorker]면 기술자가 수락한 것이라 업체에게도 알림을 남깁니다.
+  void _confirm(
+    JobApplication application,
+    JobPostingMock job, {
+    required bool byWorker,
+  }) {
     state = [
       for (final a in state)
         a.id == application.id
@@ -147,15 +345,6 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
           ),
         );
 
-    if (hiredCountForJob(job.id) >= job.headcount) {
-      state = [
-        for (final a in state)
-          a.jobId == job.id && a.status.isOpen
-              ? a.copyWith(status: ApplicationStatus.expired)
-              : a,
-      ];
-    }
-
     // 기술자에게 — 채용 확정 한 줄.
     _ref.read(notificationCenterProvider).emit(
           kind: AlertKind.applicationHired,
@@ -163,38 +352,33 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
           body: '${job.employer.nickname} · ${_md(job.workStartDate)} 시작 · '
               '일당 ${MoneyFormat.won(job.dailyWage)}',
           targetRoute: 'jobs',
+          targetPath: '/jobs/my-applications?jobId=${job.id}',
           actionLabel: '내 지원 현황',
         );
 
-    return HireOutcome.hired;
+    // 업체에게 — 기술자가 먼저 수락했다는 한 줄. (업체가 직접 채용하면 필요 없음)
+    if (byWorker) {
+      _ref.read(notificationCenterProvider).emit(
+            kind: AlertKind.offerAccepted,
+            title: '${application.workerName} 님이 수락했습니다 · 채용 확정',
+            body: '${job.siteName} · 계약과 스케줄에 올렸습니다',
+            targetRoute: 'jobs',
+            targetPath: '/jobs/${job.id}/applicants',
+            actionLabel: '지원자 보기',
+          );
+    }
   }
 
-  /// 업체 — 거절.
-  bool reject(String applicationId) {
-    final application = byId(applicationId);
-    if (application == null || !application.status.isOpen) return false;
-
+  void _close(String applicationId, ApplicationExpireReason reason) {
     state = [
       for (final a in state)
-        a.id == application.id
-            ? a.copyWith(status: ApplicationStatus.rejected)
+        a.id == applicationId
+            ? a.copyWith(
+                status: ApplicationStatus.expired,
+                expireReason: reason,
+              )
             : a,
     ];
-
-    final job = _jobOf(application.jobId);
-    _ref.read(notificationCenterProvider).emit(
-          kind: AlertKind.applicationRejected,
-          title: job == null
-              ? '${application.workerName} 님의 지원을 거절했습니다'
-              : '${job.siteName} 지원이 거절되었습니다',
-          body: job == null
-              ? '지원자 관리에서 정리했습니다'
-              : '${job.employer.nickname} · 다른 일감을 확인해 보세요',
-          targetRoute: 'jobs',
-          actionLabel: '일감 보기',
-        );
-
-    return true;
   }
 
   JobPostingMock? _jobOf(String jobId) {

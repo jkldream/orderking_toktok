@@ -108,8 +108,12 @@ void main() {
       addTearDown(container.dispose);
 
       final notifier = container.read(applicationsProvider.notifier);
-      // app-2 = 지원 상태, app-1 = 확정 상태
-      expect(notifier.byId('app-2')!.status, ApplicationStatus.applied);
+      // app-3 = 지원 상태, app-2 = 제안 받음, app-1 = 확정 상태
+      expect(notifier.byId('app-3')!.status, ApplicationStatus.applied);
+      expect(notifier.cancel('app-3'), isTrue);
+      expect(notifier.byId('app-3'), isNull);
+
+      expect(notifier.byId('app-2')!.status, ApplicationStatus.offered);
       expect(notifier.cancel('app-2'), isTrue);
       expect(notifier.byId('app-2'), isNull);
 
@@ -162,18 +166,27 @@ void main() {
       expect(center.items.first.title, contains(job.siteName));
     });
 
-    test('정원이 차면 남은 지원자는 만료된다', () {
+    test('정원이 차면 남은 지원·제안은 그대로 두고 자리만 닫힌다', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
       final notifier = container.read(applicationsProvider.notifier);
-      // job-3 은 1명 모집에 지원이 둘 (app-2 오세영, app-3 이현우)
-      expect(notifier.byId('app-2')!.status, ApplicationStatus.applied);
+      // job-3 은 1명 모집에 제안 하나(app-2 오세영)·지원 하나(app-3 이현우)
+      expect(notifier.byId('app-2')!.status, ApplicationStatus.offered);
       expect(notifier.hire('app-3'), HireOutcome.hired);
 
-      expect(notifier.byId('app-2')!.status, ApplicationStatus.expired);
-      expect(notifier.hire('app-2'), HireOutcome.notHireable);
+      // 남의 제안을 함부로 내리지 않습니다 — 자리만 0이 됩니다.
+      // (늦게 누른 사람에게는 그때 '이미 체결된 건입니다'로 답합니다)
+      expect(notifier.byId('app-2')!.status, ApplicationStatus.offered);
+      expect(notifier.seatsLeftForJob('job-3'), 0);
+      expect(notifier.hire('app-2'), HireOutcome.full);
       expect(container.read(contractsProvider), hasLength(1));
+
+      // 늦게 누르면 그 순간 만료(이미 체결된 건)로 답합니다.
+      expect(notifier.acceptOffer('app-2'), OfferAcceptOutcome.alreadyFilled);
+      expect(notifier.byId('app-2')!.status, ApplicationStatus.expired);
+      expect(notifier.byId('app-2')!.expireReason,
+          ApplicationExpireReason.alreadyFilled);
     });
 
     test('거절하면 상태와 알림이 남는다', () {
@@ -242,14 +255,22 @@ void main() {
       await tester.tap(find.text('내 지원 현황'));
       await tester.pumpAndSettle();
 
-      expect(find.text('지원 5건 · 확정 1건'), findsOneWidget);
-      expect(find.text('망원동 오피스텔 인테리어'), findsOneWidget);
-      expect(find.text('확정'), findsOneWidget);
-      expect(find.textContaining('시작'), findsOneWidget);
-      expect(find.text('지원'), findsNWidgets(2));
-      expect(find.text('거절'), findsOneWidget);
-      expect(find.text('만료'), findsOneWidget);
-      expect(find.text('지원 취소'), findsNWidgets(2));
+      expect(find.text('지원 10건 · 확정 2건'), findsOneWidget);
+      expect(find.text('망원동 오피스텔 인테리어'), findsWidgets);
+      // 확정이 맨 위 — 배지와 시작일 한 줄.
+      expect(find.text('확정'), findsNWidgets(2));
+      expect(find.textContaining('시작'), findsWidgets);
+      // 제안 받음 카드 — 강조 배지 + 두 버튼. '거절'은 그 버튼 하나와 거절 배지 하나.
+      expect(find.text('제안 받음'), findsOneWidget);
+      expect(find.text('체결하기'), findsOneWidget);
+      expect(find.text('거절'), findsNWidgets(2));
+
+      // 아래로 내리면 지원·만료 배지와 취소 버튼이 나온다.
+      await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+      await tester.pumpAndSettle();
+      expect(find.text('지원'), findsWidgets);
+      expect(find.text('만료'), findsWidgets);
+      expect(find.text('지원 취소'), findsWidgets);
     });
 
     testWidgets('업체 지원자 관리 — 연락처는 숫자로 뜨지 않고 전화 버튼만', (tester) async {
@@ -278,11 +299,15 @@ void main() {
       expect(find.textContaining('함께 일한'), findsNWidgets(2));
       expect(find.textContaining('지원 '), findsWidgets);
 
-      // 채용 → 확정 · 정원(1명)이 차서 남은 지원은 만료
+      // 채용 → 확정 · 정원(1명)이 차서 남은 제안은 그대로 두고 버튼만 닫힌다.
       await tester.tap(find.text('채용').first);
       await tester.pumpAndSettle();
       expect(find.text('채용 확정 · 스케줄의 이 현장에 배치했습니다'), findsOneWidget);
-      expect(find.text('만료'), findsOneWidget);
+      expect(find.text('제안 보냄'), findsOneWidget);
+      expect(
+        find.text('모집이 끝났습니다 · 남은 자리가 없어 제안·채용을 할 수 없습니다'),
+        findsOneWidget,
+      );
       expect(find.text('지원 2명 · 확정 1명'), findsOneWidget);
     });
 
@@ -295,7 +320,7 @@ void main() {
 
       await tester.tap(find.text('내 지원 현황'));
       await tester.pumpAndSettle();
-      expect(find.text('지원 5건 · 확정 1건'), findsOneWidget);
+      expect(find.text('지원 10건 · 확정 2건'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: '내 지원 현황');
 
       await tester.tap(find.byTooltip('뒤로'));

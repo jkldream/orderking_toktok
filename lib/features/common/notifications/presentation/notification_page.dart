@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_mode.dart';
 import 'package:order_king/core/constants/app_radii.dart';
@@ -36,11 +37,25 @@ class NotificationPage extends ConsumerWidget {
     center.markRead(notification.id);
 
     final route = notification.targetRoute;
+    final path = notification.targetPath;
     final navNotifier = ref.read(navIndexProvider.notifier);
     final modeNotifier = ref.read(modeProvider.notifier);
     final currentMode = ref.read(modeProvider);
+    final router = GoRouter.of(context);
 
     Navigator.of(context).maybePop();
+
+    // 메뉴보다 깊은 화면(내 지원 현황·지원자 관리) — 그 화면으로 바로 들어갑니다.
+    if (path.isNotEmpty) {
+      final targetMode = path.startsWith('/jobs/my-applications')
+          ? AppMode.worker
+          : path.startsWith('/jobs/')
+              ? AppMode.order
+              : currentMode;
+      if (targetMode != currentMode) modeNotifier.setMode(targetMode);
+      router.push(path);
+      return;
+    }
 
     if (route.isEmpty) return;
 
@@ -284,6 +299,11 @@ class NotificationPage extends ConsumerWidget {
         AlertKind.applicationReceived => Icons.assignment_ind_outlined,
         AlertKind.applicationHired => Icons.task_alt_rounded,
         AlertKind.applicationRejected => Icons.work_off_outlined,
+        AlertKind.offerSent => Icons.outbox_rounded,
+        AlertKind.offerReceived => Icons.how_to_reg_rounded,
+        AlertKind.offerAccepted => Icons.handshake_outlined,
+        AlertKind.offerDeclined => Icons.person_remove_outlined,
+        AlertKind.offerClosed => Icons.block_rounded,
         AlertKind.paymentConfirm => Icons.payments_outlined,
         AlertKind.settlementConfirm => Icons.receipt_long_outlined,
         AlertKind.system => Icons.campaign_outlined,
@@ -295,6 +315,11 @@ class NotificationPage extends ConsumerWidget {
         AlertKind.applicationReceived => AppColors.info,
         AlertKind.applicationHired => AppColors.success,
         AlertKind.applicationRejected => AppColors.error,
+        AlertKind.offerSent => AppColors.info,
+        AlertKind.offerReceived => AppColors.gold,
+        AlertKind.offerAccepted => AppColors.success,
+        AlertKind.offerDeclined => AppColors.textSecondary,
+        AlertKind.offerClosed => AppColors.textSecondary,
         AlertKind.paymentConfirm => AppColors.success,
         AlertKind.settlementConfirm => AppColors.info,
         AlertKind.system => AppColors.textSecondary,

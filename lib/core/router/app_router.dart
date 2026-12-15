@@ -51,9 +51,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const JobRegistrationPage(),
       ),
       // 기술자 — 내 지원 현황 (일감 탭 맨 위 줄에서 들어갑니다)
+      // '체결 요청' 알림에서 들어오면 ?jobId=… 로 그 카드를 강조합니다.
       GoRoute(
         path: '/jobs/my-applications',
-        builder: (context, state) => const JobSeekingHistoryPage(),
+        builder: (context, state) => JobSeekingHistoryPage(
+          highlightJobId: state.uri.queryParameters['jobId'] ?? '',
+        ),
       ),
       // 업체 — 지원자 관리 (구인 탭 공고 카드 '지원자 N명'에서 들어갑니다)
       GoRoute(
