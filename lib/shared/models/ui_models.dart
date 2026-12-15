@@ -535,3 +535,61 @@ class EmployerSiteMock {
     );
   }
 }
+
+/// 기술자 본인의 출역 한 줄 — "그날 어느 업체·현장에서 얼마나 일했나".
+///
+/// 업체 달력의 [EmployerSiteMock]이 '현장 계획'이라면, 이쪽은 기술자가 실제로
+/// 일한 날의 장부입니다. 화면은 이 목록을 읽기만 하고 고치지 않습니다.
+/// (스키마 후보: contracts + contract_days — 업체가 배정한 날짜 그대로)
+class WorkerShiftMock {
+  const WorkerShiftMock({
+    required this.id,
+    required this.companyName,
+    required this.employerPhone,
+    required this.siteName,
+    required this.processName,
+    required this.date,
+    required this.poom,
+    required this.dailyWage,
+    required this.colorIndex,
+    this.paid = false,
+  });
+
+  final String id;
+
+  /// 부른 업체 이름 — 기술자는 현장보다 업체를 먼저 봅니다.
+  final String companyName;
+
+  /// 업체 연락처. 비어 있으면 화면에서 전화 버튼을 숨깁니다.
+  final String employerPhone;
+
+  final String siteName;
+
+  /// 그날 맡은 공정 (목공·문틀·중문 …)
+  final String processName;
+
+  /// 출역한 날 (시각은 버립니다)
+  final DateTime date;
+
+  /// 그날 품수 — 하루를 둘로 나눠 두 현장을 뛰면 0.5씩
+  final double poom;
+
+  /// 하루(1품) 기준 노임
+  final int dailyWage;
+
+  /// 현장 막대 색 — 업체 달력과 같은 [SiteColorPalette] 인덱스
+  final int colorIndex;
+
+  /// 입금 확인 완료 여부 (false = 체결 예정)
+  final bool paid;
+
+  /// 그날 이 현장에서 받을 노임
+  int get amount => (poom * dailyWage).round();
+
+  DateTime get day => DateTime(date.year, date.month, date.day);
+
+  bool isOn(DateTime other) =>
+      date.year == other.year &&
+      date.month == other.month &&
+      date.day == other.day;
+}

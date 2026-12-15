@@ -1,0 +1,294 @@
+import 'package:flutter/material.dart';
+import 'package:order_king/core/constants/app_colors.dart';
+import 'package:order_king/core/constants/app_radii.dart';
+import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/theme/site_color_palette.dart';
+import 'package:order_king/shared/models/ui_models.dart';
+import 'package:order_king/shared/widgets/month_bar_layout.dart';
+
+/// 기술자 '내 스케줄' 월 달력 — 내가 실제로 일한 날.
+///
+/// 업체 달력([EmployerMonthCalendar])과 **같은 엔진**을 씁니다:
+/// 4px 막대, 레인 배정, ‹ › 월 이동, 현장별 파스텔 색.
+/// 다른 점은 하나 — 여기는 **보기만** 합니다. 현장 추가·수정·공정 페인팅이 없고,
+/// 날짜 칸에 그날 입금 상태(체크 = 입금 확인 완료 / 점 = 체결 예정)만 붙습니다.
+class WorkerMonthCalendar extends StatelessWidget {
+  const WorkerMonthCalendar({
+    super.key,
+    required this.focusedMonth,
+    required this.selectedDate,
+    required this.shifts,
+    required this.onSelectDate,
+    required this.onShiftMonth,
+  });
+
+  final DateTime focusedMonth;
+  final DateTime selectedDate;
+
+  /// 그 달의 출역 (하루에 두 현장이면 두 줄)
+  final List<WorkerShiftMock> shifts;
+
+  final ValueChanged<DateTime> onSelectDate;
+  final ValueChanged<int> onShiftMonth;
+
+  static const _weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];
+
+  /// 입금 표시 크기
+  static const markSize = AppSpacing.xs + AppSpacing.hairline;
+
+  /// 같은 현장인지 가르는 이름 — 업체명까지 같아야 한 줄로 이어집니다.
+  static String siteKeyOf(WorkerShiftMock shift) =>
+      '${shift.companyName}|${shift.siteName}';
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final weeks = monthCalendarWeeks(focusedMonth);
+
+    final monthShifts = shifts
+        .where(
+          (s) =>
+              s.date.year == focusedMonth.year &&
+              s.date.month == focusedMonth.month,
+        )
+        .toList();
+
+    // 연속한 날은 현장별로 한 막대 — 주가 바뀌면 _WorkerWeekRow가 잘라 그립니다.
+    final runs = mergeDayRuns([
+      for (final shift in monthShifts)
+        MonthBarDay(
+          id: siteKeyOf(shift),
+          day: shift.day,
+          color: SiteColorPalette.at(shift.colorIndex),
+        ),
+    ]);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: '지난달',
+                  onPressed: () => onShiftMonth(-1),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                Expanded(
+                  child: Text(
+                    '${focusedMonth.year}년 ${focusedMonth.month}월',
+                    textAlign: TextAlign.center,
+                    style: textTheme.titleMedium,
+                  ),
+                ),
+                IconButton(
+                  tooltip: '다음달',
+                  onPressed: () => onShiftMonth(1),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+            Row(
+              children: List.generate(7, (i) {
+                final color = i == 0
+                    ? AppColors.error
+                    : (i == 6 ? AppColors.info : AppColors.textSecondary);
+                return Expanded(
+                  child: Text(
+                    _weekdayLabels[i],
+                    textAlign: TextAlign.center,
+                    style: textTheme.labelSmall!.copyWith(color: color),
+                  ),
+                );
+              }),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            for (final weekStart in weeks)
+              _WorkerWeekRow(
+                weekStart: weekStart,
+                focusedMonth: focusedMonth,
+                selectedDate: selectedDate,
+                shifts: monthShifts,
+                runs: runs,
+                onSelectDate: onSelectDate,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WorkerWeekRow extends StatelessWidget {
+  const _WorkerWeekRow({
+    required this.weekStart,
+    required this.focusedMonth,
+    required this.selectedDate,
+    required this.shifts,
+    required this.runs,
+    required this.onSelectDate,
+  });
+
+  final DateTime weekStart;
+  final DateTime focusedMonth;
+  final DateTime selectedDate;
+  final List<WorkerShiftMock> shifts;
+  final List<MonthBarRun> runs;
+  final ValueChanged<DateTime> onSelectDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final segments = layoutWeekBarSegments(weekStart: weekStart, runs: runs);
+    final laneCount = segments.isEmpty
+        ? 0
+        : segments.map((e) => e.lane).reduce((a, b) => a > b ? a : b) + 1;
+    final barsHeight = laneCount == 0
+        ? AppSpacing.xs
+        : laneCount * (MonthCalendarMetrics.barHeight + MonthCalendarMetrics.barGap) +
+            AppSpacing.xxs;
+
+    return Column(
+      children: [
+        SizedBox(
+          height: barsHeight,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final cellWidth = constraints.maxWidth / 7;
+              return Stack(
+                children: [
+                  for (final segment in segments)
+                    Positioned(
+                      left: segment.startCol * cellWidth + AppSpacing.hairline,
+                      width:
+                          (segment.endCol - segment.startCol + 1) * cellWidth -
+                              AppSpacing.hairline * 2,
+                      top: segment.lane *
+                          (MonthCalendarMetrics.barHeight +
+                              MonthCalendarMetrics.barGap),
+                      height: MonthCalendarMetrics.barHeight,
+                      child: Container(
+                        key: ValueKey<String>(
+                          'worker-bar-lane${segment.lane}',
+                        ),
+                        decoration: BoxDecoration(
+                          color: segment.color,
+                          borderRadius: BorderRadius.zero,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: MonthCalendarMetrics.dayToBarGap),
+        SizedBox(
+          height: MonthCalendarMetrics.dayCellHeight,
+          child: Row(
+            children: List.generate(7, (col) {
+              final day = weekStart.add(Duration(days: col));
+              final dayShifts = shifts.where(
+                (s) =>
+                    s.date.year == day.year &&
+                    s.date.month == day.month &&
+                    s.date.day == day.day,
+              ).toList();
+
+              return Expanded(
+                child: _WorkerDayCell(
+                  day: day,
+                  focusedMonth: focusedMonth,
+                  selectedDate: selectedDate,
+                  textTheme: textTheme,
+                  weekdayIndex: col,
+                  hasWork: dayShifts.isNotEmpty,
+                  paidAll: dayShifts.isNotEmpty &&
+                      dayShifts.every((s) => s.paid),
+                  onTap: () => onSelectDate(day),
+                ),
+              );
+            }),
+          ),
+        ),
+        const SizedBox(height: MonthCalendarMetrics.weekBottomGap),
+      ],
+    );
+  }
+}
+
+class _WorkerDayCell extends StatelessWidget {
+  const _WorkerDayCell({
+    required this.day,
+    required this.focusedMonth,
+    required this.selectedDate,
+    required this.textTheme,
+    required this.weekdayIndex,
+    required this.hasWork,
+    required this.paidAll,
+    required this.onTap,
+  });
+
+  final DateTime day;
+  final DateTime focusedMonth;
+  final DateTime selectedDate;
+  final TextTheme textTheme;
+  final int weekdayIndex;
+  final bool hasWork;
+  final bool paidAll;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final inMonth = day.month == focusedMonth.month;
+    final selected = day.year == selectedDate.year &&
+        day.month == selectedDate.month &&
+        day.day == selectedDate.day;
+    final now = DateTime.now();
+    final today = day.year == now.year &&
+        day.month == now.month &&
+        day.day == now.day;
+    final weekdayColor = weekdayIndex == 0
+        ? AppColors.error
+        : (weekdayIndex == 6 ? AppColors.info : AppColors.textPrimary);
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadii.borderXs,
+      child: Container(
+        margin: const EdgeInsets.all(AppSpacing.hairline),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.goldSoft : null,
+          borderRadius: AppRadii.borderXs,
+          border: selected
+              ? Border.all(color: AppColors.gold)
+              : (today ? Border.all(color: AppColors.divider) : null),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              '${day.day}',
+              style: textTheme.labelMedium!.copyWith(
+                color: inMonth
+                    ? (selected ? AppColors.gold : weekdayColor)
+                    : AppColors.textTertiary.withValues(alpha: 0.4),
+                fontWeight: selected ? FontWeight.bold : null,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.hairline),
+            if (hasWork)
+              Icon(
+                paidAll ? Icons.check_rounded : Icons.circle,
+                size: WorkerMonthCalendar.markSize,
+                color: paidAll ? AppColors.success : AppColors.warning,
+              )
+            else
+              const SizedBox(height: WorkerMonthCalendar.markSize),
+          ],
+        ),
+      ),
+    );
+  }
+}

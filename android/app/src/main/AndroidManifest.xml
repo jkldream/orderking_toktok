@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="order_king"
+        android:label="오더킹"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

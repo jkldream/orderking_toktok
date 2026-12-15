@@ -14,7 +14,7 @@ class OrderKingApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp.router(
-      title: 'Order King',
+      title: '오더킹',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.of(OkPalette.light),
       darkTheme: AppTheme.of(OkPalette.dark),

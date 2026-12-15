@@ -5,6 +5,7 @@ import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/shared/models/ui_models.dart';
+import 'package:order_king/shared/widgets/month_bar_layout.dart';
 
 /// 공정 페인팅 오버레이 데이터
 class ProcessPaintOverlay {
@@ -47,18 +48,19 @@ class EmployerMonthCalendar extends StatelessWidget {
   static const _weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];
 
   /// 현장 타임라인 막대 — 슬림 (기존 8px의 절반)
-  static const siteBarHeight = 4.0;
-  static const dayToBarGap = 2.0;
-  static const weekBottomGap = AppSpacing.md;
+  /// 기술자 출역 달력과 같은 치수를 [MonthCalendarMetrics]에서 가져옵니다.
+  static const siteBarHeight = MonthCalendarMetrics.barHeight;
+  static const dayToBarGap = MonthCalendarMetrics.dayToBarGap;
+  static const weekBottomGap = MonthCalendarMetrics.weekBottomGap;
 
   static const _barHeight = siteBarHeight;
-  static const _barGap = AppSpacing.hairline;
+  static const _barGap = MonthCalendarMetrics.barGap;
   static const _dayNumberHeight = AppSpacing.lg;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final weeks = _weeksInMonth(focusedMonth);
+    final weeks = monthCalendarWeeks(focusedMonth);
     final monthSites =
         sites.where((s) => _overlapsMonth(s, focusedMonth)).toList();
     final painting = processPaint != null;
@@ -138,18 +140,6 @@ class EmployerMonthCalendar extends StatelessWidget {
     );
   }
 
-  static List<DateTime> _weeksInMonth(DateTime month) {
-    final first = DateTime(month.year, month.month, 1);
-    final start = first.subtract(Duration(days: first.weekday % 7));
-    final last = DateTime(month.year, month.month + 1, 0);
-    final end = last.add(Duration(days: 6 - (last.weekday % 7)));
-    final weeks = <DateTime>[];
-    for (var d = start; !d.isAfter(end); d = d.add(const Duration(days: 7))) {
-      weeks.add(d);
-    }
-    return weeks;
-  }
-
   static bool _overlapsMonth(EmployerSiteMock s, DateTime month) {
     final mStart = DateTime(month.year, month.month, 1);
     final mEnd = DateTime(month.year, month.month + 1, 0);
@@ -190,8 +180,6 @@ class _WeekRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final weekEnd = weekStart.add(const Duration(days: 6));
-
     if (painting && processPaint != null) {
       return _PaintWeekRow(
         weekStart: weekStart,
@@ -204,7 +192,18 @@ class _WeekRow extends StatelessWidget {
       );
     }
 
-    final segments = _laneSegments(weekStart, weekEnd, sites);
+    final segments = layoutWeekBarSegments(
+      weekStart: weekStart,
+      runs: [
+        for (final site in sites)
+          MonthBarRun(
+            id: site.id,
+            start: site.startDate,
+            end: site.endDate,
+            color: SiteColorPalette.at(site.colorIndex),
+          ),
+      ],
+    );
     final laneCount = segments.isEmpty
         ? 0
         : segments.map((e) => e.lane).reduce((a, b) => a > b ? a : b) + 1;
@@ -230,7 +229,7 @@ class _WeekRow extends StatelessWidget {
                       height: barHeight,
                       child: Container(
                         decoration: BoxDecoration(
-                          color: SiteColorPalette.at(seg.site.colorIndex),
+                          color: seg.color,
                           borderRadius: BorderRadius.zero,
                         ),
                       ),
@@ -264,67 +263,6 @@ class _WeekRow extends StatelessWidget {
     );
   }
 
-  static List<_BarSegment> _laneSegments(
-    DateTime weekStart,
-    DateTime weekEnd,
-    List<EmployerSiteMock> sites,
-  ) {
-    final raw = <_BarSegment>[];
-    for (final site in sites) {
-      final s = DateTime(
-        site.startDate.year,
-        site.startDate.month,
-        site.startDate.day,
-      );
-      final e = DateTime(
-        site.endDate.year,
-        site.endDate.month,
-        site.endDate.day,
-      );
-      if (e.isBefore(weekStart) || s.isAfter(weekEnd)) continue;
-
-      final startCol =
-          s.isBefore(weekStart) ? 0 : s.difference(weekStart).inDays;
-      final endCol = e.isAfter(weekEnd) ? 6 : e.difference(weekStart).inDays;
-      raw.add(
-        _BarSegment(
-          site: site,
-          startCol: startCol.clamp(0, 6),
-          endCol: endCol.clamp(0, 6),
-          lane: 0,
-        ),
-      );
-    }
-
-    raw.sort((a, b) {
-      final c = a.startCol.compareTo(b.startCol);
-      if (c != 0) return c;
-      return (b.endCol - b.startCol).compareTo(a.endCol - a.startCol);
-    });
-
-    final laneEnds = <int>[];
-    final placed = <_BarSegment>[];
-    for (final seg in raw) {
-      var lane = 0;
-      while (lane < laneEnds.length && laneEnds[lane] >= seg.startCol) {
-        lane++;
-      }
-      if (lane == laneEnds.length) {
-        laneEnds.add(seg.endCol);
-      } else {
-        laneEnds[lane] = seg.endCol;
-      }
-      placed.add(
-        _BarSegment(
-          site: seg.site,
-          startCol: seg.startCol,
-          endCol: seg.endCol,
-          lane: lane,
-        ),
-      );
-    }
-    return placed;
-  }
 }
 
 class _PaintWeekRow extends StatelessWidget {
@@ -576,18 +514,4 @@ class _DayCell extends StatelessWidget {
       ),
     );
   }
-}
-
-class _BarSegment {
-  const _BarSegment({
-    required this.site,
-    required this.startCol,
-    required this.endCol,
-    required this.lane,
-  });
-
-  final EmployerSiteMock site;
-  final int startCol;
-  final int endCol;
-  final int lane;
 }

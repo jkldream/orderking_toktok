@@ -41,7 +41,7 @@ void main() {
   testWidgets('업체 모드는 네 메뉴(스케줄·구인·인맥·My)로 뜬다', (tester) async {
     await pumpApp(tester);
 
-    expect(find.text('Order King'), findsOneWidget);
+    expect(find.text('오더킹'), findsOneWidget);
     for (final label in ['스케줄', '구인', '인맥', 'My']) {
       expect(navLabel(label), findsOneWidget);
     }

@@ -99,7 +99,7 @@ class AppHeader extends ConsumerWidget {
                               const SizedBox(width: AppSpacing.xs),
                               Flexible(
                                 child: Text(
-                                  'Order King',
+                                  '오더킹',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: textTheme.titleLarge!.copyWith(

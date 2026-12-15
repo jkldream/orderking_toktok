@@ -909,20 +909,90 @@ abstract final class Mocks {
     ];
   }
 
-  // ── 기술자 내 스케줄(이번 달 수입) ──────────────────────────────
+  // ── 기술자 내 스케줄(출역 달력·이번 달 수입) ────────────────────
+  /// 기술자가 실제로 일한 날 — 업체가 배정한 날짜 그대로.
+  ///
+  /// 화면은 이 목록을 **읽기만** 합니다. (고치기·이의 신고 없음)
+  /// Supabase 연결 시 이 목업과 [WorkerIncomeMock] 계산을 지우고
+  /// `contracts`·`contract_days` 조회로 바꿉니다.
+  static List<WorkerShiftMock> get workerShifts =>
+      kUseMockData ? _workerShifts() : const <WorkerShiftMock>[];
+
+  /// 목업 출역 — 이번 달 12일(1·2·3·4·7·8·10·11·14·15·16·18일).
+  ///
+  /// 날짜를 '오늘 기준 상대 일자'가 아니라 **이번 달 고정 날짜**로 두는 이유:
+  /// 월말에 앱을 열면 12일 중 일부가 다음 달로 넘어가, 이번 달 수입 카드
+  /// (12일·3,120,000원)와 달력 합계가 어긋나기 때문입니다.
+  static List<WorkerShiftMock> _workerShifts() {
+    final now = _today();
+    final first = DateTime(now.year, now.month, 1);
+    DateTime day(int d) => DateTime(first.year, first.month, d);
+
+    const fullWage = 260000;
+
+    WorkerShiftMock shift({
+      required int n,
+      required String company,
+      required String phone,
+      required String site,
+      required String process,
+      required int color,
+      required int date,
+      double poom = 1.0,
+      bool paid = false,
+    }) {
+      return WorkerShiftMock(
+        id: 'ws-$n',
+        companyName: company,
+        employerPhone: phone,
+        siteName: site,
+        processName: process,
+        date: day(date),
+        poom: poom,
+        dailyWage: fullWage,
+        colorIndex: color,
+        paid: paid,
+      );
+    }
+
+    // 현장 세 곳 — 대성인테리어(동탄), 한빛건설(봉담), 영통종합인테리어(수원 영통)
+    const companyA = '대성인테리어';
+    const phoneA = '010-2345-6789';
+    const siteA = '동탄 신축 빌라 목공';
+    const companyB = '한빛건설';
+    const phoneB = '010-8877-1200';
+    const siteB = '봉담 단독주택 목공';
+    const companyC = '영통종합인테리어';
+    const phoneC = '010-4521-7788';
+    const siteC = '수원 영통 상가 인테리어';
+
+    return [
+      shift(n: 1, company: companyA, phone: phoneA, site: siteA, process: '목공', color: 3, date: 1, paid: true),
+      shift(n: 2, company: companyA, phone: phoneA, site: siteA, process: '목공', color: 3, date: 2, paid: true),
+      shift(n: 3, company: companyA, phone: phoneA, site: siteA, process: '목공', color: 3, date: 3, paid: true),
+      shift(n: 4, company: companyA, phone: phoneA, site: siteA, process: '목공', color: 3, date: 4, paid: true),
+      shift(n: 5, company: companyB, phone: phoneB, site: siteB, process: '목공', color: 0, date: 7, paid: true),
+      // 8일 — 오전 한빛건설, 오후 영통 (하루를 둘로 나눠 두 현장)
+      shift(n: 6, company: companyB, phone: phoneB, site: siteB, process: '목공', color: 0, date: 8, poom: 0.5, paid: true),
+      shift(n: 7, company: companyC, phone: phoneC, site: siteC, process: '문틀·중문', color: 2, date: 8, poom: 0.5, paid: true),
+      shift(n: 8, company: companyC, phone: phoneC, site: siteC, process: '문틀·중문', color: 2, date: 10, paid: true),
+      // 11일 — 오전 한빛건설, 오후 영통
+      shift(n: 9, company: companyB, phone: phoneB, site: siteB, process: '목공', color: 0, date: 11, poom: 0.5, paid: true),
+      shift(n: 10, company: companyC, phone: phoneC, site: siteC, process: '문틀·중문', color: 2, date: 11, poom: 0.5, paid: true),
+      // 14일 이후 — 입금 확인 전(체결 예정)
+      shift(n: 11, company: companyB, phone: phoneB, site: siteB, process: '목공', color: 0, date: 14),
+      shift(n: 12, company: companyC, phone: phoneC, site: siteC, process: '문틀·중문', color: 2, date: 15),
+      shift(n: 13, company: companyB, phone: phoneB, site: siteB, process: '목공', color: 0, date: 16),
+      shift(n: 14, company: companyB, phone: phoneB, site: siteB, process: '목공', color: 0, date: 18),
+    ];
+  }
+
   /// 기술자 본인의 이번 달 일한 날짜 × 품수 × 노임.
   /// (팀 정산은 팀장이 보는 팀원 데이터, 여기는 내 수입만 봅니다)
+  ///
+  /// 달력과 **같은 목록**([workerShifts])에서 뽑으므로 두 숫자가 어긋날 수 없습니다.
   static WorkerIncomeMock get workerIncome =>
-      kUseMockData ? _workerIncome : WorkerIncomeMock.empty;
-
-  /// 12일 × 1품 × 26만원 = 3,120,000원 — 그중 8일치가 입금 확인 완료,
-  /// 4일치가 체결 예정으로 남아 있는 상태.
-  static const _workerIncome = WorkerIncomeMock(
-    days: 12,
-    poom: 1.0,
-    dailyWage: 260000,
-    paidDays: 8,
-  );
+      WorkerIncomeMock.fromShifts(workerShifts);
 
   // ── My ──────────────────────────────────────────────────────────
   /// 내 프로필 (데모). 실제 연결 시 profiles / companies 테이블이 됩니다.
@@ -1842,13 +1912,50 @@ class AdminEmployerMock {
 ///
 /// 일한 날짜(days) × 하루 품수(poom) × 하루 노임(dailyWage)에서 합계를 뽑고,
 /// 그중 입금 확인이 끝난 날짜(paidDays)만 따로 나눠 보여 줍니다.
+/// 값은 언제나 [Mocks.workerShifts]에서 계산합니다 — 달력 막대와 같은 출처.
 class WorkerIncomeMock {
   const WorkerIncomeMock({
     required this.days,
     required this.poom,
     required this.dailyWage,
     required this.paidDays,
+    required this.totalAmount,
+    required this.paidAmount,
   });
+
+  /// 출역 목록에서 합계를 뽑습니다. (날짜는 하루로 셈 — 반나절 두 곳도 1일)
+  factory WorkerIncomeMock.fromShifts(List<WorkerShiftMock> shifts) {
+    if (shifts.isEmpty) return empty;
+
+    final days = <int>{};
+    final paidDays = <int>{};
+    var poom = 0.0;
+    var total = 0;
+    var paid = 0;
+
+    for (final shift in shifts) {
+      final key = shift.date.year * 10000 +
+          shift.date.month * 100 +
+          shift.date.day;
+      days.add(key);
+      poom += shift.poom;
+      total += shift.amount;
+      if (shift.paid) {
+        paidDays.add(key);
+        paid += shift.amount;
+      }
+    }
+
+    final dayCount = days.length;
+    return WorkerIncomeMock(
+      days: dayCount,
+      poom: poom / dayCount,
+      dailyWage: poom == 0 ? 0 : (total / poom).round(),
+      paidDays: paidDays.length,
+      totalAmount: total,
+      paidAmount: paid,
+    );
+  }
 
   /// 기록이 없을 때 (kUseMockData = false)
   static const empty = WorkerIncomeMock(
@@ -1856,6 +1963,8 @@ class WorkerIncomeMock {
     poom: 1.0,
     dailyWage: 0,
     paidDays: 0,
+    totalAmount: 0,
+    paidAmount: 0,
   );
 
   /// 이번 달 일한 날짜 수
@@ -1870,15 +1979,21 @@ class WorkerIncomeMock {
   /// 그중 입금 확인이 끝난 날짜 수
   final int paidDays;
 
-  int get amountPerDay => (poom * dailyWage).round();
+  /// 이번 달 노임 합계
+  final int totalAmount;
 
-  int get paidAmount => paidDays * amountPerDay;
+  /// 그중 입금 확인 완료 금액
+  final int paidAmount;
+
+  int get amountPerDay => (poom * dailyWage).round();
 
   int get upcomingDays => days > paidDays ? days - paidDays : 0;
 
-  int get upcomingAmount => upcomingDays * amountPerDay;
+  int get upcomingAmount =>
+      totalAmount > paidAmount ? totalAmount - paidAmount : 0;
 
-  int get totalAmount => days * amountPerDay;
+  /// 이번 달 품수 합계
+  double get totalPoom => poom * days;
 }
 
 /// 구인공고 등록 폼의 주소 선택지 (데모).

@@ -4,42 +4,37 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/core/utils/money_format.dart';
+import 'package:order_king/features/worker/dashboard/application/worker_schedule_notifier.dart';
+import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_day_detail_card.dart';
+import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_month_calendar.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
-/// 기술자 '내 스케줄' — 이번 달 수입 요약.
+/// 기술자 '내 스케줄' — 이번 달 출역 달력 + 수입 요약.
 ///
-/// 이번 범위는 전면 구현이 아니라 합계까지만입니다.
-/// 일한 날짜 × 품수 × 노임에서 뽑은 이번 달 수입 총액과, 그중
-/// '입금 확인 완료' / '체결 예정' 두 갈래를 카드로 나눠 보여 줍니다.
-/// 값은 [Mocks.workerIncome] 한 곳에서만 읽습니다. (화면에 숫자를 박지 않음)
+/// 업체 달력과 같은 엔진(월 격자·4px 막대·레인·‹ › 이동)을 쓰되, 여기서는
+/// **보기만** 합니다. 현장 추가·수정·공정 페인팅·이의 신고 자리는 없습니다.
+/// 숫자는 전부 [Mocks.workerShifts] 한 곳에서 계산합니다 — 달력 막대, 날짜 상세,
+/// 월 요약, 기존 수입 카드가 같은 출처라 서로 어긋나지 않습니다.
 class WorkerDashboardPage extends ConsumerWidget {
   const WorkerDashboardPage({super.key});
 
-  static String won(int value) {
-    final s = value.abs().toString();
-    final buf = StringBuffer();
-    for (var i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
-      buf.write(s[i]);
-    }
-    return '${buf.toString()}원';
-  }
+  static String won(int value) => MoneyFormat.won(value);
 
-  static String poom(double p) =>
-      p == p.roundToDouble() ? p.toInt().toString() : p.toString();
+  static String poom(double p) => MoneyFormat.poom(p);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final income = Mocks.workerIncome;
+    final state = ref.watch(workerScheduleProvider);
+    final notifier = ref.read(workerScheduleProvider.notifier);
     final textTheme = Theme.of(context).textTheme;
-    final now = DateTime.now();
+    final month = state.focusedMonth;
 
-    if (income.days == 0) {
-      return const OkEmptyState(
-        message: '이번 달 출역 기록이 아직 없습니다.\n일감을 잡으면 여기에 수입 합계가 쌓입니다.',
-        icon: Icons.calendar_month_outlined,
-      );
-    }
+    // 이번 달(달력이 보는 달) 합계 — 카드와 달력이 같은 계산을 씁니다.
+    final income = WorkerIncomeMock.fromShifts(state.monthShifts);
+    final hasShifts = state.hasMonthShifts;
+    final now = DateTime.now();
+    final isCurrentMonth = month.year == now.year && month.month == now.month;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -61,45 +56,82 @@ class WorkerDashboardPage extends ConsumerWidget {
                 ),
               ),
               const Spacer(),
-              Text('${now.year}년 ${now.month}월', style: textTheme.bodySmall),
-            ],
-          ),
-        ),
-        _totalCard(context, income: income),
-        const SizedBox(height: AppSpacing.sm),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _splitCard(
-                  context,
-                  label: '입금 확인 완료',
-                  days: income.paidDays,
-                  amount: income.paidAmount,
-                  color: AppColors.success,
-                  icon: Icons.check_circle_outline_rounded,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: _splitCard(
-                  context,
-                  label: '체결 예정',
-                  days: income.upcomingDays,
-                  amount: income.upcomingAmount,
-                  color: AppColors.gold,
-                  icon: Icons.schedule_rounded,
-                ),
+              Text(
+                '${month.year}년 ${month.month}월',
+                style: textTheme.bodySmall,
               ),
             ],
           ),
         ),
+        if (hasShifts) ...[
+          _totalCard(context, income: income),
+          const SizedBox(height: AppSpacing.sm),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _splitCard(
+                    context,
+                    label: '입금 확인 완료',
+                    days: income.paidDays,
+                    amount: income.paidAmount,
+                    color: AppColors.success,
+                    icon: Icons.check_circle_outline_rounded,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _splitCard(
+                    context,
+                    label: '체결 예정',
+                    days: income.upcomingDays,
+                    amount: income.upcomingAmount,
+                    color: AppColors.gold,
+                    icon: Icons.schedule_rounded,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+            child: Text(
+              '입금은 쌍방 확인입니다. 업체가 확인하고 내가 확인하면 ‘입금 확인 완료’로 넘어갑니다.',
+              style: textTheme.bodySmall,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        WorkerMonthCalendar(
+          focusedMonth: month,
+          selectedDate: state.selectedDate,
+          shifts: state.shifts,
+          onSelectDate: notifier.selectDate,
+          onShiftMonth: notifier.shiftMonth,
+        ),
         const SizedBox(height: AppSpacing.sm),
+        if (!hasShifts)
+          OkEmptyState(
+            message: isCurrentMonth
+                ? '이번 달 출역 기록이 아직 없습니다.\n일감을 잡으면 여기에 출역과 수입이 쌓입니다.'
+                : '${month.month}월에는 출역 기록이 없습니다.',
+            icon: Icons.calendar_month_outlined,
+          )
+        else ...[
+          _monthSummary(context, state: state, income: income),
+          const SizedBox(height: AppSpacing.sm),
+          WorkerDayDetailCard(
+            date: state.selectedDate,
+            shifts: state.shiftsOn(state.selectedDate),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.md),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
           child: Text(
-            '입금은 쌍방 확인입니다. 업체가 확인하고 내가 확인하면 ‘입금 확인 완료’로 넘어갑니다.',
+            '출역은 업체가 배정한 날 그대로 보입니다. 일정이 다르면 업체와 바로 통화하십시오.',
             style: textTheme.bodySmall,
           ),
         ),
@@ -107,11 +139,71 @@ class WorkerDashboardPage extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
           child: Text(
-            '출역 캘린더와 안심 서류(신분증·통장·안전교육)는 다음 단계에서 붙입니다.',
+            '안심 서류(신분증·통장·안전교육)는 다음 단계에서 붙입니다.',
             style: textTheme.bodySmall,
           ),
         ),
       ],
+    );
+  }
+
+  /// 이번 달 요약 한 줄 — 출역 일수 · 품수 · 노임, 그리고 입금 확인/체결 예정.
+  Widget _monthSummary(
+    BuildContext context, {
+    required WorkerScheduleState state,
+    required WorkerIncomeMock income,
+  }) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppColors.navySurface,
+        borderRadius: AppRadii.borderMd,
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${state.focusedMonth.month}월 출역 ${state.monthDayCount}일 · '
+            '${MoneyFormat.poom(state.monthPoom)}품 · '
+            '${MoneyFormat.won(state.monthAmount)}',
+            style: textTheme.labelMedium!.copyWith(
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Row(
+            children: [
+              Icon(
+                Icons.check_rounded,
+                size: AppSpacing.iconSm,
+                color: AppColors.success,
+              ),
+              const SizedBox(width: AppSpacing.xxs),
+              Expanded(
+                child: Text(
+                  '입금 확인 ${income.paidDays}일 ${MoneyFormat.won(income.paidAmount)}',
+                  style: textTheme.bodySmall,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Icon(
+                Icons.circle,
+                size: AppSpacing.xs,
+                color: AppColors.warning,
+              ),
+              const SizedBox(width: AppSpacing.xxs),
+              Expanded(
+                child: Text(
+                  '체결 예정 ${income.upcomingDays}일 ${MoneyFormat.won(income.upcomingAmount)}',
+                  style: textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

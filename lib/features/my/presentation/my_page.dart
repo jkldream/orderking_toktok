@@ -125,7 +125,7 @@ class MyPage extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         Center(
-          child: Text('Order King 0.1 · 데모 화면', style: textTheme.bodySmall),
+          child: Text('오더킹 0.1 · 데모 화면', style: textTheme.bodySmall),
         ),
       ],
     );
