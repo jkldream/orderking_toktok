@@ -35420,7 +35420,7 @@ bsU(a){if(a<=0)return 0
 return B.e.fF(a*1.5)},
 bsV(a,b){if(a<=0||b<=a)return null
 if(b<A.bsU(a))return null
-return"\ubaa8\uc9d1 "+a+"\uba85\uc778\ub370 "+b+"\uba85\uc5d0\uac8c \ubcf4\ub0c5\ub2c8\ub2e4 \xb7 \uc815\uc6d0\uc774 \ucc28\uba74 \ub098\uba38\uc9c0\ub294 \ub9cc\ub8cc\ub429\ub2c8\ub2e4"},
+return"\ubaa8\uc9d1 "+a+"\uba85\uc778\ub370 "+b+"\uba85\uc5d0\uac8c \ubcf4\ub0c5\ub2c8\ub2e4 \xb7 \uba3c\uc800 \uc218\ub77d\ud55c \uc0ac\ub78c\ub9cc \ud655\uc815\ub429\ub2c8\ub2e4"},
 bt5(a,b){var s,r,q,p=b.ei(a).a
 if(B.f.bF(p,1e6)<60)return"\ubc29\uae08"
 s=B.f.bF(p,6e7)
