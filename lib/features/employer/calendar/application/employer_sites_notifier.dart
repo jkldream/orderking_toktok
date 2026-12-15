@@ -219,6 +219,72 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     );
   }
 
+  /// 채용으로 공고의 현장이 스케줄에 올라온다.
+  ///
+  /// 같은 이름의 현장이 이미 있으면 그대로 쓰고, 없으면 공고의 기간·공종으로
+  /// 새 현장을 만들어 그 달을 펴 둡니다. 돌려주는 값은 계약이 가리킬 현장 id.
+  String ensureSiteForHire({
+    required String siteName,
+    required DateTime startDate,
+    required DateTime endDate,
+    required String trade,
+    int senior = 0,
+    int mid = 0,
+    int junior = 0,
+  }) {
+    for (final site in state.sites) {
+      if (site.siteName == siteName) return site.id;
+    }
+
+    final start = _dateOnly(startDate);
+    final end = _dateOnly(endDate);
+    final days = end.difference(start).inDays + 1;
+    final monthSites = state.sites.where(
+      (s) => s.startDate.year == start.year && s.startDate.month == start.month,
+    );
+    final id =
+        'site-hire-${start.millisecondsSinceEpoch}-${state.sites.length}';
+
+    final site = EmployerSiteMock(
+      id: id,
+      siteName: siteName,
+      startDate: start,
+      endDate: end,
+      rainbowIndex: SiteColorPalette.nextSiteColorIndex(monthSites.length),
+      processes: [
+        SiteProcessMock(
+          id: 'proc-hire-$id',
+          name: trade,
+          startDate: start,
+          endDate: end,
+          seniorHeadcount: senior,
+          midHeadcount: mid,
+          juniorHeadcount: junior,
+        ),
+      ],
+      progressPercent: 0,
+      elapsedDays: 0,
+      remainingDays: days,
+      activeTrade: trade,
+      seniorPlanned: senior,
+      midPlanned: mid,
+      juniorPlanned: junior,
+      seniorManDaysPlanned: senior * days,
+      midManDaysPlanned: mid * days,
+      juniorManDaysPlanned: junior * days,
+      lifecycleBadge: '🚧 공정진행',
+    );
+
+    state = state.copyWith(
+      sites: [site, ...state.sites],
+      focusedMonth: DateTime(start.year, start.month),
+      selectedDate: start,
+      expandedSiteId: site.id,
+    );
+
+    return id;
+  }
+
   void addSite(String name) {
     if (state.isProcessScheduleMode) return;
     final trimmed = name.trim();

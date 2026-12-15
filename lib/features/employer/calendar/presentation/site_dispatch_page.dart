@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/shared/models/ui_models.dart';
+import 'package:order_king/shared/widgets/ok_chip.dart';
 
 /// 인력배치 전체화면 — 상단 뒤로가기만, 공정은 이 페이지에서 탭 전환
 class SiteDispatchPage extends ConsumerStatefulWidget {
@@ -199,10 +201,70 @@ class _ProcessDispatchPanel extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Text(
-          '구인·품수·투입 명단은 다음 단계에서 이어서 구현합니다.',
-          style: textTheme.bodySmall,
-        ),
+        Text('배치된 인력', style: textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.xs),
+        _PlacementList(siteId: siteId, trade: process.name),
+      ],
+    );
+  }
+}
+
+/// 이 공정에 배치된 인력 — 채용([ApplicationsNotifier.hire])이 만든 계약 목록.
+class _PlacementList extends ConsumerWidget {
+  const _PlacementList({required this.siteId, required this.trade});
+
+  final String siteId;
+  final String trade;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textTheme = Theme.of(context).textTheme;
+    final placements = ref
+        .watch(contractsProvider)
+        .where((c) => c.siteId == siteId && c.trade == trade)
+        .toList();
+
+    if (placements.isEmpty) {
+      return Text(
+        '아직 배치된 인력이 없습니다.\n구인 탭에서 지원자를 채용하면 여기에 들어옵니다.',
+        style: textTheme.bodySmall,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final contract in placements)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: Container(
+              padding: const EdgeInsets.all(AppSpacing.xs),
+              decoration: BoxDecoration(
+                color: AppColors.navyElevated,
+                borderRadius: BorderRadius.circular(AppSpacing.xs),
+                border: Border.all(color: AppColors.divider),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(contract.workerName, style: textTheme.titleSmall),
+                        Text(
+                          '${contract.trade} · '
+                          '${contract.startDate.month}/${contract.startDate.day}'
+                          ' ~ ${contract.endDate.month}/${contract.endDate.day}',
+                          style: textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const OkChip(label: '채용 확정'),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }

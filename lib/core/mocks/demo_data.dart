@@ -9,6 +9,7 @@
 //  · 필드 이름은 스키마 초안(/workspace/orderking/db/001_core_schema_v1.sql)을
 //    보고 지었고, 어긋난 항목은 README 의 '스키마 대조 메모'에 적어 두었습니다.
 // ─────────────────────────────────────────────────────────────────────
+import 'package:order_king/features/common/applications/application/application_models.dart';
 import 'package:order_king/features/common/notifications/application/notification_models.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/shared/models/ui_models.dart';
@@ -333,7 +334,8 @@ abstract final class Mocks {
         employer: employers[0],
         isUrgent: true,
         viewCount: 186,
-        supportCount: 5,
+        // 아래 Mocks.applications 의 이 공고 지원 건수와 같은 값으로 맞춥니다.
+        supportCount: 1,
         comments: const [
           SiteCommentMock(id: 'c1', authorNickname: '목수민수', content: '주차 되나요?'),
           SiteCommentMock(
@@ -360,7 +362,7 @@ abstract final class Mocks {
         equipmentNeeded: const ['컷터', '수평기'],
         employer: employers[1],
         viewCount: 94,
-        supportCount: 2,
+        supportCount: 1,
         comments: const [
           SiteCommentMock(id: 'c3', authorNickname: '타일준', content: '자재 현장 있나요?'),
           SiteCommentMock(
@@ -386,7 +388,7 @@ abstract final class Mocks {
         equipmentNeeded: const ['도배칼', '솔'],
         employer: employers[2],
         viewCount: 41,
-        supportCount: 1,
+        supportCount: 2,
       ),
       JobPostingMock(
         id: 'job-4',
@@ -402,7 +404,7 @@ abstract final class Mocks {
         equipmentNeeded: const ['테스터', '절단기'],
         employer: employers[0],
         viewCount: 210,
-        supportCount: 8,
+        supportCount: 1,
         comments: const [
           SiteCommentMock(id: 'c4', authorNickname: '전기호', content: '자격증 필수?'),
           SiteCommentMock(
@@ -445,7 +447,7 @@ abstract final class Mocks {
         employer: employers[1],
         isUrgent: false,
         viewCount: 112,
-        supportCount: 3,
+        supportCount: 0,
         comments: const [
           SiteCommentMock(id: 'c5', authorNickname: '도장곰', content: '비계 설치됨?'),
         ],
@@ -835,6 +837,102 @@ abstract final class Mocks {
     ),
   ];
 
+  // ── 지원 · 채용 (지원 현황 / 지원자 관리 / 목업 계약) ─────────────
+  /// 공고에 남은 지원 — 기술자 '내 지원 현황'과 업체 '지원자 관리'가
+  /// **같은 목록**을 봅니다. (한 기기·한 계정 목업)
+  ///
+  /// 상태를 골고루 둡니다: 확정 1 · 지원 2 · 거절 1 · 만료 1.
+  /// 공고는 [jobPostings], 지원자 이름·등급은 [workerContacts]·
+  /// [teamInviteCandidates]·[directory] 에서 그대로 가져다 썼습니다.
+  /// (공고 카드의 `supportCount` 도 이 건수와 맞춰 두었습니다)
+  static List<JobApplication> get applications => kUseMockData
+      ? _applications()
+      : const <JobApplication>[];
+
+  static List<JobApplication> _applications() {
+    final now = DateTime.now();
+    DateTime ago({int days = 0, int hours = 0}) =>
+        now.subtract(Duration(days: days, hours: hours));
+
+    return [
+      // 공고 1 (목공 2명) — 채용까지 끝난 지원
+      JobApplication(
+        id: 'app-1',
+        jobId: 'job-1',
+        workerName: '김성호',
+        trade: '목공',
+        techTier: '기공',
+        phone: '010-4412-7788',
+        intro: '붙박이장·몰딩 주력입니다. 중문도 같이 봅니다.',
+        appliedAt: ago(days: 8, hours: 3),
+        status: ApplicationStatus.hired,
+      ),
+      // 공고 3 (도배 1명) — 두 명이 지원, 한 명만 자리가 있습니다
+      JobApplication(
+        id: 'app-2',
+        jobId: 'job-3',
+        workerName: '오세영',
+        trade: '도배',
+        techTier: '초공',
+        phone: '010-6420-3377',
+        intro: '실크벽지 초공입니다. 팀장님과 함께 움직입니다.',
+        appliedAt: ago(days: 2, hours: 5),
+        status: ApplicationStatus.applied,
+      ),
+      JobApplication(
+        id: 'app-3',
+        jobId: 'job-3',
+        workerName: '이현우',
+        trade: '도배',
+        techTier: '준공',
+        phone: '010-5590-1144',
+        intro: '도배 준공입니다. 자재는 제가 챙겨 갑니다.',
+        appliedAt: ago(hours: 20),
+        status: ApplicationStatus.applied,
+      ),
+      // 공고 4 (전기 1명) — 거절한 지원
+      JobApplication(
+        id: 'app-4',
+        jobId: 'job-4',
+        workerName: '한지훈',
+        trade: '전기',
+        techTier: '준공',
+        phone: '010-7788-9900',
+        intro: '조명·콘센트 배선 작업을 많이 했습니다.',
+        appliedAt: ago(days: 5, hours: 7),
+        status: ApplicationStatus.rejected,
+      ),
+      // 공고 2 (타일 3명) — 자리가 나지 않아 만료된 지원 (내 장부에 없는 사람)
+      JobApplication(
+        id: 'app-5',
+        jobId: 'job-2',
+        workerName: '서지오',
+        trade: '타일',
+        techTier: '준공',
+        phone: '010-2311-7788',
+        intro: '욕실·주방 타일 위주로 합니다.',
+        appliedAt: ago(days: 9, hours: 2),
+        status: ApplicationStatus.expired,
+      ),
+    ];
+  }
+
+  /// 채용으로 맺어진 목업 계약 — 처음에는 비어 있고, [ApplicationsNotifier.hire]
+  /// 가 채용할 때마다 한 건씩 쌓습니다. 업체 스케줄의 배치 명단이 이 목록을 봅니다.
+  static const List<ContractMock> contracts = <ContractMock>[];
+
+  /// 이름으로 내 장부 한 줄 찾기 — 업체 장부([directory]) → 기술자 장부([workerContacts]).
+  /// 지원자 카드에 A/B/C 등급과 '함께 일한 횟수'를 붙일 때만 씁니다.
+  static DirectoryContactMock? contactByName(String name) {
+    for (final contact in directory) {
+      if (contact.nickname == name) return contact;
+    }
+    for (final contact in workerContacts) {
+      if (contact.nickname == name) return contact;
+    }
+    return null;
+  }
+
   // ── 알림 ────────────────────────────────────────────────────────
   /// 지난 알림 — 종을 눌렀을 때 목록이 비어 보이지 않게 넣어 둡니다.
   ///
@@ -851,6 +949,27 @@ abstract final class Mocks {
         now.subtract(Duration(minutes: minutes, hours: hours, days: days));
 
     return [
+      // 지원·채용 — 이미 성립한 과거 알림 2건. (읽음 상태로 두어 배지 수는 그대로)
+      AppNotification(
+        id: 'seed-application-received',
+        kind: AlertKind.applicationReceived,
+        title: '지원자가 도착했습니다',
+        body: '분당 아파트 도배 · 2명 · 지원자 관리에서 확인하세요',
+        createdAt: ago(hours: 5),
+        read: true,
+        targetRoute: 'jobs',
+        actionLabel: '일감 보기',
+      ),
+      AppNotification(
+        id: 'seed-application-rejected',
+        kind: AlertKind.applicationRejected,
+        title: '청담 빌라 전기 지원이 거절되었습니다',
+        body: '한빛소장 · 다른 일감을 확인해 보세요',
+        createdAt: ago(days: 2),
+        read: true,
+        targetRoute: 'jobs',
+        actionLabel: '일감 보기',
+      ),
       AppNotification(
         id: 'seed-team-accepted',
         kind: AlertKind.teamInvite,

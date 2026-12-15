@@ -1,0 +1,324 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:order_king/app.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/features/common/applications/application/applications_notifier.dart';
+import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
+import 'package:order_king/features/common/notifications/application/notification_center.dart';
+import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/shared/models/ui_models.dart';
+import 'package:order_king/shared/widgets/app_header.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 지원 → 채용 흐름.
+///
+/// - 기술자: 지원하기 → 내 지원 현황에 남는다 · 중복 지원 불가 · 취소는 '지원'에서만
+/// - 업체: 채용 → 확정 + 계약 + 업체 스케줄 배치 · 정원 차면 나머지 만료 · 거절
+/// - 지원자 연락처는 숫자로 찍히지 않는다 · 360dp 넘침 없음
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  JobPostingMock jobOf(ProviderContainer container, String id) =>
+      container.read(jobBoardJobsProvider).firstWhere((job) => job.id == id);
+
+  Future<ProviderContainer> pumpApp(
+    WidgetTester tester, {
+    Size size = const Size(900, 1400),
+  }) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const OrderKingApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  Finder navLabel(String label) => find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text(label),
+      );
+
+  Future<void> switchMode(WidgetTester tester, String label) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ModeSwitcher),
+        matching: find.text(label),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  group('지원 (기술자)', () {
+    test('지원하면 내 지원 현황에 남고 업체 알림이 한 줄 생긴다', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final job = jobOf(container, 'job-5'); // 아직 지원자가 없던 공고
+      final notifier = container.read(applicationsProvider.notifier);
+      final before = container.read(applicationsProvider).length;
+
+      expect(notifier.apply(job), ApplyOutcome.applied);
+
+      final list = container.read(applicationsProvider);
+      expect(list.length, before + 1);
+      final mine = list.firstWhere((a) => a.jobId == 'job-5');
+      expect(mine.status, ApplicationStatus.applied);
+      expect(mine.workerName, Mocks.myProfile.nickname);
+      expect(mine.trade, job.tradeName);
+      expect(mine.appliedAt.day, DateTime.now().day);
+
+      final center = container.read(notificationCenterProvider);
+      expect(center.items.first.kind, AlertKind.applicationReceived);
+      expect(center.items.first.title, contains(Mocks.myProfile.nickname));
+      expect(center.items.first.body, contains(job.siteName));
+    });
+
+    test('같은 공고에 두 번 지원할 수 없다', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final job = jobOf(container, 'job-5');
+      final notifier = container.read(applicationsProvider.notifier);
+      notifier.apply(job);
+      final count = container.read(applicationsProvider).length;
+      final notifications = container.read(notificationCenterProvider).items.length;
+
+      expect(notifier.apply(job), ApplyOutcome.alreadyApplied);
+      expect(container.read(applicationsProvider).length, count);
+      expect(
+        container.read(notificationCenterProvider).items.length,
+        notifications,
+      );
+    });
+
+    test('지원 취소는 지원·제안 받음에서만 된다', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(applicationsProvider.notifier);
+      // app-2 = 지원 상태, app-1 = 확정 상태
+      expect(notifier.byId('app-2')!.status, ApplicationStatus.applied);
+      expect(notifier.cancel('app-2'), isTrue);
+      expect(notifier.byId('app-2'), isNull);
+
+      expect(notifier.byId('app-1')!.status, ApplicationStatus.hired);
+      expect(notifier.cancel('app-1'), isFalse);
+      expect(notifier.byId('app-1')!.status, ApplicationStatus.hired);
+    });
+  });
+
+  group('채용 (업체)', () {
+    test('채용하면 확정되고 계약과 업체 스케줄 배치가 생긴다', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final job = jobOf(container, 'job-3');
+      final notifier = container.read(applicationsProvider.notifier);
+
+      expect(notifier.hire('app-3'), HireOutcome.hired);
+
+      // 지원은 확정 — 기술자 쪽 지원 현황도 같은 행을 봅니다.
+      expect(notifier.byId('app-3')!.status, ApplicationStatus.hired);
+      expect(notifier.hiredCountForJob('job-3'), 1);
+
+      // 계약이 생기고, 그 현장·날짜에 배치됩니다.
+      final contracts = container.read(contractsProvider);
+      expect(contracts, hasLength(1));
+      final contract = contracts.first;
+      expect(contract.jobId, 'job-3');
+      expect(contract.workerName, '이현우');
+      expect(contract.startDate.day, job.workStartDate.day);
+      expect(contract.endDate.day, job.workEndDate.day);
+
+      final site = container
+          .read(employerSitesProvider)
+          .sites
+          .firstWhere((s) => s.id == contract.siteId);
+      expect(site.siteName, job.siteName);
+      expect(site.coversDay(job.workStartDate), isTrue);
+      expect(
+        container
+            .read(employerSitesProvider)
+            .sitesOnSelectedDay
+            .map((s) => s.id),
+        contains(site.id),
+      );
+
+      // 기술자에게 채용 확정 알림 한 줄
+      final center = container.read(notificationCenterProvider);
+      expect(center.items.first.kind, AlertKind.applicationHired);
+      expect(center.items.first.title, contains(job.siteName));
+    });
+
+    test('정원이 차면 남은 지원자는 만료된다', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(applicationsProvider.notifier);
+      // job-3 은 1명 모집에 지원이 둘 (app-2 오세영, app-3 이현우)
+      expect(notifier.byId('app-2')!.status, ApplicationStatus.applied);
+      expect(notifier.hire('app-3'), HireOutcome.hired);
+
+      expect(notifier.byId('app-2')!.status, ApplicationStatus.expired);
+      expect(notifier.hire('app-2'), HireOutcome.notHireable);
+      expect(container.read(contractsProvider), hasLength(1));
+    });
+
+    test('거절하면 상태와 알림이 남는다', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(applicationsProvider.notifier);
+      expect(notifier.reject('app-2'), isTrue);
+      expect(notifier.byId('app-2')!.status, ApplicationStatus.rejected);
+      expect(container.read(contractsProvider), isEmpty);
+
+      final center = container.read(notificationCenterProvider);
+      expect(center.items.first.kind, AlertKind.applicationRejected);
+      expect(center.items.first.title, contains('분당 아파트 도배'));
+    });
+
+    test('이미 끝난 지원은 채용할 수 없다', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(applicationsProvider.notifier);
+      expect(notifier.hire('app-1'), HireOutcome.notHireable); // 확정
+      expect(notifier.hire('app-4'), HireOutcome.notHireable); // 거절
+      expect(notifier.hire('app-5'), HireOutcome.notHireable); // 만료
+      expect(container.read(contractsProvider), isEmpty);
+    });
+  });
+
+  group('화면', () {
+    testWidgets('지원하기를 누르면 지원함으로 바뀌고 내 지원 현황에 남는다', (tester) async {
+      final container = await pumpApp(tester);
+      await switchMode(tester, '기술자');
+      await tester.tap(navLabel('일감'));
+      await tester.pumpAndSettle();
+
+      final card = find.text('송도 카페 샷시');
+      await tester.scrollUntilVisible(
+        card,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('지원하기'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('지원함'), findsOneWidget);
+      expect(container.read(applicationsProvider.notifier).hasApplied('job-5'),
+          isTrue);
+      expect(find.text('지원했습니다 · 내 지원 현황에서 확인할 수 있습니다'),
+          findsOneWidget);
+
+      // 지원 현황 화면에도 남는다.
+      await tester.tap(find.text('내 지원 현황'));
+      await tester.pumpAndSettle();
+      expect(find.text('송도 카페 샷시'), findsOneWidget);
+    });
+
+    testWidgets('내 지원 현황 — 상태 배지와 확정 시작일 한 줄', (tester) async {
+      await pumpApp(tester);
+      await switchMode(tester, '기술자');
+      await tester.tap(navLabel('일감'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('내 지원 현황'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('지원 5건 · 확정 1건'), findsOneWidget);
+      expect(find.text('망원동 오피스텔 인테리어'), findsOneWidget);
+      expect(find.text('확정'), findsOneWidget);
+      expect(find.textContaining('시작'), findsOneWidget);
+      expect(find.text('지원'), findsNWidgets(2));
+      expect(find.text('거절'), findsOneWidget);
+      expect(find.text('만료'), findsOneWidget);
+      expect(find.text('지원 취소'), findsNWidgets(2));
+    });
+
+    testWidgets('업체 지원자 관리 — 연락처는 숫자로 뜨지 않고 전화 버튼만', (tester) async {
+      await pumpApp(tester);
+      await tester.tap(navLabel('구인'));
+      await tester.pumpAndSettle();
+
+      final button = find.text('지원자 2명');
+      await tester.scrollUntilVisible(
+        button,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(find.text('오세영'), findsOneWidget);
+      expect(find.text('이현우'), findsOneWidget);
+      expect(find.textContaining('010'), findsNothing);
+      expect(find.byTooltip('전화'), findsNWidgets(2));
+      expect(find.text('채용'), findsNWidgets(2));
+      expect(find.text('거절'), findsNWidgets(2));
+      // 내 장부에 있는 사람은 등급이 붙고, 지원 시각이 보인다.
+      expect(find.textContaining('함께 일한'), findsNWidgets(2));
+      expect(find.textContaining('지원 '), findsWidgets);
+
+      // 채용 → 확정 · 정원(1명)이 차서 남은 지원은 만료
+      await tester.tap(find.text('채용').first);
+      await tester.pumpAndSettle();
+      expect(find.text('채용 확정 · 스케줄의 이 현장에 배치했습니다'), findsOneWidget);
+      expect(find.text('만료'), findsOneWidget);
+      expect(find.text('지원 2명 · 확정 1명'), findsOneWidget);
+    });
+
+    testWidgets('갤럭시 폭(360)에서 지원 현황·지원자 관리가 넘치지 않는다', (tester) async {
+      await pumpApp(tester, size: const Size(360, 740));
+      await switchMode(tester, '기술자');
+      await tester.tap(navLabel('일감'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '일감');
+
+      await tester.tap(find.text('내 지원 현황'));
+      await tester.pumpAndSettle();
+      expect(find.text('지원 5건 · 확정 1건'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '내 지원 현황');
+
+      await tester.tap(find.byTooltip('뒤로'));
+      await tester.pumpAndSettle();
+
+      // 업체 모드 — 지원자 관리 화면
+      await switchMode(tester, '업체');
+      await tester.tap(navLabel('구인'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '업체 구인');
+
+      final button = find.text('지원자 2명');
+      await tester.scrollUntilVisible(
+        button,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '지원자 관리');
+      expect(find.text('오세영'), findsOneWidget);
+    });
+  });
+}

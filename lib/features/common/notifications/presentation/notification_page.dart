@@ -281,6 +281,9 @@ class NotificationPage extends ConsumerWidget {
   IconData _kindIcon(AlertKind kind) => switch (kind) {
         AlertKind.teamInvite => Icons.person_add_alt_1_rounded,
         AlertKind.hireOffer => Icons.work_outline_rounded,
+        AlertKind.applicationReceived => Icons.assignment_ind_outlined,
+        AlertKind.applicationHired => Icons.task_alt_rounded,
+        AlertKind.applicationRejected => Icons.work_off_outlined,
         AlertKind.paymentConfirm => Icons.payments_outlined,
         AlertKind.settlementConfirm => Icons.receipt_long_outlined,
         AlertKind.system => Icons.campaign_outlined,
@@ -289,6 +292,9 @@ class NotificationPage extends ConsumerWidget {
   Color _kindColor(AlertKind kind) => switch (kind) {
         AlertKind.teamInvite => AppColors.info,
         AlertKind.hireOffer => AppColors.gold,
+        AlertKind.applicationReceived => AppColors.info,
+        AlertKind.applicationHired => AppColors.success,
+        AlertKind.applicationRejected => AppColors.error,
         AlertKind.paymentConfirm => AppColors.success,
         AlertKind.settlementConfirm => AppColors.info,
         AlertKind.system => AppColors.textSecondary,

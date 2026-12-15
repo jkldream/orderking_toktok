@@ -18,6 +18,10 @@ class JobCard extends ConsumerWidget {
     this.onApply,
     this.afterApply,
     this.showApply = true,
+    this.applied = false,
+    this.supportCountOverride,
+    this.applicantCount,
+    this.onOpenApplicants,
   });
 
   final JobPostingMock job;
@@ -26,6 +30,18 @@ class JobCard extends ConsumerWidget {
 
   /// 지원하기 버튼을 그릴지 (관리자 읽기 전용에서는 숨김)
   final bool showApply;
+
+  /// 이미 지원한 공고 — 버튼이 '지원함'으로 바뀌고 다시 눌리지 않습니다.
+  final bool applied;
+
+  /// '지원 N'에 찍을 실제 지원 건수 (없으면 공고 목업값)
+  final int? supportCountOverride;
+
+  /// 업체 모드 — 이 공고에 들어온 지원자 수. 있으면 '지원자 N명' 버튼을 그립니다.
+  final int? applicantCount;
+
+  /// 업체 모드 — '지원자 N명'을 눌렀을 때 (지원자 관리 화면)
+  final VoidCallback? onOpenApplicants;
 
   /// 지원하기 — presentation/application이 처리 (카드 UI는 콜백만 호출)
   final VoidCallback? onApply;
@@ -115,11 +131,30 @@ class JobCard extends ConsumerWidget {
                     child: NicknameBundle(data: job.employer),
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  _VitalityCounts(
-                    viewCount: job.viewCount,
-                    supportCount: job.supportCount,
-                    format: _countFormat,
-                  ),
+                  // 업체 모드 — 누르면 지원자 관리로. (카드 높이를 늘리지 않게
+                  // 오른쪽 조회·지원 수 자리에 그대로 들어갑니다)
+                  if (onOpenApplicants != null)
+                    TextButton.icon(
+                      onPressed: onOpenApplicants,
+                      icon: const Icon(
+                        Icons.people_alt_outlined,
+                        size: AppSpacing.iconMd,
+                      ),
+                      label: Text('지원자 ${applicantCount ?? 0}명'),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 32),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xxs,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    )
+                  else
+                    _VitalityCounts(
+                      viewCount: job.viewCount,
+                      supportCount: supportCountOverride ?? job.supportCount,
+                      format: _countFormat,
+                    ),
                 ],
               ),
               AnimatedSize(
@@ -132,6 +167,7 @@ class JobCard extends ConsumerWidget {
                         job: job,
                         onApply: onApply,
                         showApply: showApply,
+                        applied: applied,
                         afterApply: afterApply,
                       )
                     : const SizedBox.shrink(),
@@ -191,6 +227,7 @@ class _ExpandedDetail extends ConsumerWidget {
     this.onApply,
     this.afterApply,
     this.showApply = true,
+    this.applied = false,
   });
 
   final JobPostingMock job;
@@ -199,6 +236,9 @@ class _ExpandedDetail extends ConsumerWidget {
 
   /// false면 '지원하기' 버튼을 그리지 않습니다. (관리자 읽기 전용)
   final bool showApply;
+
+  /// 이미 지원한 공고 — '지원함'으로 잠깁니다.
+  final bool applied;
 
   static final _dateFormat = DateFormat('yyyy.MM.dd');
   static final _wonFormat = NumberFormat('#,###');
@@ -282,13 +322,20 @@ class _ExpandedDetail extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: AppSpacing.md),
-          if (showApply) SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: onApply,
-              child: const Text('지원하기'),
+          if (showApply)
+            SizedBox(
+              width: double.infinity,
+              child: applied
+                  ? OutlinedButton.icon(
+                      onPressed: null,
+                      icon: const Icon(Icons.check_rounded),
+                      label: const Text('지원함'),
+                    )
+                  : ElevatedButton(
+                      onPressed: onApply,
+                      child: const Text('지원하기'),
+                    ),
             ),
-          ),
           if (afterApply != null) ...[
             const SizedBox(height: AppSpacing.md),
             // 카드 전체 InkWell이 입력·등록 탭을 가로채지 않도록 흡수

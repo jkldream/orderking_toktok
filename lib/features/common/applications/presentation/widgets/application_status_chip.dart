@@ -1,0 +1,25 @@
+import 'package:flutter/material.dart';
+import 'package:order_king/core/constants/app_colors.dart';
+import 'package:order_king/features/common/applications/application/application_models.dart';
+import 'package:order_king/shared/widgets/ok_chip.dart';
+
+/// 지원 상태 색 — 지원 현황과 지원자 관리가 같은 색을 씁니다.
+Color applicationStatusColor(ApplicationStatus status) => switch (status) {
+      ApplicationStatus.hired => AppColors.success,
+      ApplicationStatus.offered => AppColors.info,
+      ApplicationStatus.applied => AppColors.gold,
+      ApplicationStatus.rejected => AppColors.error,
+      ApplicationStatus.expired => AppColors.textSecondary,
+    };
+
+/// 상태 배지 (지원 / 제안 받음 / 확정 / 거절 / 만료)
+class ApplicationStatusChip extends StatelessWidget {
+  const ApplicationStatusChip({super.key, required this.status});
+
+  final ApplicationStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    return OkChip(label: status.label, color: applicationStatusColor(status));
+  }
+}

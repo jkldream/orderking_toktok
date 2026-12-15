@@ -17,17 +17,6 @@ class JobBoardFilterNotifier extends StateNotifier<JobBoardFilter> {
 
 final expandedJobIdProvider = StateProvider<String?>((ref) => null);
 
-/// 지원하기 액션 메시지 (인증 연동 전 안내). UI는 이 문자열만 표시한다.
-const jobApplyPendingMessage = '지원하기 — 인증 연동 후 구현 예정';
-
-String applyToJobPending(String jobId) {
-  // jobId는 후속 실연동 시 요청에 사용. 인증 전엔 안내만 반환.
-  if (jobId.isEmpty) {
-    return jobApplyPendingMessage;
-  }
-  return jobApplyPendingMessage;
-}
-
 /// [jobBoardJobsProvider]를 읽으므로, 관리자 읽기 전용 화면처럼 하위
 /// ProviderScope에서 공고 목록을 바꿔 끼울 때 이 화면의 필터도 함께 따라오도록
 /// dependencies에 적어 둡니다.

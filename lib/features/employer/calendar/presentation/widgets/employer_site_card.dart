@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
+import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_edit_bottom_sheet.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_chip.dart';
 
 /// 무지개 대가리 + 아코디언 상세 미니 대시보드
-class EmployerSiteCard extends StatelessWidget {
+///
+/// 채용으로 배치된 인력(계약)이 있으면 현장 이름 아래에 한 줄로 먼저 보여 줍니다.
+/// — 채용하면 이 현장·날짜에 그 기술자가 들어온 것이 여기서 바로 보입니다.
+class EmployerSiteCard extends ConsumerWidget {
   const EmployerSiteCard({
     super.key,
     required this.site,
@@ -81,8 +86,10 @@ class EmployerSiteCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
+    final placements =
+        ref.watch(contractsProvider).where((c) => c.siteId == site.id).toList();
 
     return Card(
       margin: const EdgeInsets.symmetric(
@@ -140,6 +147,20 @@ class EmployerSiteCard extends StatelessWidget {
                 if (site.hasProcesses) ...[
                   const SizedBox(height: AppSpacing.xxs),
                   _ProcessSummaryRow(processes: site.processes),
+                ],
+                if (placements.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    '배치 · ${placements.map((c) => '${c.workerName}'
+                        '(${DateFormat('M/d').format(c.startDate)}'
+                        '~${DateFormat('M/d').format(c.endDate)})').join(', ')}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelSmall!.copyWith(
+                      color: AppColors.gold,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
                 AnimatedSize(
                   duration: const Duration(milliseconds: 220),

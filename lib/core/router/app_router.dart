@@ -5,8 +5,10 @@ import 'package:order_king/features/admin/presentation/admin_employer_view_page.
 import 'package:order_king/features/admin/presentation/admin_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/site_dispatch_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/site_process_schedule_page.dart';
+import 'package:order_king/features/employer/job_manage/presentation/applicant_management_page.dart';
 import 'package:order_king/features/employer/job_register/presentation/job_registration_page.dart';
 import 'package:order_king/features/settings/presentation/settings_page.dart';
+import 'package:order_king/features/worker/jobs/presentation/job_seeking_history_page.dart';
 import 'package:order_king/shared/widgets/home_shell.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -47,6 +49,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/jobs/register',
         builder: (context, state) => const JobRegistrationPage(),
+      ),
+      // 기술자 — 내 지원 현황 (일감 탭 맨 위 줄에서 들어갑니다)
+      GoRoute(
+        path: '/jobs/my-applications',
+        builder: (context, state) => const JobSeekingHistoryPage(),
+      ),
+      // 업체 — 지원자 관리 (구인 탭 공고 카드 '지원자 N명'에서 들어갑니다)
+      GoRoute(
+        path: '/jobs/:jobId/applicants',
+        builder: (context, state) => ApplicantManagementPage(
+          jobId: state.pathParameters['jobId']!,
+        ),
       ),
       GoRoute(
         path: '/order/schedule/dispatch/:siteId',

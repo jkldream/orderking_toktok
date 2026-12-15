@@ -1,30 +1,61 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:order_king/core/constants/app_colors.dart';
+import 'package:order_king/core/constants/app_mode.dart';
+import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_providers.dart';
 import 'package:order_king/features/common/job_board/presentation/widgets/site_comment_section.dart';
 import 'package:order_king/shared/models/ui_models.dart';
+import 'package:order_king/shared/providers/mode_provider.dart';
 import 'package:order_king/shared/widgets/job_card.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 import 'package:order_king/shared/widgets/ok_filter_bar.dart';
 import 'package:order_king/shared/widgets/ok_section_header.dart';
 
 /// 공통 모드 — 구인공고 (목업 + 필터/아코디언 상호작용)
+///
+/// - 기술자 모드(일감): 카드의 '지원하기'가 **실제 지원을 남기고**,
+///   맨 위 '내 지원 현황' 줄에서 내가 낸 지원을 봅니다.
+/// - 업체 모드(구인): 카드에 '지원자 N명'이 붙어 지원자 관리로 들어갑니다.
+///   (업체는 자기 공고에 지원하지 않으므로 '지원하기'는 없습니다)
 class JobBoardPage extends ConsumerWidget {
   const JobBoardPage({super.key, this.readOnly = false});
 
-  /// 관리자 열람용 — 필터바와 지원하기 버튼을 숨깁니다.
+  /// 관리자 열람용 — 필터바·지원하기·지원자 버튼을 숨깁니다.
   final bool readOnly;
+
+  void _apply(BuildContext context, WidgetRef ref, JobPostingMock job) {
+    final outcome = ref.read(applicationsProvider.notifier).apply(job);
+    final message = switch (outcome) {
+      ApplyOutcome.applied => '지원했습니다 · 내 지원 현황에서 확인할 수 있습니다',
+      ApplyOutcome.alreadyApplied => '이미 지원한 공고입니다',
+      ApplyOutcome.full => '정원이 차서 지원할 수 없습니다',
+    };
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(jobBoardFilterProvider);
     final jobs = ref.watch(filteredJobsProvider);
     final expandedId = ref.watch(expandedJobIdProvider);
+    final mode = ref.watch(modeProvider);
+    final applications = ref.watch(applicationsProvider);
+
+    final isWorker = mode == AppMode.worker;
+    final canApply = !readOnly && isWorker;
+    final isEmployer = !readOnly && !isWorker;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // 기술자 — 내가 낸 지원으로 가는 줄 (탭 구성은 그대로, 진입점만 더합니다)
+        if (canApply) _MyApplicationsBar(applications: applications),
         if (!readOnly)
           OkFilterBar(
             filter: filter,
@@ -65,6 +96,8 @@ class JobBoardPage extends ConsumerWidget {
                   itemBuilder: (context, index) {
                     final job = jobs[index];
                     final expanded = expandedId == job.id;
+                    final jobApplications =
+                        applications.where((a) => a.jobId == job.id).toList();
                     return JobCard(
                       job: job,
                       expanded: expanded,
@@ -72,15 +105,19 @@ class JobBoardPage extends ConsumerWidget {
                         ref.read(expandedJobIdProvider.notifier).state =
                             expanded ? null : job.id;
                       },
-                      onApply: readOnly
-                          ? null
-                          : () {
-                              final message = applyToJobPending(job.id);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(message)),
-                              );
-                            },
-                      showApply: !readOnly,
+                      onApply: canApply
+                          ? () => _apply(context, ref, job)
+                          : null,
+                      showApply: canApply,
+                      applied: canApply && jobApplications.isNotEmpty,
+                      // 카드의 '지원 N'도 실제 지원 건수로 — 지원하면 바로 늘어납니다.
+                      supportCountOverride:
+                          readOnly ? null : jobApplications.length,
+                      applicantCount:
+                          isEmployer ? jobApplications.length : null,
+                      onOpenApplicants: isEmployer
+                          ? () => context.push('/jobs/${job.id}/applicants')
+                          : null,
                       // 관리자 읽기 전용에서는 '현장 한마디' 입력도 숨긴다.
                       afterApply: expanded && !readOnly
                           ? SiteCommentSection(jobId: job.id)
@@ -90,6 +127,75 @@ class JobBoardPage extends ConsumerWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// 기술자 일감 맨 위 — 내 지원 현황으로 가는 줄.
+class _MyApplicationsBar extends StatelessWidget {
+  const _MyApplicationsBar({required this.applications});
+
+  final List<JobApplication> applications;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final hired =
+        applications.where((a) => a.status.isHired).length;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        0,
+      ),
+      child: Material(
+        color: AppColors.navySurface,
+        borderRadius: AppRadii.borderMd,
+        child: InkWell(
+          borderRadius: AppRadii.borderMd,
+          onTap: () => context.push('/jobs/my-applications'),
+          child: Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            decoration: BoxDecoration(
+              borderRadius: AppRadii.borderMd,
+              border: Border.all(color: AppColors.divider),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.assignment_turned_in_outlined,
+                  size: 20,
+                  color: AppColors.gold,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    '내 지원 현황',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleSmall,
+                  ),
+                ),
+                Text(
+                  applications.isEmpty
+                      ? '아직 지원 없음'
+                      : '지원 ${applications.length} · 확정 $hired',
+                  style: textTheme.bodySmall,
+                ),
+                const SizedBox(width: AppSpacing.xxs),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
