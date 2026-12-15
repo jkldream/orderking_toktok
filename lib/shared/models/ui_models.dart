@@ -391,6 +391,7 @@ class EmployerSiteMock {
     this.waitingApplicants = 0,
     this.acceptedContacts = 0,
     this.lifecycleBadge = '🚧 공정진행',
+    this.awaitingPayment = false,
   });
 
   final String id;
@@ -445,6 +446,10 @@ class EmployerSiteMock {
   final int waitingApplicants;
   final int acceptedContacts;
   final String lifecycleBadge;
+
+  /// 입금 확인을 기다리는 현장인가 — 이 현장 카드에만 '입금 확인 요청' 버튼이 붙습니다.
+  /// (스키마 후보: sites.payment_status = 'awaiting_confirm')
+  final bool awaitingPayment;
 
   bool get hasProcesses => processes.isNotEmpty;
 
@@ -526,6 +531,7 @@ class EmployerSiteMock {
       waitingApplicants: waitingApplicants,
       acceptedContacts: acceptedContacts,
       lifecycleBadge: lifecycleBadge,
+      awaitingPayment: awaitingPayment,
     );
   }
 }

@@ -7,6 +7,8 @@ import 'package:order_king/features/employer/calendar/presentation/widgets/emplo
 import 'package:order_king/features/employer/calendar/presentation/widgets/employer_site_card.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_delete_confirm_sheet.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_quick_add_bar.dart';
+import 'package:order_king/features/common/notifications/application/notification_center.dart';
+import 'package:order_king/shared/models/ui_models.dart';
 
 /// 업체 모드 첫 탭 — 스케줄(캘린더 + 현장 카드)
 class EmployerCalendarPage extends ConsumerWidget {
@@ -30,6 +32,30 @@ class EmployerCalendarPage extends ConsumerWidget {
     ref.read(employerSitesProvider.notifier).deleteSite(siteId);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('삭제됨: $siteName')),
+    );
+  }
+
+  /// 입금 확인을 기다리는 현장 — 기술자에게 확인을 요청하고 알림을 남깁니다.
+  /// (같은 현장을 다시 눌러도 알림은 한 줄만 남습니다)
+  void _requestPayment(
+    BuildContext context,
+    WidgetRef ref,
+    EmployerSiteMock site,
+  ) {
+    final created = ref.read(notificationCenterProvider.notifier).emit(
+          id: 'payment-request-${site.id}',
+          kind: AlertKind.paymentConfirm,
+          title: '${site.siteName} 입금 확인 요청',
+          body: '입금 확인을 요청했습니다 · 기술자 확인을 기다립니다',
+          targetRoute: 'schedule',
+          actionLabel: '스케줄 보기',
+        );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          created == null ? '이미 입금 확인을 요청했습니다.' : '입금 확인 요청을 보냈습니다.',
+        ),
+      ),
     );
   }
 
@@ -97,6 +123,9 @@ class EmployerCalendarPage extends ConsumerWidget {
                         context.push('/order/schedule/process/${site.id}'),
                     onDispatch: () =>
                         context.push('/order/schedule/dispatch/${site.id}'),
+                    onRequestPayment: readOnly
+                        ? null
+                        : () => _requestPayment(context, ref, site),
                     onUpdate: ({
                       required siteName,
                       required address,

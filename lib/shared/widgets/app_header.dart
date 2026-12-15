@@ -4,12 +4,10 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_mode.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/common/notifications/presentation/notification_page.dart';
 import 'package:order_king/features/settings/presentation/settings_page.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
-
-/// 알림 뱃지 숫자. 나중에 실데이터 Provider로 교체하면 헤더는 수정 불필요.
-final notificationBadgeCountProvider = Provider<int>((ref) => 0);
 
 /// 오더킹 통합 상단바.
 ///

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 
 /// 팀 정산 — 팀장 확인 → 팀원 확인 2단계.
@@ -54,6 +55,7 @@ class TeamManagementPage extends ConsumerWidget {
       children: [
         Expanded(
           child: ListView(
+            key: const Key('team-scroll'),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
               AppSpacing.sm,
@@ -105,6 +107,31 @@ class TeamManagementPage extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpacing.sm),
               ],
+              // 팀원 초대 — 목록 맨 끝. 초대장을 보내면 상대는 '초대 대기'가 되고,
+              // 보낸 사실이 내 알림에 남습니다.
+              SizedBox(
+                height: AppSpacing.xxl,
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _openInviteSheet(context, notifier, team),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.gold,
+                    side: BorderSide(color: AppColors.gold),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadii.borderSm,
+                    ),
+                  ),
+                  icon: const Icon(
+                    Icons.person_add_alt_1_rounded,
+                    size: AppSpacing.iconMd,
+                  ),
+                  label: const Text(
+                    '팀원 초대',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.xxs,
@@ -120,6 +147,102 @@ class TeamManagementPage extends ConsumerWidget {
         ),
         _totalBar(context, total: total, doneCount: doneCount, doneSum: doneSum),
       ],
+    );
+  }
+
+  /// 팀원 초대 — 아직 팀에 없는 사람 중에서 고릅니다.
+  ///
+  /// 상대가 수락하는 것은 흉내내지 않습니다. 여기서는 초대장을 보낸 사실과
+  /// '초대 대기' 상태까지만 남깁니다. (수락은 상대 계정에서 일어나는 일)
+  Future<void> _openInviteSheet(
+    BuildContext context,
+    TeamSettlementNotifier notifier,
+    List<TeamMember> team,
+  ) async {
+    final candidates = Mocks.teamInviteCandidates
+        .where(
+          (c) => !team.any(
+            (m) =>
+                m.name == c.name &&
+                (m.membership == TeamMembership.member ||
+                    m.membership == TeamMembership.invited),
+          ),
+        )
+        .toList();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final textTheme = Theme.of(sheetContext).textTheme;
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.xxs,
+                ),
+                child: Text(
+                  '팀원 초대',
+                  style: textTheme.titleMedium!.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                ),
+                child: Text(
+                  '초대장을 보내면 상대는 ‘초대 대기’가 됩니다. 상대가 수락하면 팀원이 되고, 그때부터 정산에 들어갑니다.',
+                  style: textTheme.bodySmall,
+                ),
+              ),
+              if (candidates.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Text(
+                    '초대할 수 있는 사람이 없습니다. 인맥에 있는 사람은 모두 팀에 있습니다.',
+                    style: textTheme.bodySmall,
+                  ),
+                )
+              else
+                for (final candidate in candidates)
+                  ListTile(
+                    title: Text(candidate.name),
+                    subtitle: Text(
+                      '${candidate.trade} · ${candidate.techTier} · '
+                      '일당 ${_won(candidate.dailyWage)}',
+                    ),
+                    trailing: TextButton(
+                      onPressed: () {
+                        final sent = notifier.invite(candidate);
+                        Navigator.of(sheetContext).pop();
+                        if (!sent || !context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              '${candidate.name} 님에게 팀 초대를 보냈습니다',
+                            ),
+                          ),
+                        );
+                      },
+                      child: const Text('초대'),
+                    ),
+                  ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+          ),
+        );
+      },
     );
   }
 

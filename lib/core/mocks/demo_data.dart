@@ -9,6 +9,7 @@
 //  · 필드 이름은 스키마 초안(/workspace/orderking/db/001_core_schema_v1.sql)을
 //    보고 지었고, 어긋난 항목은 README 의 '스키마 대조 메모'에 적어 두었습니다.
 // ─────────────────────────────────────────────────────────────────────
+import 'package:order_king/features/common/notifications/application/notification_models.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
@@ -156,6 +157,7 @@ abstract final class Mocks {
         waitingApplicants: 0,
         acceptedContacts: 2,
         lifecycleBadge: '💸 입금대기',
+        awaitingPayment: true,
       ),
       EmployerSiteMock(
         id: 'site-3',
@@ -804,6 +806,108 @@ abstract final class Mocks {
     dailyWage: 240000,
     membership: TeamMembership.left,
   );
+
+  /// 팀장이 '팀원 초대'에서 고를 수 있는 사람 — 아직 이 팀에 없는 기술자.
+  static List<TeamInviteCandidate> get teamInviteCandidates =>
+      kUseMockData ? _teamInviteCandidates : const <TeamInviteCandidate>[];
+
+  static const List<TeamInviteCandidate> _teamInviteCandidates = [
+    TeamInviteCandidate(
+      id: 'cand-1',
+      name: '정민규',
+      trade: '목공',
+      techTier: '기공',
+      dailyWage: 270000,
+    ),
+    TeamInviteCandidate(
+      id: 'cand-2',
+      name: '배수현',
+      trade: '문틀·중문',
+      techTier: '준공',
+      dailyWage: 250000,
+    ),
+    TeamInviteCandidate(
+      id: 'cand-3',
+      name: '서지오',
+      trade: '타일',
+      techTier: '준공',
+      dailyWage: 240000,
+    ),
+  ];
+
+  // ── 알림 ────────────────────────────────────────────────────────
+  /// 지난 알림 — 종을 눌렀을 때 목록이 비어 보이지 않게 넣어 둡니다.
+  ///
+  /// 종류 네 가지(팀 초대·채용 제안·입금 확인·정산 확인)에 공지를 더해 6건이고,
+  /// 그중 2건이 안 읽음이라 종 배지에 2가 뜨는 상태로 시작합니다.
+  /// **여기 있는 것은 이미 성립한 과거 알림입니다.** 아직 상대가 수락하지 않은
+  /// 초대는 넣지 않습니다 — 그건 실제로 초대를 보낼 때 emit으로 생깁니다.
+  static List<AppNotification> get notifications =>
+      kUseMockData ? _notifications() : const <AppNotification>[];
+
+  static List<AppNotification> _notifications() {
+    final now = DateTime.now();
+    DateTime ago({int minutes = 0, int hours = 0, int days = 0}) =>
+        now.subtract(Duration(minutes: minutes, hours: hours, days: days));
+
+    return [
+      AppNotification(
+        id: 'seed-team-accepted',
+        kind: AlertKind.teamInvite,
+        title: '최민재 님이 팀 초대를 수락했습니다',
+        body: '팀원이 되었습니다 · 이번 달 정산에 들어갑니다',
+        createdAt: ago(minutes: 3),
+        targetRoute: 'team',
+        actionLabel: '팀 보기',
+      ),
+      AppNotification(
+        id: 'seed-settlement-request',
+        kind: AlertKind.settlementConfirm,
+        title: '김성호 정산 확인 요청',
+        body: '3,120,000원 · 팀원 확인을 기다립니다',
+        createdAt: ago(minutes: 12),
+        targetRoute: 'team',
+        actionLabel: '확인하러 가기',
+      ),
+      AppNotification(
+        id: 'seed-payment-request',
+        kind: AlertKind.paymentConfirm,
+        title: '분당 정자 오피스 입금 확인 요청',
+        body: '1,300,000원 입금 처리했습니다 · 확인해 주세요',
+        createdAt: ago(minutes: 40),
+        read: true,
+        targetRoute: 'schedule',
+        actionLabel: '스케줄 보기',
+      ),
+      AppNotification(
+        id: 'seed-hire-offer',
+        kind: AlertKind.hireOffer,
+        title: '채용 제안서가 왔습니다',
+        body: '강남 라인파트너스 · 목공 기공 · 일당 300,000원',
+        createdAt: ago(days: 1),
+        read: true,
+        targetRoute: 'jobs',
+        actionLabel: '일감 보기',
+      ),
+      AppNotification(
+        id: 'seed-payment-done',
+        kind: AlertKind.paymentConfirm,
+        title: '입금 확인이 끝났습니다',
+        body: '송파 잠실 주상복합 · 1,560,000원',
+        createdAt: ago(days: 1, hours: 3),
+        read: true,
+        targetRoute: 'schedule',
+      ),
+      AppNotification(
+        id: 'seed-system-maintenance',
+        kind: AlertKind.system,
+        title: '오더킹 점검 안내',
+        body: '12월 17일 새벽 2시~3시 서버 점검이 있습니다.',
+        createdAt: ago(days: 3),
+        read: true,
+      ),
+    ];
+  }
 
   // ── 기술자 내 스케줄(이번 달 수입) ──────────────────────────────
   /// 기술자 본인의 이번 달 일한 날짜 × 품수 × 노임.

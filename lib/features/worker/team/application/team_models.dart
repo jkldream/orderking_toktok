@@ -77,3 +77,27 @@ class TeamMember {
         membership: membership ?? this.membership,
       );
 }
+
+/// 팀장이 '팀원 초대'에서 고를 수 있는 사람.
+///
+/// 지금은 목업 후보 목록([Mocks.teamInviteCandidates])에서 오고,
+/// DB를 붙이면 회원 검색 결과(profiles)가 이 자리에 옵니다.
+class TeamInviteCandidate {
+  const TeamInviteCandidate({
+    required this.id,
+    required this.name,
+    required this.trade,
+    required this.techTier,
+    required this.dailyWage,
+  });
+
+  final String id;
+  final String name;
+  final String trade;
+
+  /// 기공 / 준공 / 초공
+  final String techTier;
+
+  /// 하루 노임(원) — 팀원이 되면 이 단가로 정산합니다.
+  final int dailyWage;
+}

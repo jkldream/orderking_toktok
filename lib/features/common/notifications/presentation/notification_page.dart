@@ -1,16 +1,296 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:order_king/shared/widgets/placeholder_page.dart';
+import 'package:order_king/core/constants/app_colors.dart';
+import 'package:order_king/core/constants/app_mode.dart';
+import 'package:order_king/core/constants/app_radii.dart';
+import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/features/common/notifications/application/notification_center.dart';
+import 'package:order_king/features/common/notifications/application/notification_time.dart';
+import 'package:order_king/shared/providers/mode_provider.dart';
+import 'package:order_king/shared/providers/nav_provider.dart';
+import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
+/// 공지 & 알림 — 종을 누르면 열리는 목록.
+///
+/// - 위: '안 읽음 N건' + '모두 읽음'
+/// - 오늘 / 이전으로 나눠 최근 것이 위로
+/// - 안 읽은 것은 굵게 + 점
+/// - 항목을 누르면 읽음 처리하고 [AppNotification.targetRoute]의 화면으로 갑니다.
+///   (팀 → 기술자 팀 탭, 입금 확인 → 스케줄, 채용 제안 → 일감)
+///
+/// 알림을 만드는 일은 없습니다. 만들기는 [NotificationCenter.emit] 한 곳만.
 class NotificationPage extends ConsumerWidget {
   const NotificationPage({super.key});
 
+  /// 항목을 누르면 — 읽음 처리 후 그 화면으로.
+  ///
+  /// 메뉴는 경로가 아니라 [HomeShell]의 PageView라서, 아래 탭을 고르는 것과
+  /// 같은 방법([navIndexProvider])으로 옮깁니다. 팀은 기술자 모드에만 있으므로
+  /// 필요하면 모드까지 바꿔 줍니다.
+  void _openTarget(
+    BuildContext context,
+    WidgetRef ref,
+    NotificationCenter center,
+    AppNotification notification,
+  ) {
+    center.markRead(notification.id);
+
+    final route = notification.targetRoute;
+    final navNotifier = ref.read(navIndexProvider.notifier);
+    final modeNotifier = ref.read(modeProvider.notifier);
+    final currentMode = ref.read(modeProvider);
+
+    Navigator.of(context).maybePop();
+
+    if (route.isEmpty) return;
+
+    // 팀은 기술자 모드에만 있는 메뉴입니다.
+    final targetMode = route == 'team' ? AppMode.worker : currentMode;
+    final menus = homeMenusFor(targetMode);
+    final index = menus.indexWhere((menu) => menu.id == route);
+    if (index < 0) return;
+
+    if (targetMode == currentMode) {
+      navNotifier.select(index);
+      return;
+    }
+
+    // 모드를 바꾸면 홈이 '보던 자리'를 따라 옮기므로, 그다음 프레임에 고릅니다.
+    modeNotifier.setMode(targetMode);
+    WidgetsBinding.instance.addPostFrameCallback((_) => navNotifier.select(index));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return const PlaceholderPage(
-      title: '공지 & 알림',
-      description: '체결, 구직, 평가, 패널티 등 플랫폼 알림을 확인합니다.',
-      icon: Icons.notifications_active_outlined,
+    final center = ref.watch(notificationCenterProvider);
+    final items = center.items;
+    final textTheme = Theme.of(context).textTheme;
+
+    if (items.isEmpty) {
+      return const OkEmptyState(
+        message: '새 알림이 없습니다',
+        icon: Icons.notifications_none_rounded,
+      );
+    }
+
+    final now = DateTime.now();
+    final todayItems = items.where((n) => isToday(n.createdAt, now: now)).toList();
+    final pastItems = items.where((n) => !isToday(n.createdAt, now: now)).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            0,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                '안 읽음 ${center.unreadCount}건',
+                style: textTheme.labelMedium!.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: center.unreadCount > 0
+                      ? AppColors.gold
+                      : AppColors.textSecondary,
+                ),
+              ),
+              const Spacer(),
+              TextButton(
+                onPressed: center.unreadCount > 0 ? center.markAllRead : null,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.gold,
+                  minimumSize: const Size(0, 40),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  '모두 읽음',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              0,
+              AppSpacing.md,
+              AppSpacing.lg,
+            ),
+            children: [
+              if (todayItems.isNotEmpty) ...[
+                _sectionLabel(context, '오늘'),
+                for (final n in todayItems)
+                  _notificationTile(context, ref, center, n, now),
+              ],
+              if (pastItems.isNotEmpty) ...[
+                _sectionLabel(context, '이전'),
+                for (final n in pastItems)
+                  _notificationTile(context, ref, center, n, now),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
+
+  Widget _sectionLabel(BuildContext context, String label) {
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: AppSpacing.sm,
+        bottom: AppSpacing.xs,
+        left: AppSpacing.xxs,
+      ),
+      child: Text(
+        label,
+        style: textTheme.labelSmall!.copyWith(
+          color: AppColors.textSecondary,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  Widget _notificationTile(
+    BuildContext context,
+    WidgetRef ref,
+    NotificationCenter center,
+    AppNotification notification,
+    DateTime now,
+  ) {
+    final textTheme = Theme.of(context).textTheme;
+    final unread = !notification.read;
+    final accent = _kindColor(notification.kind);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: Material(
+        color: unread ? AppColors.navyElevated : AppColors.navySurface,
+        borderRadius: AppRadii.borderMd,
+        child: InkWell(
+          borderRadius: AppRadii.borderMd,
+          onTap: () => _openTarget(context, ref, center, notification),
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              borderRadius: AppRadii.borderMd,
+              border: Border.all(
+                color: unread
+                    ? accent.withValues(alpha: 0.45)
+                    : AppColors.divider,
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: AppSpacing.xl,
+                  height: AppSpacing.xl,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    _kindIcon(notification.kind),
+                    size: AppSpacing.iconMd,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              notification.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleSmall!.copyWith(
+                                fontWeight:
+                                    unread ? FontWeight.w800 : FontWeight.w500,
+                                color: unread
+                                    ? AppColors.textPrimary
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                          if (unread) ...[
+                            const SizedBox(width: AppSpacing.xxs),
+                            Container(
+                              width: AppSpacing.xs,
+                              height: AppSpacing.xs,
+                              margin: const EdgeInsets.only(top: AppSpacing.xxs),
+                              decoration: BoxDecoration(
+                                color: AppColors.gold,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        notification.body,
+                        style: textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Row(
+                        children: [
+                          Text(
+                            relativeTimeLabel(notification.createdAt, now: now),
+                            style: textTheme.labelSmall!.copyWith(
+                              color: AppColors.textTertiary,
+                            ),
+                          ),
+                          if (notification.actionLabel != null) ...[
+                            const Spacer(),
+                            Text(
+                              notification.actionLabel!,
+                              style: textTheme.labelSmall!.copyWith(
+                                color: accent,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  IconData _kindIcon(AlertKind kind) => switch (kind) {
+        AlertKind.teamInvite => Icons.person_add_alt_1_rounded,
+        AlertKind.hireOffer => Icons.work_outline_rounded,
+        AlertKind.paymentConfirm => Icons.payments_outlined,
+        AlertKind.settlementConfirm => Icons.receipt_long_outlined,
+        AlertKind.system => Icons.campaign_outlined,
+      };
+
+  Color _kindColor(AlertKind kind) => switch (kind) {
+        AlertKind.teamInvite => AppColors.info,
+        AlertKind.hireOffer => AppColors.gold,
+        AlertKind.paymentConfirm => AppColors.success,
+        AlertKind.settlementConfirm => AppColors.info,
+        AlertKind.system => AppColors.textSecondary,
+      };
 }

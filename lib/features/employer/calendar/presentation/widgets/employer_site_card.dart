@@ -20,6 +20,7 @@ class EmployerSiteCard extends StatelessWidget {
     required this.onUpdate,
     required this.onColorChange,
     required this.onDelete,
+    this.onRequestPayment,
     this.readOnly = false,
   });
 
@@ -39,6 +40,10 @@ class EmployerSiteCard extends StatelessWidget {
   }) onUpdate;
   final ValueChanged<int> onColorChange;
   final VoidCallback onDelete;
+
+  /// 입금 확인을 기다리는 현장([EmployerSiteMock.awaitingPayment])에서만 불립니다.
+  /// null이면 '입금 확인 요청' 버튼을 그리지 않습니다. (관리자 열람용)
+  final VoidCallback? onRequestPayment;
 
   static final _won = NumberFormat('#,###');
 
@@ -147,6 +152,7 @@ class EmployerSiteCard extends StatelessWidget {
                           readOnly: readOnly,
                           onAddProcess: onAddProcess,
                           onDispatch: onDispatch,
+                          onRequestPayment: onRequestPayment,
                           wonFormat: _won,
                         )
                       : const SizedBox.shrink(),
@@ -193,6 +199,7 @@ class _MiniDashboard extends StatelessWidget {
     required this.onAddProcess,
     required this.onDispatch,
     required this.wonFormat,
+    this.onRequestPayment,
     this.readOnly = false,
   });
 
@@ -200,6 +207,7 @@ class _MiniDashboard extends StatelessWidget {
   final bool readOnly;
   final VoidCallback onAddProcess;
   final VoidCallback onDispatch;
+  final VoidCallback? onRequestPayment;
   final NumberFormat wonFormat;
 
   @override
@@ -242,6 +250,18 @@ class _MiniDashboard extends StatelessWidget {
               ),
             ],
           ),
+          // 입금 확인을 기다리는 현장 — 기술자에게 확인을 요청하는 자리.
+          if (!readOnly && site.awaitingPayment && onRequestPayment != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            OutlinedButton.icon(
+              onPressed: onRequestPayment,
+              icon: const Icon(
+                Icons.payments_outlined,
+                size: AppSpacing.iconMd,
+              ),
+              label: const Text('입금 확인 요청'),
+            ),
+          ],
           const SizedBox(height: AppSpacing.xl),
           // 2. 오늘 요약
           Text('오늘', style: textTheme.titleSmall),
