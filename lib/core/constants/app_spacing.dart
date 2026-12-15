@@ -22,4 +22,15 @@ abstract final class AppSpacing {
   static const pagePadding = md;
   static const cardPadding = md;
   static const sectionGap = lg;
+
+  /// 기존 화면이 쓰던 낱개 값을 이름만 붙여 둔 것 (값은 그대로).
+  /// 새 화면은 위의 의미 있는 토큰을 먼저 쓰고, 어쩔 수 없을 때만 이 값을 씁니다.
+  static const zero = 0.0;
+  static const n3 = 3.0;
+  static const n5 = 5.0;
+  static const n6 = chipPadV;
+  static const n7 = 7.0;
+  static const n10 = chipPadH;
+  static const n14 = 14.0;
+  static const n20 = 20.0;
 }

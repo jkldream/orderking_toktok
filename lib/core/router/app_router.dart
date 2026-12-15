@@ -5,10 +5,13 @@ import 'package:order_king/features/admin/presentation/admin_employer_view_page.
 import 'package:order_king/features/admin/presentation/admin_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/site_dispatch_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/site_process_schedule_page.dart';
+import 'package:order_king/features/employer/company/presentation/company_info_page.dart';
 import 'package:order_king/features/employer/job_manage/presentation/applicant_management_page.dart';
 import 'package:order_king/features/employer/job_register/presentation/job_registration_page.dart';
 import 'package:order_king/features/settings/presentation/settings_page.dart';
+import 'package:order_king/features/start/presentation/start_gate.dart';
 import 'package:order_king/features/worker/jobs/presentation/job_seeking_history_page.dart';
+import 'package:order_king/features/worker/profile/presentation/worker_profile_page.dart';
 import 'package:order_king/shared/widgets/home_shell.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -28,11 +31,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/home',
-        builder: (context, state) => const HomeShell(),
+        // 시작 화면을 지났는지에 따라 홈 또는 시작 화면을 그립니다. (입구)
+        builder: (context, state) => const StartGate(child: HomeShell()),
       ),
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsPage(),
+      ),
+      // 기술자 — 내 프로필 (기술자 모드 My > '내 프로필')
+      GoRoute(
+        path: '/worker/profile',
+        builder: (context, state) => const WorkerProfilePage(),
+      ),
+      // 업체 — 회사 정보 (업체 모드 My > '회사 정보')
+      GoRoute(
+        path: '/employer/company',
+        builder: (context, state) => const CompanyInfoPage(),
       ),
       // 관리자 — My 맨 아래 '관리자' 행에서 들어갑니다. (숫자 네 자리 잠금)
       GoRoute(

@@ -50,6 +50,7 @@ class JobBoardPage extends ConsumerWidget {
     final isWorker = mode == AppMode.worker;
     final canApply = !readOnly && isWorker;
     final isEmployer = !readOnly && !isWorker;
+    final hasFilter = filter.trade != null || filter.region != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -76,13 +77,7 @@ class JobBoardPage extends ConsumerWidget {
         ),
         Expanded(
           child: jobs.isEmpty
-              ? OkEmptyState(
-                  message: '조건에 맞는 구인공고가 없습니다.\n필터를 바꿔 보세요.',
-                  actionLabel: '필터 초기화',
-                  onAction: () => ref
-                      .read(jobBoardFilterProvider.notifier)
-                      .update(const JobBoardFilter()),
-                )
+              ? _emptyJobs(context, ref, isWorker: isWorker, hasFilter: hasFilter)
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.md,
@@ -127,6 +122,48 @@ class JobBoardPage extends ConsumerWidget {
                 ),
         ),
       ],
+    );
+  }
+  /// 공고가 하나도 없을 때 — 모드마다 다음 행동이 다릅니다.
+  ///
+  /// - 업체: 아직 쓴 공고가 없음 → [구인글 쓰기] (등록 화면으로)
+  /// - 기술자: 지금 올라온 일감이 없음 → 안내만 (기다리면 됨)
+  /// - 필터로 좁힌 결과가 없음 → [필터 초기화]
+  Widget _emptyJobs(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool isWorker,
+    required bool hasFilter,
+  }) {
+    void resetFilter() => ref
+        .read(jobBoardFilterProvider.notifier)
+        .update(const JobBoardFilter());
+
+    if (hasFilter) {
+      return OkEmptyState(
+        message: '조건에 맞는 구인공고가 없습니다.',
+        hint: '공종이나 지역 필터를 바꿔 보세요.',
+        icon: Icons.filter_alt_off_outlined,
+        actionLabel: '필터 초기화',
+        onAction: resetFilter,
+      );
+    }
+
+    if (isWorker) {
+      return const OkEmptyState(
+        message: '지금은 올라온 일감이 없습니다.',
+        hint: '업체가 구인글을 올리면 여기에 보입니다.\n'
+            '내 지원 현황은 상단 줄에서 언제든 볼 수 있습니다.',
+        icon: Icons.work_outline_rounded,
+      );
+    }
+
+    return OkEmptyState(
+      message: '아직 쓴 구인공고가 없습니다.',
+      hint: '첫 구인글을 쓰면 기술자에게 보이고, 지원자가 여기로 모입니다.',
+      icon: Icons.post_add_rounded,
+      actionLabel: '구인글 쓰기',
+      onAction: () => context.push('/jobs/register'),
     );
   }
 }

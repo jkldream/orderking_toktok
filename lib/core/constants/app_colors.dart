@@ -118,6 +118,11 @@ class OkPalette {
 abstract final class AppColors {
   static OkPalette _palette = OkPalette.dark;
 
+  /// 카카오 로그인 버튼 색 — 팔레트와 무관한 고정 브랜드 색입니다.
+  /// (카카오 가이드: 노란 배경 + 검은 글자)
+  static const kakaoYellow = Color(0xFFFEE500);
+  static const kakaoLabel = Color(0xFF191600);
+
   static OkPalette get palette => _palette;
   static bool get isDark => _palette.isDark;
 

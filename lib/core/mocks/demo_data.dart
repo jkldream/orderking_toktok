@@ -1193,12 +1193,17 @@ abstract final class Mocks {
 
   // ── My ──────────────────────────────────────────────────────────
   /// 내 프로필 (데모). 실제 연결 시 profiles / companies 테이블이 됩니다.
+  ///
+  /// [phone]·[managerName] 은 My 상단 카드와 회사 정보 화면의 기본값입니다.
+  /// (모두 가상의 값 — 실제 사용자 번호가 아닙니다)
   static const myProfile = (
     nickname: '봉담 목수',
     companyName: '봉담 인테리어',
+    managerName: '홍길동',
     trade: '목공',
     careerYears: 23,
     region: '화성 봉담',
+    phone: '010-1234-5678',
   );
 
   // ── 관리자 화면 ─────────────────────────────────────────────────

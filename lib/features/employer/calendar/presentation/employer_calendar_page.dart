@@ -5,10 +5,13 @@ import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/employer_month_calendar.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/employer_site_card.dart';
+import 'package:order_king/features/employer/calendar/presentation/widgets/first_run_guide_card.dart';
+import 'package:order_king/features/employer/calendar/presentation/widgets/site_add_sheet.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_delete_confirm_sheet.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_quick_add_bar.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/shared/models/ui_models.dart';
+import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
 /// 업체 모드 첫 탭 — 스케줄(캘린더 + 현장 카드)
 class EmployerCalendarPage extends ConsumerWidget {
@@ -32,6 +35,22 @@ class EmployerCalendarPage extends ConsumerWidget {
     ref.read(employerSitesProvider.notifier).deleteSite(siteId);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('삭제됨: $siteName')),
+    );
+  }
+
+  /// 빈 상태의 [현장 등록] — 이름 한 줄을 받아 현장을 만듭니다.
+  /// (평소에는 달력 아래 간편 추가 줄로 바로 넣습니다)
+  Future<void> _addSite(BuildContext context, WidgetRef ref) async {
+    final name = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => const SiteAddSheet(),
+    );
+    if (name == null || !context.mounted) return;
+    ref.read(employerSitesProvider.notifier).addSite(name);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('현장을 등록했습니다: $name')),
     );
   }
 
@@ -77,6 +96,8 @@ class EmployerCalendarPage extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.only(bottom: AppSpacing.lg),
             children: [
+              // 첫 실행 안내 — 한 번만 뜨고, [알겠습니다]로 닫습니다.
+              if (!readOnly) const FirstRunGuideCard(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.md,
@@ -103,7 +124,20 @@ class EmployerCalendarPage extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
-              if (state.sitesOnSelectedDay.isEmpty)
+              // 현장이 하나도 없을 때 — 빈 화면 대신 안내 + [현장 등록]
+              if (state.sites.isEmpty)
+                SizedBox(
+                  height: AppSpacing.xxl * 3 + AppSpacing.lg,
+                  child: OkEmptyState(
+                    message: '등록된 현장이 없습니다.',
+                    hint: '현장을 등록하면 달력에 막대로 서고,\n'
+                        '공정별 인력과 노임이 그 위에서 계산됩니다.',
+                    icon: Icons.apartment_rounded,
+                    actionLabel: readOnly ? null : '현장 등록',
+                    onAction: readOnly ? null : () => _addSite(context, ref),
+                  ),
+                )
+              else if (state.sitesOnSelectedDay.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: Text(

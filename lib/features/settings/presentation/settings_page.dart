@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/constants/app_font_sizes.dart';
 import 'package:order_king/shared/providers/theme_mode_provider.dart';
 
 /// My > 설정
@@ -180,11 +181,11 @@ class _ColorOption extends StatelessWidget {
                     Text(
                       title,
                       style: textTheme.titleSmall!.copyWith(
-                        fontSize: 15,
+                        fontSize: AppFontSizes.body,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.hairline),
                     Text(description, style: textTheme.bodySmall),
                   ],
                 ),

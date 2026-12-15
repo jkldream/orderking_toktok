@@ -85,6 +85,7 @@ class NotificationPage extends ConsumerWidget {
     if (items.isEmpty) {
       return const OkEmptyState(
         message: '새 알림이 없습니다',
+        hint: '지원·채용·팀 정산·입금 확인 소식이 오면 여기에 쌓입니다.',
         icon: Icons.notifications_none_rounded,
       );
     }

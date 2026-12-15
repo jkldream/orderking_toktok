@@ -51,8 +51,8 @@ class _SiteQuickAddBarState extends State<SiteQuickAddBar> {
                   hintText: '현장명 입력 후 추가',
                   isDense: true,
                   contentPadding: EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 0,
+                    horizontal: AppSpacing.n14,
+                    vertical: AppSpacing.zero,
                   ),
                 ),
               ),
@@ -64,7 +64,7 @@ class _SiteQuickAddBarState extends State<SiteQuickAddBar> {
                 // 버튼 역시 부모의 규격에 복종하도록 최소 사이즈 제약 제거
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.n20),
               ),
               child: const Text('추가'),
             ),

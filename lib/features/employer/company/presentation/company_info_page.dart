@@ -1,0 +1,185 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:order_king/core/constants/app_colors.dart';
+import 'package:order_king/core/constants/app_radii.dart';
+import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
+import 'package:order_king/shared/widgets/ok_region_fields.dart';
+
+/// 업체 회사 정보 — 내 회사 (전체 화면, 뒤로가기).
+///
+/// 진입: 업체 모드 My 최상단 '회사 정보' (상단 회사 카드를 눌러도 같은 곳)
+///
+/// 회사명·담당자 이름·전화번호는 필수, 사업자등록번호는 선택입니다.
+/// 저장은 [companyProfileProvider] — 지금은 이 기기(shared_preferences)에만 남고,
+/// Supabase 연결 때 그 저장소만 바꿉니다.
+class CompanyInfoPage extends ConsumerStatefulWidget {
+  const CompanyInfoPage({super.key});
+
+  @override
+  ConsumerState<CompanyInfoPage> createState() => _CompanyInfoPageState();
+}
+
+class _CompanyInfoPageState extends ConsumerState<CompanyInfoPage> {
+  late final TextEditingController _companyController;
+  late final TextEditingController _bizController;
+  late final TextEditingController _managerController;
+  late final TextEditingController _phoneController;
+
+  late String _sido;
+  late String _sigungu;
+
+  @override
+  void initState() {
+    super.initState();
+    final company = ref.read(companyProfileProvider);
+    _companyController = TextEditingController(text: company.companyName);
+    _bizController = TextEditingController(text: company.bizNumber);
+    _managerController = TextEditingController(text: company.managerName);
+    _phoneController = TextEditingController(text: company.phone);
+    _sido = company.sido;
+    _sigungu = company.sigungu;
+  }
+
+  @override
+  void dispose() {
+    _companyController.dispose();
+    _bizController.dispose();
+    _managerController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final next = CompanyProfile(
+      companyName: _companyController.text,
+      bizNumber: _bizController.text,
+      sido: _sido,
+      sigungu: _sigungu,
+      managerName: _managerController.text,
+      phone: _phoneController.text,
+    );
+
+    if (!next.canSave) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('회사명·담당자 이름·전화번호를 입력해 주세요.')),
+      );
+      return;
+    }
+
+    await ref.read(companyProfileProvider.notifier).save(next);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('회사 정보를 저장했습니다.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final canSave = ref.watch(companyProfileProvider.select((c) => c.canSave));
+
+    return Scaffold(
+      backgroundColor: AppColors.darkNavy,
+      appBar: AppBar(
+        backgroundColor: AppColors.navySurface,
+        foregroundColor: AppColors.textPrimary,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          tooltip: '뒤로',
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.arrow_back_rounded),
+        ),
+        title: const Text('회사 정보'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.xxl,
+        ),
+        children: [
+          Text(
+            '구인공고와 계약에 이 회사 정보가 보입니다.',
+            style: textTheme.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            key: const Key('company-name'),
+            controller: _companyController,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(
+              labelText: '회사명 *',
+              hintText: '예) 봉담 인테리어',
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextField(
+            key: const Key('company-biz'),
+            controller: _bizController,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(
+              labelText: '사업자등록번호 (선택)',
+              hintText: '예) 123-45-67890',
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          OkRegionFields(
+            sido: _sido,
+            sigungu: _sigungu,
+            onSidoChanged: (v) => setState(() => _sido = v ?? ''),
+            onSigunguChanged: (v) => _sigungu = v,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextField(
+            key: const Key('company-manager'),
+            controller: _managerController,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(
+              labelText: '담당자 이름 *',
+              hintText: '예) 홍길동 소장',
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextField(
+            key: const Key('company-phone'),
+            controller: _phoneController,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(
+              labelText: '전화번호 *',
+              hintText: '예) 010-1234-5678',
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SizedBox(
+            height: AppSpacing.xxl,
+            child: ElevatedButton(
+              onPressed: _save,
+              style: ElevatedButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: AppRadii.borderMd,
+                ),
+              ),
+              child: Text(
+                canSave ? '저장' : '회사명·담당자·전화번호를 채우면 저장할 수 있습니다',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            '* 사업자등록번호는 세금계산서를 받을 때만 필요합니다 (선택).\n'
+            '지금은 이 기기에만 저장되고, Supabase 연결 뒤 서버에 저장됩니다.',
+            style: textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}

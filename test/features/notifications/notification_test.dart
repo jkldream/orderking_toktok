@@ -15,7 +15,11 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    // 시작 화면을 지나온 상태로 시작합니다 (입구 동작은 start_flow_test.dart).
+    SharedPreferences.setMockInitialValues({
+      'ok_start_passed': true,
+      'ok_first_run_guide_seen': true,
+    });
   });
 
   /// 위젯 테스트용 앱 — 알림 창구를 내가 만든 것으로 바꿔 끼웁니다.

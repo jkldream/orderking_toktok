@@ -4,6 +4,7 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_mode.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/constants/app_font_sizes.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/common/notifications/presentation/notification_page.dart';
 import 'package:order_king/features/settings/presentation/settings_page.dart';
@@ -103,7 +104,7 @@ class AppHeader extends ConsumerWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: textTheme.titleLarge!.copyWith(
-                                    fontSize: 17,
+                                    fontSize: AppFontSizes.brand,
                                   ),
                                 ),
                               ),
@@ -183,7 +184,7 @@ class ModeSwitcher extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final active = current == AppMode.worker ? AppMode.worker : AppMode.order;
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(AppSpacing.n3),
       decoration: BoxDecoration(
         color: AppColors.navySurface,
         borderRadius: AppRadii.borderPill,
@@ -197,7 +198,10 @@ class ModeSwitcher extends ConsumerWidget {
             behavior: HitTestBehavior.opaque,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.n10,
+                vertical: AppSpacing.n6,
+              ),
               decoration: BoxDecoration(
                 color: isOn ? AppColors.gold : Colors.transparent,
                 borderRadius: AppRadii.borderPill,

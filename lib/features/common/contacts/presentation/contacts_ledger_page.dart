@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/constants/app_font_sizes.dart';
 import 'package:order_king/shared/models/ui_models.dart';
+import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
 /// 인맥 장부 — 업체 모드와 기술자 모드가 같은 화면을 씁니다.
 ///
@@ -18,6 +20,7 @@ class ContactsLedgerPage extends StatefulWidget {
     required this.contacts,
     this.title = '인맥',
     this.emptyMessage = '저장된 인맥이 없습니다.',
+    this.emptyHint = '인맥은 함께 일한 사람이 쌓입니다.\n함께 일한 사람을 등급·메모와 함께 저장해 두세요.',
     this.note,
     this.readOnly = false,
   });
@@ -27,6 +30,9 @@ class ContactsLedgerPage extends StatefulWidget {
 
   final String title;
   final String emptyMessage;
+
+  /// 목록이 비었을 때 그 자리에 무엇이 쌓이는지 (한두 줄)
+  final String emptyHint;
 
   /// 제목 아래 한 줄 안내 (없으면 그리지 않음)
   final String? note;
@@ -108,11 +114,18 @@ class _ContactsLedgerPageState extends State<ContactsLedgerPage> {
         const SizedBox(height: AppSpacing.xs),
         Expanded(
           child: list.isEmpty
-              ? Center(
-                  child: Text(
-                    widget.emptyMessage,
-                    style: textTheme.bodySmall,
-                  ),
+              ? OkEmptyState(
+                  message: _filter == null
+                      ? widget.emptyMessage
+                      : '${_filter!.label} 등급 인맥이 없습니다.',
+                  hint: _filter == null
+                      ? widget.emptyHint
+                      : '다른 등급을 골라 보세요.',
+                  icon: Icons.people_outline_rounded,
+                  actionLabel: _filter == null ? null : '전체 보기',
+                  onAction: _filter == null
+                      ? null
+                      : () => setState(() => _filter = null),
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(
@@ -142,8 +155,8 @@ class _ContactsLedgerPageState extends State<ContactsLedgerPage> {
         behavior: HitTestBehavior.opaque,
         child: Container(
           alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          margin: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.n14),
+          margin: const EdgeInsets.symmetric(vertical: AppSpacing.n6),
           decoration: BoxDecoration(
             color: on ? color.withValues(alpha: 0.18) : AppColors.chipBackground,
             borderRadius: AppRadii.borderPill,
@@ -216,14 +229,14 @@ class _ContactsLedgerPageState extends State<ContactsLedgerPage> {
                         c.nickname,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleSmall!.copyWith(fontSize: 15),
+                        style: textTheme.titleSmall!.copyWith(fontSize: AppFontSizes.body),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.xxs),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
+                        horizontal: AppSpacing.n7,
+                        vertical: AppSpacing.hairline,
                       ),
                       decoration: BoxDecoration(
                         color: color.withValues(alpha: 0.16),
@@ -239,12 +252,12 @@ class _ContactsLedgerPageState extends State<ContactsLedgerPage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: AppSpacing.n3),
                 Text(
                   '${c.tradeCode} · ${c.techTier} · 함께 ${c.contractCount}건',
                   style: textTheme.bodySmall,
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.hairline),
                 Text(
                   c.lastWorked == null
                       ? c.memo

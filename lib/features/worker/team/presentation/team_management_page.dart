@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/constants/app_font_sizes.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
+import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
 /// 팀 정산 — 팀장 확인 → 팀원 확인 2단계.
 ///
@@ -49,6 +51,8 @@ class TeamManagementPage extends ConsumerWidget {
         .fold<int>(0, (s, m) => s + m.amount);
     final anyBefore = members.any((m) => m.stage == PayStage.before);
     final allDone = members.isNotEmpty && doneCount == members.length;
+    // 팀원도 초대 대기도 없을 때 — 빈 상태 안내를 보여 줍니다.
+    final isEmptyTeam = members.isEmpty && invitedCount == 0;
     final now = DateTime.now();
 
     return Column(
@@ -88,24 +92,37 @@ class TeamManagementPage extends ConsumerWidget {
                   ],
                 ),
               ),
-              _progressCard(
-                context,
-                memberCount: members.length,
-                doneCount: doneCount,
-                anyBefore: anyBefore,
-                allDone: allDone,
-                onConfirmAll: notifier.confirmAllLeader,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              for (final m in team) ...[
-                _memberCard(
+              if (isEmptyTeam)
+                SizedBox(
+                  height: AppSpacing.xxl * 3,
+                  child: const OkEmptyState(
+                    message: '아직 팀원이 없습니다.',
+                    hint: '팀 만들기 자리는 준비 중입니다.\n'
+                        '지금은 아래 [팀원 초대]로 함께 일하는 사람을 부르면, '
+                        '수락한 사람부터 이번 달 정산에 들어갑니다.',
+                    icon: Icons.groups_outlined,
+                  ),
+                )
+              else ...[
+                _progressCard(
                   context,
-                  member: m,
-                  onLeaderConfirm: () => notifier.confirmLeader(m.id),
-                  onMemberConfirm: () => notifier.confirmMember(m.id),
-                  onRemove: () => _confirmRemove(context, notifier, m),
+                  memberCount: members.length,
+                  doneCount: doneCount,
+                  anyBefore: anyBefore,
+                  allDone: allDone,
+                  onConfirmAll: notifier.confirmAllLeader,
                 ),
                 const SizedBox(height: AppSpacing.sm),
+                for (final m in team) ...[
+                  _memberCard(
+                    context,
+                    member: m,
+                    onLeaderConfirm: () => notifier.confirmLeader(m.id),
+                    onMemberConfirm: () => notifier.confirmMember(m.id),
+                    onRemove: () => _confirmRemove(context, notifier, m),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
               ],
               // 팀원 초대 — 목록 맨 끝. 초대장을 보내면 상대는 '초대 대기'가 되고,
               // 보낸 사실이 내 알림에 남습니다.
@@ -145,7 +162,13 @@ class TeamManagementPage extends ConsumerWidget {
             ],
           ),
         ),
-        _totalBar(context, total: total, doneCount: doneCount, doneSum: doneSum),
+        if (!isEmptyTeam)
+          _totalBar(
+            context,
+            total: total,
+            doneCount: doneCount,
+            doneSum: doneSum,
+          ),
       ],
     );
   }
@@ -405,9 +428,9 @@ class TeamManagementPage extends ConsumerWidget {
                   children: [
                     Text(
                       '${member.name} · ${member.trade}',
-                      style: textTheme.titleSmall!.copyWith(fontSize: 15),
+                      style: textTheme.titleSmall!.copyWith(fontSize: AppFontSizes.body),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.hairline),
                     Text(
                       '${member.days}일 × ${_poom(member.poom)}품 × ${_won(member.dailyWage)}',
                       style: textTheme.bodySmall,
@@ -420,7 +443,7 @@ class TeamManagementPage extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.xs,
-                  vertical: 5,
+                  vertical: AppSpacing.n5,
                 ),
                 decoration: BoxDecoration(
                   color: membershipColor.withValues(alpha: 0.16),
@@ -460,7 +483,7 @@ class TeamManagementPage extends ConsumerWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.xs,
-                    vertical: 5,
+                    vertical: AppSpacing.n5,
                   ),
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.16),
@@ -600,7 +623,7 @@ class TeamManagementPage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('이번 달 총 지급액 (팀원)', style: textTheme.bodySmall),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpacing.hairline),
               Text(
                 _won(total),
                 style: textTheme.headlineSmall!.copyWith(
@@ -614,7 +637,7 @@ class TeamManagementPage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text('확인 완료 $doneCount건', style: textTheme.bodySmall),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpacing.hairline),
               Text(
                 _won(doneSum),
                 style: textTheme.titleSmall!.copyWith(

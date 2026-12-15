@@ -8,7 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 실제 폰 폭(360dp)에서 업체 네 메뉴·기술자 다섯 메뉴가 넘침 없이 그려지는지 확인합니다.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({
+        // 시작 화면을 지나온 상태 (입구 동작은 start_flow_test.dart)
+        'ok_start_passed': true,
+        'ok_first_run_guide_seen': true,
+      }));
 
   Future<void> tapNav(WidgetTester tester, String label) async {
     await tester.tap(
