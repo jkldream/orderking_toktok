@@ -553,6 +553,9 @@ class WorkerShiftMock {
     required this.dailyWage,
     required this.colorIndex,
     this.paid = false,
+    this.contractId = '',
+    this.paidConfirmedAt,
+    this.paymentRequested = false,
   });
 
   final String id;
@@ -582,6 +585,16 @@ class WorkerShiftMock {
 
   /// 입금 확인 완료 여부 (false = 체결 예정)
   final bool paid;
+
+  /// 어느 계약에서 나온 줄인가 — [입금 확인]은 이 계약의 그 날을 바꿉니다.
+  /// (계약 없이 만든 목업 줄이면 비어 있습니다)
+  final String contractId;
+
+  /// 입금 확인을 누른 시각 (안 눌렀으면 null)
+  final DateTime? paidConfirmedAt;
+
+  /// 업체가 이 현장의 입금 확인을 요청했나
+  final bool paymentRequested;
 
   /// 그날 이 현장에서 받을 노임
   int get amount => (poom * dailyWage).round();

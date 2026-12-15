@@ -142,7 +142,11 @@ void main() {
       expect(notifier.hiredCountForJob('job-3'), 1);
 
       // 계약이 생기고, 그 현장·날짜에 배치됩니다.
-      final contracts = container.read(contractsProvider);
+      // 데모 계약 3건(기술자 출역 목업)이 이미 있고, 채용으로 job-3 계약이 더해집니다.
+      final contracts = container
+          .read(contractsProvider)
+          .where((c) => c.jobId == 'job-3')
+          .toList();
       expect(contracts, hasLength(1));
       final contract = contracts.first;
       expect(contract.jobId, 'job-3');
@@ -184,7 +188,10 @@ void main() {
       expect(notifier.byId('app-2')!.status, ApplicationStatus.offered);
       expect(notifier.seatsLeftForJob('job-3'), 0);
       expect(notifier.hire('app-2'), HireOutcome.full);
-      expect(container.read(contractsProvider), hasLength(1));
+      expect(
+        container.read(contractsProvider).where((c) => c.jobId == 'job-3'),
+        hasLength(1),
+      );
 
       // 늦게 누르면 그 순간 만료(이미 체결된 건)로 답합니다.
       expect(notifier.acceptOffer('app-2'), OfferAcceptOutcome.alreadyFilled);
@@ -200,7 +207,10 @@ void main() {
       final notifier = container.read(applicationsProvider.notifier);
       expect(notifier.reject('app-2'), isTrue);
       expect(notifier.byId('app-2')!.status, ApplicationStatus.rejected);
-      expect(container.read(contractsProvider), isEmpty);
+      expect(
+        container.read(contractsProvider).where((c) => c.jobId == 'job-3'),
+        isEmpty,
+      );
 
       final center = container.read(notificationCenterProvider);
       expect(center.items.first.kind, AlertKind.applicationRejected);
@@ -215,7 +225,12 @@ void main() {
       expect(notifier.hire('app-1'), HireOutcome.notHireable); // 확정
       expect(notifier.hire('app-4'), HireOutcome.notHireable); // 거절
       expect(notifier.hire('app-5'), HireOutcome.notHireable); // 만료
-      expect(container.read(contractsProvider), isEmpty);
+      // 채용된 지원이 없으니 공고에서 생긴 계약도 없습니다.
+      // (데모 출역 계약은 jobId 가 비어 있어 여기서 걸리지 않습니다)
+      expect(
+        container.read(contractsProvider).where((c) => c.jobId.isNotEmpty),
+        isEmpty,
+      );
     });
   });
 

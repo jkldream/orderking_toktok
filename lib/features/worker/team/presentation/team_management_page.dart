@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/features/common/notifications/application/notification_time.dart';
 import 'package:order_king/core/constants/app_font_sizes.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
@@ -37,6 +38,8 @@ class TeamManagementPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final team = ref.watch(teamSettlementProvider);
     final notifier = ref.read(teamSettlementProvider.notifier);
+    final invites = ref.watch(teamInvitesProvider);
+    final inviteNotifier = ref.read(teamInvitesProvider.notifier);
     final textTheme = Theme.of(context).textTheme;
 
     // 정산은 수락해서 팀원이 된 사람만 — 초대 대기·나감·내보냄은 빠집니다.
@@ -118,6 +121,15 @@ class TeamManagementPage extends ConsumerWidget {
                     onMemberConfirm: () => notifier.confirmMember(m.id),
                     onRemove: () => _confirmRemove(context, notifier, m),
                   ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+              ],
+              // 받은 초대 — **나에게** 온 팀 초대. 수락하면 그 팀의 팀원이 되고,
+              // 팀장에게 '수락했습니다' 알림이 남습니다. 이미 들어간 팀은 여기서 나갑니다.
+              if (invites.isNotEmpty) ...[
+                _inviteSectionHeader(context, invites),
+                for (final invite in invites) ...[
+                  _inviteCard(context, invite, inviteNotifier),
                   const SizedBox(height: AppSpacing.sm),
                 ],
               ],
@@ -293,6 +305,278 @@ class TeamManagementPage extends ConsumerWidget {
       ),
     );
     if (ok == true) notifier.removeMember(member.id);
+  }
+
+  /// '받은 초대 N건' — 초대가 있을 때만 나오는 구역 제목
+  Widget _inviteSectionHeader(BuildContext context, List<TeamInvite> invites) {
+    final textTheme = Theme.of(context).textTheme;
+    final waiting = invites.where((i) => i.isWaiting).length;
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: AppSpacing.sm,
+        bottom: AppSpacing.xs,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            '받은 초대',
+            style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(width: AppSpacing.xxs),
+          Text(
+            waiting > 0 ? '$waiting건 답을 기다립니다' : '답한 초대만 있습니다',
+            style: textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 받은 초대 한 장 — [수락]이면 그 팀의 팀원, 팀원이면 [팀 나가기].
+  Widget _inviteCard(
+    BuildContext context,
+    TeamInvite invite,
+    TeamInviteNotifier notifier,
+  ) {
+    final textTheme = Theme.of(context).textTheme;
+    final (statusLabel, statusColor) = switch (invite.status) {
+      TeamInviteStatus.waiting => ('받은 초대', AppColors.warning),
+      TeamInviteStatus.member => ('팀원', AppColors.success),
+      TeamInviteStatus.declined => ('거절함', AppColors.textTertiary),
+      TeamInviteStatus.left => ('나감 · 본인 탈퇴', AppColors.textTertiary),
+    };
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.navySurface,
+        borderRadius: AppRadii.borderMd,
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.18),
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  invite.leaderName.substring(0, 1),
+                  style: textTheme.titleSmall!.copyWith(
+                    color: statusColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${invite.leaderName} · ${invite.teamName}',
+                      style: textTheme.titleSmall!.copyWith(
+                        fontSize: AppFontSizes.body,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.hairline),
+                    Text(
+                      '${invite.trade} · 일당 ${_won(invite.dailyWage)}',
+                      style: textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSpacing.n5,
+                ),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.16),
+                  borderRadius: AppRadii.borderPill,
+                  border: Border.all(
+                    color: statusColor.withValues(alpha: 0.55),
+                  ),
+                ),
+                child: Text(
+                  statusLabel,
+                  style: textTheme.labelSmall!.copyWith(
+                    color: statusColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            _inviteNote(invite),
+            style: textTheme.bodySmall,
+          ),
+          if (invite.isWaiting || invite.isMember) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                if (invite.isMember) ...[
+                  Expanded(
+                    child: Text(
+                      invite.answeredAt == null
+                          ? '이 팀의 팀원입니다.'
+                          : '${invite.answeredAt!.month}/${invite.answeredAt!.day} 수락 · 이 팀의 팀원입니다.',
+                      style: textTheme.bodySmall,
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: ValueKey<String>('invite-leave-${invite.id}'),
+                    onPressed: () => _confirmLeaveInvite(
+                      context,
+                      notifier,
+                      invite,
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.textTertiary,
+                      minimumSize: const Size(AppSpacing.zero, 36),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                      ),
+                    ),
+                    icon: const Icon(
+                      Icons.exit_to_app_rounded,
+                      size: AppSpacing.iconSm,
+                    ),
+                    label: const Text(
+                      '팀 나가기',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ] else ...[
+                  const Spacer(),
+                  SizedBox(
+                    height: 40,
+                    child: TextButton(
+                      key: ValueKey<String>('invite-decline-${invite.id}'),
+                      onPressed: () =>
+                          _declineInvite(context, notifier, invite),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.textSecondary,
+                        side: BorderSide(color: AppColors.divider),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadii.borderSm,
+                        ),
+                      ),
+                      child: const Text(
+                        '거절',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  SizedBox(
+                    height: 40,
+                    child: FilledButton(
+                      key: ValueKey<String>('invite-accept-${invite.id}'),
+                      onPressed: () =>
+                          _acceptInvite(context, notifier, invite),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.gold,
+                        foregroundColor: AppColors.textOnGold,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadii.borderSm,
+                        ),
+                      ),
+                      child: const Text(
+                        '수락',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// 초대 카드의 한 줄 설명 — 상태마다 다른 말
+  String _inviteNote(TeamInvite invite) {
+    return switch (invite.status) {
+      TeamInviteStatus.waiting =>
+        '${relativeTimeLabel(invite.sentAt)} 도착 · 수락하면 이번 달 정산에 들어갑니다.',
+      TeamInviteStatus.member =>
+        '${invite.teamName} 팀원입니다. 나가면 이번 달 정산에서 빠집니다.',
+      TeamInviteStatus.declined => '초대를 거절했습니다. 다시 초대가 오면 그때 답할 수 있습니다.',
+      TeamInviteStatus.left => '본인 탈퇴로 나갔습니다. 이번 달 정산 합계에서 빠집니다.',
+    };
+  }
+
+  void _acceptInvite(
+    BuildContext context,
+    TeamInviteNotifier notifier,
+    TeamInvite invite,
+  ) {
+    final done = notifier.accept(invite.id);
+    if (!done || !context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${invite.teamName} 팀원이 되었습니다')),
+    );
+  }
+
+  void _declineInvite(
+    BuildContext context,
+    TeamInviteNotifier notifier,
+    TeamInvite invite,
+  ) {
+    final done = notifier.decline(invite.id);
+    if (!done || !context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${invite.teamName} 초대를 거절했습니다')),
+    );
+  }
+
+  /// 팀 나가기 — 한 번 확인하고 나갑니다. (까닭은 '본인 탈퇴'로 남습니다)
+  Future<void> _confirmLeaveInvite(
+    BuildContext context,
+    TeamInviteNotifier notifier,
+    TeamInvite invite,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('팀을 나갈까요?'),
+        content: Text(
+          '${invite.teamName} 팀에서 나갑니다.\n'
+          '이번 달 정산 합계에서 빠집니다.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('나가기'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) notifier.leave(invite.id);
   }
 
   Widget _progressCard(
@@ -549,8 +833,12 @@ class TeamManagementPage extends ConsumerWidget {
               switch (member.membership) {
                 TeamMembership.invited =>
                   '초대장을 보냈습니다. 상대가 오케이하면 팀원이 되고, 그때부터 정산에 들어갑니다.',
-                TeamMembership.left => '스스로 팀을 나갔습니다. 이번 달 정산 합계에서 빠집니다.',
-                TeamMembership.removed => '팀장이 내보냈습니다. 이번 달 정산 합계에서 빠집니다.',
+                TeamMembership.left => member.leftReason.isEmpty
+                    ? '스스로 팀을 나갔습니다. 이번 달 정산 합계에서 빠집니다.'
+                    : '${member.leftReason} — 이번 달 정산 합계에서 빠집니다.',
+                TeamMembership.removed => member.leftReason.isEmpty
+                    ? '팀장이 내보냈습니다. 이번 달 정산 합계에서 빠집니다.'
+                    : '${member.leftReason} — 이번 달 정산 합계에서 빠집니다.',
                 TeamMembership.member => '',
               },
               style: textTheme.bodySmall,

@@ -9,6 +9,7 @@ import 'package:order_king/features/employer/calendar/presentation/widgets/first
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_add_sheet.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_delete_confirm_sheet.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_quick_add_bar.dart';
+import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
@@ -55,19 +56,39 @@ class EmployerCalendarPage extends ConsumerWidget {
   }
 
   /// 입금 확인을 기다리는 현장 — 기술자에게 확인을 요청하고 알림을 남깁니다.
+  ///
+  /// 요청은 **그 현장 계약에 적힙니다**(paymentRequestedAt) — 기술자 날짜 카드에
+  /// '업체가 확인을 요청했습니다'로 보이고, 알림을 누르면 **기술자 모드의 그 날짜**로
+  /// 갑니다. 아직 확인이 안 된 날이 있으면 그 첫 날을 가리킵니다.
   /// (같은 현장을 다시 눌러도 알림은 한 줄만 남습니다)
   void _requestPayment(
     BuildContext context,
     WidgetRef ref,
     EmployerSiteMock site,
   ) {
+    final contracts = ref
+        .read(contractsProvider)
+        .where((c) => c.siteId == site.id)
+        .toList();
+    final unpaidDays = [
+      for (final contract in contracts) ...contract.unpaidDays,
+    ]..sort();
+    final day = unpaidDays.isEmpty ? site.endDate : unpaidDays.first;
+
+    ref.read(contractsProvider.notifier).markPaymentRequested(site.id);
+
     final created = ref.read(notificationCenterProvider.notifier).emit(
           id: 'payment-request-${site.id}',
           kind: AlertKind.paymentConfirm,
           title: '${site.siteName} 입금 확인 요청',
-          body: '입금 확인을 요청했습니다 · 기술자 확인을 기다립니다',
+          body: contracts.isEmpty
+              ? '입금 확인을 요청했습니다 · 기술자 확인을 기다립니다'
+              : '${day.month}/${day.day} 입금 확인을 요청했습니다 · 기술자 확인을 기다립니다',
           targetRoute: 'schedule',
-          actionLabel: '스케줄 보기',
+          targetPath: contracts.isEmpty
+              ? ''
+              : '/worker/schedule?date=${_dayParam(day)}',
+          actionLabel: contracts.isEmpty ? '스케줄 보기' : '입금 확인하러 가기',
         );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -77,6 +98,11 @@ class EmployerCalendarPage extends ConsumerWidget {
       ),
     );
   }
+
+  /// 알림에 실어 보내는 날짜 — `/worker/schedule?date=2026-12-18`
+  static String _dayParam(DateTime day) =>
+      '${day.year}-${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

@@ -8,6 +8,7 @@ import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/worker/dashboard/application/worker_schedule_notifier.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_day_detail_card.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_month_calendar.dart';
+import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
 /// 기술자 '내 스케줄' — 이번 달 출역 달력 + 수입 요약.
@@ -22,6 +23,24 @@ class WorkerDashboardPage extends ConsumerWidget {
   static String won(int value) => MoneyFormat.won(value);
 
   static String poom(double p) => MoneyFormat.poom(p);
+
+  /// 그 줄의 그 날 입금 확인 — 계약의 그 날짜가 채워지고, 달력 점이 체크로 바뀝니다.
+  void _confirmPaid(
+    BuildContext context,
+    WorkerScheduleNotifier notifier,
+    WorkerShiftMock shift,
+  ) {
+    final done = notifier.confirmPaid(shift);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          done
+              ? '입금 확인을 남겼습니다 · ${shift.siteName}'
+              : '이미 확인한 날입니다.',
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -125,6 +144,7 @@ class WorkerDashboardPage extends ConsumerWidget {
           WorkerDayDetailCard(
             date: state.selectedDate,
             shifts: state.shiftsOn(state.selectedDate),
+            onConfirmPaid: (shift) => _confirmPaid(context, notifier, shift),
           ),
         ],
         const SizedBox(height: AppSpacing.md),

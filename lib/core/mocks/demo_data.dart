@@ -11,6 +11,7 @@
 // ─────────────────────────────────────────────────────────────────────
 import 'package:order_king/features/common/applications/application/application_models.dart';
 import 'package:order_king/features/common/notifications/application/notification_models.dart';
+import 'package:order_king/features/worker/dashboard/application/worker_shift_builder.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
@@ -33,6 +34,14 @@ abstract final class Mocks {
   }
 
   static DateTime _add(DateTime d, int days) => d.add(Duration(days: days));
+
+  /// 이번 달 n일 (출역 목업과 계약이 같은 날짜를 쓰도록 한 곳에서 만듭니다).
+  /// 달 말에 앱을 열어도 이번 달 안에 머물도록 '오늘 기준 상대 일자'가 아니라
+  /// **이번 달 고정 날짜**를 씁니다.
+  static DateTime _monthDay(int n) {
+    final t = _today();
+    return DateTime(t.year, t.month, n);
+  }
 
   /// 업체 스케줄 목업 현장 (.cursorrules 규칙 7) — 오늘 기준 상대 일자
   static List<EmployerSiteMock> _sites() {
@@ -240,6 +249,118 @@ abstract final class Mocks {
         waitingApplicants: 0,
         acceptedContacts: 4,
         lifecycleBadge: '🏅 평가완료',
+      ),
+      // ── 기술자 '봉담 목수'가 실제로 일한 현장 3곳 ─────────────────
+      // 데모 계약([contracts])이 이 현장들을 가리킵니다. 그래서 업체 스케줄의
+      // 현장 카드와 기술자 달력이 **같은 현장 이름**을 씁니다.
+      EmployerSiteMock(
+        id: 'site-w1',
+        siteName: '동탄 신축 빌라 목공',
+        address: '화성시 동탄대로 12',
+        clientName: '정소장',
+        clientPhone: '010-3300-1122',
+        startDate: _monthDay(1),
+        endDate: _monthDay(4),
+        rainbowIndex: 3,
+        processes: [
+          SiteProcessMock(
+            id: 'proc-w1a',
+            name: '목공',
+            startDate: _monthDay(1),
+            endDate: _monthDay(4),
+            seniorHeadcount: 1,
+          ),
+        ],
+        progressPercent: 100,
+        elapsedDays: 4,
+        remainingDays: 0,
+        activeTrade: '목공',
+        headcountToday: 0,
+        seniorActual: 1,
+        seniorPlanned: 1,
+        seniorManDaysActual: 4,
+        seniorManDaysPlanned: 4,
+        budgetWon: 12000000,
+        spentWon: 6000000,
+        laborCostsByTrade: const [(trade: '목공', won: 1040000)],
+        topTradeShares: const [(trade: '목공', percent: 100)],
+        confirmedProcessNames: const ['목공'],
+        waitingApplicants: 0,
+        acceptedContacts: 1,
+        lifecycleBadge: '🚧 공정진행',
+      ),
+      EmployerSiteMock(
+        id: 'site-w2',
+        siteName: '봉담 단독주택 목공',
+        address: '화성시 봉담읍 와우리 88',
+        clientName: '이사장',
+        clientPhone: '010-5533-7788',
+        startDate: _monthDay(7),
+        endDate: _monthDay(18),
+        rainbowIndex: 0,
+        processes: [
+          SiteProcessMock(
+            id: 'proc-w2a',
+            name: '목공',
+            startDate: _monthDay(7),
+            endDate: _monthDay(18),
+            seniorHeadcount: 1,
+          ),
+        ],
+        progressPercent: 70,
+        elapsedDays: 6,
+        remainingDays: 2,
+        activeTrade: '목공',
+        headcountToday: 1,
+        seniorActual: 1,
+        seniorPlanned: 1,
+        seniorManDaysActual: 5,
+        seniorManDaysPlanned: 6,
+        budgetWon: 15000000,
+        spentWon: 7800000,
+        laborCostsByTrade: const [(trade: '목공', won: 1300000)],
+        topTradeShares: const [(trade: '목공', percent: 100)],
+        confirmedProcessNames: const ['목공'],
+        waitingApplicants: 0,
+        acceptedContacts: 1,
+        lifecycleBadge: '💸 입금대기',
+        awaitingPayment: true,
+      ),
+      EmployerSiteMock(
+        id: 'site-w3',
+        siteName: '수원 영통 상가 인테리어',
+        address: '수원시 영통구 영통로 33',
+        clientName: '최대표',
+        clientPhone: '010-2211-9900',
+        startDate: _monthDay(8),
+        endDate: _monthDay(15),
+        rainbowIndex: 2,
+        processes: [
+          SiteProcessMock(
+            id: 'proc-w3a',
+            name: '문틀·중문',
+            startDate: _monthDay(8),
+            endDate: _monthDay(15),
+            midHeadcount: 1,
+          ),
+        ],
+        progressPercent: 90,
+        elapsedDays: 4,
+        remainingDays: 0,
+        activeTrade: '문틀·중문',
+        headcountToday: 0,
+        midActual: 1,
+        midPlanned: 1,
+        midManDaysActual: 3,
+        midManDaysPlanned: 3,
+        budgetWon: 9000000,
+        spentWon: 5200000,
+        laborCostsByTrade: const [(trade: '문틀·중문', won: 780000)],
+        topTradeShares: const [(trade: '문틀·중문', percent: 100)],
+        confirmedProcessNames: const ['문틀·중문'],
+        waitingApplicants: 0,
+        acceptedContacts: 1,
+        lifecycleBadge: '🚧 공정진행',
       ),
     ];
   }
@@ -809,6 +930,47 @@ abstract final class Mocks {
     membership: TeamMembership.left,
   );
 
+  /// **내가 받은** 팀 초대 — 기술자 모드 '팀' 탭의 [받은 초대].
+  ///
+  /// 팀장 화면의 '초대 대기'([teamMembers])는 내가 보낸 초대라면, 이 목록은
+  /// 다른 팀장이 **나에게** 보낸 초대입니다. 수락하면 그 팀의 팀원이 되고,
+  /// [팀 나가기]로 나갈 수 있습니다. (스키마: team_invitations)
+  static List<TeamInvite> get receivedTeamInvites => kUseMockData
+      ? <TeamInvite>[_invite1, _invite2, _invite3]
+      : const <TeamInvite>[];
+
+  /// 한빛건설 · 답을 기다리는 초대
+  static final _invite1 = TeamInvite(
+    id: 'invite-1',
+    leaderName: '한빛소장',
+    teamName: '한빛건설',
+    trade: '목공',
+    dailyWage: 270000,
+    sentAt: DateTime.now().subtract(const Duration(hours: 5)),
+  );
+
+  /// 대성인테리어 · 답을 기다리는 초대 (하루 전에 옴)
+  static final _invite2 = TeamInvite(
+    id: 'invite-2',
+    leaderName: '박팀장',
+    teamName: '대성인테리어',
+    trade: '문틀·중문',
+    dailyWage: 260000,
+    sentAt: DateTime.now().subtract(const Duration(days: 1)),
+  );
+
+  /// 영통종합인테리어 · 이미 수락해 팀원으로 들어가 있는 팀 (팀 나가기 자리)
+  static final _invite3 = TeamInvite(
+    id: 'invite-3',
+    leaderName: '이소장',
+    teamName: '영통종합인테리어',
+    trade: '목공',
+    dailyWage: 250000,
+    sentAt: DateTime.now().subtract(const Duration(days: 3)),
+    status: TeamInviteStatus.member,
+    answeredAt: DateTime.now().subtract(const Duration(days: 2)),
+  );
+
   /// 팀장이 '팀원 초대'에서 고를 수 있는 사람 — 아직 이 팀에 없는 기술자.
   static List<TeamInviteCandidate> get teamInviteCandidates =>
       kUseMockData ? _teamInviteCandidates : const <TeamInviteCandidate>[];
@@ -982,9 +1144,85 @@ abstract final class Mocks {
     ];
   }
 
-  /// 채용으로 맺어진 목업 계약 — 처음에는 비어 있고, [ApplicationsNotifier.hire]
-  /// 가 채용할 때마다 한 건씩 쌓습니다. 업체 스케줄의 배치 명단이 이 목록을 봅니다.
-  static const List<ContractMock> contracts = <ContractMock>[];
+  /// 데모 계약 — 기술자 출역([workerShifts])과 업체 스케줄의 배치 명단이
+  /// **모두 이 목록에서** 나옵니다. 채용하면 한 건씩 더 쌓입니다.
+  ///
+  /// 현장 3곳의 날짜·품수·입금 확인을 그대로 심어 두었으므로, 앱을 처음 열어도
+  /// 이번 달 출역 12일(14줄)·312만원이 비지 않고 보입니다.
+  static List<ContractMock> get contracts =>
+      kUseMockData ? _contracts() : const <ContractMock>[];
+
+  static List<ContractMock> _contracts() {
+    // 입금 확인을 누른 날 — 그날 저녁에 확인한 것으로 둡니다.
+    Map<DateTime, DateTime> paid(Iterable<int> days) => {
+          for (final d in days)
+            _monthDay(d): _monthDay(d).add(const Duration(hours: 19)),
+        };
+
+    return [
+      // 대성인테리어 · 동탄 — 1~4일 하루 1품, 나흘 모두 입금 확인 완료
+      ContractMock(
+        id: 'contract-w1',
+        jobId: '',
+        siteId: 'site-w1',
+        workerName: myProfile.nickname,
+        workerPhone: myProfile.phone,
+        trade: '목공',
+        startDate: _monthDay(1),
+        endDate: _monthDay(4),
+        dailyWage: 260000,
+        employerName: '대성인테리어',
+        employerPhone: '010-2345-6789',
+        workDays: {for (var d = 1; d <= 4; d++) _monthDay(d): 1.0},
+        paidConfirmedAt: paid([1, 2, 3, 4]),
+      ),
+      // 한빛건설 · 봉담 — 7·8·11일은 입금 확인 완료, 14·16·18일은 아직(체결 예정).
+      // 8일·11일은 반나절(0.5품)씩 다른 현장과 나눠 일했습니다.
+      ContractMock(
+        id: 'contract-w2',
+        jobId: '',
+        siteId: 'site-w2',
+        workerName: myProfile.nickname,
+        workerPhone: myProfile.phone,
+        trade: '목공',
+        startDate: _monthDay(7),
+        endDate: _monthDay(18),
+        dailyWage: 260000,
+        employerName: '한빛건설',
+        employerPhone: '010-8877-1200',
+        workDays: {
+          _monthDay(7): 1.0,
+          _monthDay(8): 0.5,
+          _monthDay(11): 0.5,
+          _monthDay(14): 1.0,
+          _monthDay(16): 1.0,
+          _monthDay(18): 1.0,
+        },
+        paidConfirmedAt: paid([7, 8, 11]),
+      ),
+      // 영통종합인테리어 · 수원 영통 — 8·10·11일 완료, 15일은 아직
+      ContractMock(
+        id: 'contract-w3',
+        jobId: '',
+        siteId: 'site-w3',
+        workerName: myProfile.nickname,
+        workerPhone: myProfile.phone,
+        trade: '문틀·중문',
+        startDate: _monthDay(8),
+        endDate: _monthDay(15),
+        dailyWage: 260000,
+        employerName: '영통종합인테리어',
+        employerPhone: '010-4521-7788',
+        workDays: {
+          _monthDay(8): 0.5,
+          _monthDay(10): 1.0,
+          _monthDay(11): 0.5,
+          _monthDay(15): 1.0,
+        },
+        paidConfirmedAt: paid([8, 10, 11]),
+      ),
+    ];
+  }
 
   /// 이름으로 내 장부 한 줄 찾기 — 업체 장부([directory]) → 기술자 장부([workerContacts]).
   /// 지원자 카드에 A/B/C 등급과 '함께 일한 횟수'를 붙일 때만 씁니다.
@@ -1107,82 +1345,18 @@ abstract final class Mocks {
   }
 
   // ── 기술자 내 스케줄(출역 달력·이번 달 수입) ────────────────────
-  /// 기술자가 실제로 일한 날 — 업체가 배정한 날짜 그대로.
+  /// 기술자가 실제로 일한 날 — **계약([contracts])에서 만든** 목록입니다.
   ///
-  /// 화면은 이 목록을 **읽기만** 합니다. (고치기·이의 신고 없음)
-  /// Supabase 연결 시 이 목업과 [WorkerIncomeMock] 계산을 지우고
-  /// `contracts`·`contract_days` 조회로 바꿉니다.
-  static List<WorkerShiftMock> get workerShifts =>
-      kUseMockData ? _workerShifts() : const <WorkerShiftMock>[];
-
-  /// 목업 출역 — 이번 달 12일(1·2·3·4·7·8·10·11·14·15·16·18일).
-  ///
-  /// 날짜를 '오늘 기준 상대 일자'가 아니라 **이번 달 고정 날짜**로 두는 이유:
-  /// 월말에 앱을 열면 12일 중 일부가 다음 달로 넘어가, 이번 달 수입 카드
-  /// (12일·3,120,000원)와 달력 합계가 어긋나기 때문입니다.
-  static List<WorkerShiftMock> _workerShifts() {
-    final now = _today();
-    final first = DateTime(now.year, now.month, 1);
-    DateTime day(int d) => DateTime(first.year, first.month, d);
-
-    const fullWage = 260000;
-
-    WorkerShiftMock shift({
-      required int n,
-      required String company,
-      required String phone,
-      required String site,
-      required String process,
-      required int color,
-      required int date,
-      double poom = 1.0,
-      bool paid = false,
-    }) {
-      return WorkerShiftMock(
-        id: 'ws-$n',
-        companyName: company,
-        employerPhone: phone,
-        siteName: site,
-        processName: process,
-        date: day(date),
-        poom: poom,
-        dailyWage: fullWage,
-        colorIndex: color,
-        paid: paid,
-      );
-    }
-
-    // 현장 세 곳 — 대성인테리어(동탄), 한빛건설(봉담), 영통종합인테리어(수원 영통)
-    const companyA = '대성인테리어';
-    const phoneA = '010-2345-6789';
-    const siteA = '동탄 신축 빌라 목공';
-    const companyB = '한빛건설';
-    const phoneB = '010-8877-1200';
-    const siteB = '봉담 단독주택 목공';
-    const companyC = '영통종합인테리어';
-    const phoneC = '010-4521-7788';
-    const siteC = '수원 영통 상가 인테리어';
-
-    return [
-      shift(n: 1, company: companyA, phone: phoneA, site: siteA, process: '목공', color: 3, date: 1, paid: true),
-      shift(n: 2, company: companyA, phone: phoneA, site: siteA, process: '목공', color: 3, date: 2, paid: true),
-      shift(n: 3, company: companyA, phone: phoneA, site: siteA, process: '목공', color: 3, date: 3, paid: true),
-      shift(n: 4, company: companyA, phone: phoneA, site: siteA, process: '목공', color: 3, date: 4, paid: true),
-      shift(n: 5, company: companyB, phone: phoneB, site: siteB, process: '목공', color: 0, date: 7, paid: true),
-      // 8일 — 오전 한빛건설, 오후 영통 (하루를 둘로 나눠 두 현장)
-      shift(n: 6, company: companyB, phone: phoneB, site: siteB, process: '목공', color: 0, date: 8, poom: 0.5, paid: true),
-      shift(n: 7, company: companyC, phone: phoneC, site: siteC, process: '문틀·중문', color: 2, date: 8, poom: 0.5, paid: true),
-      shift(n: 8, company: companyC, phone: phoneC, site: siteC, process: '문틀·중문', color: 2, date: 10, paid: true),
-      // 11일 — 오전 한빛건설, 오후 영통
-      shift(n: 9, company: companyB, phone: phoneB, site: siteB, process: '목공', color: 0, date: 11, poom: 0.5, paid: true),
-      shift(n: 10, company: companyC, phone: phoneC, site: siteC, process: '문틀·중문', color: 2, date: 11, poom: 0.5, paid: true),
-      // 14일 이후 — 입금 확인 전(체결 예정)
-      shift(n: 11, company: companyB, phone: phoneB, site: siteB, process: '목공', color: 0, date: 14),
-      shift(n: 12, company: companyC, phone: phoneC, site: siteC, process: '문틀·중문', color: 2, date: 15),
-      shift(n: 13, company: companyB, phone: phoneB, site: siteB, process: '목공', color: 0, date: 16),
-      shift(n: 14, company: companyB, phone: phoneB, site: siteB, process: '목공', color: 0, date: 18),
-    ];
-  }
+  /// 출역의 재료는 계약 하나뿐이라, 채용하면 바로 이 달력에 막대가 생기고
+  /// 입금 확인을 누르면 그 계약의 그 날이 바뀝니다. 화면은 읽기만 합니다.
+  /// Supabase 연결 시 계약·계약일 조회로 바꿉니다.
+  static List<WorkerShiftMock> get workerShifts => kUseMockData
+      ? buildWorkerShifts(
+          contracts: contracts,
+          sites: sites,
+          jobs: jobPostings,
+        )
+      : const <WorkerShiftMock>[];
 
   /// 기술자 본인의 이번 달 일한 날짜 × 품수 × 노임.
   /// (팀 정산은 팀장이 보는 팀원 데이터, 여기는 내 수입만 봅니다)

@@ -153,7 +153,10 @@ void main() {
       final notifier = container.read(applicationsProvider.notifier);
       expect(notifier.hire('app-7'), HireOutcome.hired);
       expect(notifier.byId('app-7')!.status, ApplicationStatus.hired);
-      expect(container.read(contractsProvider), hasLength(1));
+      expect(
+        container.read(contractsProvider).where((c) => c.jobId == 'job-4'),
+        hasLength(1),
+      );
       // 정원(1명)이 찼으니 남은 지원은 그대로 — 버튼만 닫힙니다.
       expect(notifier.byId('app-6')!.status, ApplicationStatus.applied);
       expect(notifier.seatsLeftForJob('job-4'), 0);
@@ -176,7 +179,10 @@ void main() {
       expect(notifier.byId('app-2')!.status, ApplicationStatus.hired);
       expect(notifier.hiredCountForJob('job-3'), 1);
 
-      final contracts = container.read(contractsProvider);
+      final contracts = container
+          .read(contractsProvider)
+          .where((c) => c.jobId == 'job-3')
+          .toList();
       expect(contracts, hasLength(1));
       final contract = contracts.first;
       expect(contract.jobId, 'job-3');
@@ -221,8 +227,11 @@ void main() {
       expect(notifier.byId('app-2')!.expireReason,
           ApplicationExpireReason.alreadyFilled);
 
-      // 계약은 한 건뿐 — 늦게 누른 사람에게는 계약·배치가 없습니다.
-      expect(container.read(contractsProvider), hasLength(1));
+      // 이 공고의 계약은 한 건뿐 — 늦게 누른 사람에게는 계약·배치가 없습니다.
+      expect(
+        container.read(contractsProvider).where((c) => c.jobId == 'job-3'),
+        hasLength(1),
+      );
 
       final closed = container
           .read(notificationCenterProvider)
@@ -263,7 +272,10 @@ void main() {
       // 같은 제안을 두 번 눌러도 아무 일도 없습니다.
       expect(notifier.declineOffer('app-2'), OfferDeclineOutcome.notOfferable);
       expect(notifier.acceptOffer('app-2'), OfferAcceptOutcome.notOfferable);
-      expect(container.read(contractsProvider), isEmpty);
+      expect(
+        container.read(contractsProvider).where((c) => c.jobId == 'job-3'),
+        isEmpty,
+      );
 
       final center = container.read(notificationCenterProvider);
       expect(center.items.first.kind, AlertKind.offerDeclined);
@@ -412,7 +424,10 @@ void main() {
       await tester.tap(find.text('확인'));
       await tester.pumpAndSettle();
       expect(find.text('확정'), findsWidgets);
-      expect(container.read(contractsProvider), hasLength(1));
+      expect(
+        container.read(contractsProvider).where((c) => c.jobId.isNotEmpty),
+        hasLength(1),
+      );
     });
 
     testWidgets('제안 거절 — 확인 시트 한 번, 상태가 거절로', (tester) async {

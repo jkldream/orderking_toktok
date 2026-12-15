@@ -142,25 +142,142 @@ class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
     );
   }
 
-  /// 팀장이 내보내기 — 팀원일 때만.
+  /// 팀장이 내보내기 — 팀원일 때만. 떠난 까닭을 '팀장 내보냄'으로 남깁니다.
   void removeMember(String id) {
     state = [
       for (final m in state)
         (m.id == id && m.membership.canBeRemoved)
-            ? m.copyWith(membership: TeamMembership.removed)
+            ? m.copyWith(
+                membership: TeamMembership.removed,
+                leftReason: kLeftByLeader,
+              )
             : m,
     ];
   }
 
-  /// 팀원 본인이 나가기 — 팀원일 때만. (팀원 화면의 '팀 나가기'가 부를 자리)
+  /// 팀원 본인이 나가기 — 팀원일 때만. 떠난 까닭을 '본인 탈퇴'로 남깁니다.
   void leaveTeam(String id) {
     state = [
       for (final m in state)
         (m.id == id && m.membership.canLeave)
-            ? m.copyWith(membership: TeamMembership.left)
+            ? m.copyWith(
+                membership: TeamMembership.left,
+                leftReason: kLeftBySelf,
+              )
             : m,
     ];
   }
 
   void reset() => state = List<TeamMember>.from(Mocks.teamMembers);
+}
+
+/// 팀을 떠난 까닭 — 화면과 DB(`team_members.left_reason`)가 같은 말을 씁니다.
+const String kLeftBySelf = '본인 탈퇴';
+const String kLeftByLeader = '팀장 내보냄';
+
+/// 내가 받은 팀 초대 — 기술자 모드 '팀' 탭의 [받은 초대].
+///
+/// 팀장이 초대장을 보내면 받는 사람 화면에서는 이 목록에 뜨고,
+/// [accept]하면 그 팀의 팀원이 됩니다(팀장에게 '수락했습니다' 알림).
+/// 초대만으로는 팀원이 아니고, 수락해야 정산에 들어갑니다.
+final teamInvitesProvider =
+    StateNotifierProvider<TeamInviteNotifier, List<TeamInvite>>((ref) {
+  return TeamInviteNotifier(
+    notifications: ref.read(notificationCenterProvider.notifier),
+  );
+});
+
+class TeamInviteNotifier extends StateNotifier<List<TeamInvite>> {
+  TeamInviteNotifier({
+    this.notifications,
+    List<TeamInvite>? initial,
+  }) : super(List<TeamInvite>.from(initial ?? Mocks.receivedTeamInvites));
+
+  /// 알림 창구 — 없으면(테스트 등) 알림 없이 상태만 바꿉니다.
+  final NotificationCenter? notifications;
+
+  TeamInvite? byId(String id) {
+    for (final invite in state) {
+      if (invite.id == id) return invite;
+    }
+    return null;
+  }
+
+  /// 받은 초대를 수락 — 그 팀의 팀원이 되고, 팀장에게 알림이 남습니다.
+  bool accept(String id) {
+    final invite = byId(id);
+    if (invite == null || !invite.isWaiting) return false;
+
+    state = [
+      for (final i in state)
+        i.id == id
+            ? i.copyWith(
+                status: TeamInviteStatus.member,
+                answeredAt: DateTime.now(),
+              )
+            : i,
+    ];
+
+    notifications?.emit(
+      kind: AlertKind.teamInvite,
+      title: '${Mocks.myProfile.nickname} 님이 팀 초대를 수락했습니다',
+      body: '${invite.teamName} · 이번 달 정산에 들어갑니다',
+      targetRoute: 'team',
+      actionLabel: '팀 보기',
+    );
+    return true;
+  }
+
+  /// 받은 초대를 거절 — 팀장에게 '수락하지 않았습니다' 한 줄.
+  bool decline(String id) {
+    final invite = byId(id);
+    if (invite == null || !invite.isWaiting) return false;
+
+    state = [
+      for (final i in state)
+        i.id == id
+            ? i.copyWith(
+                status: TeamInviteStatus.declined,
+                answeredAt: DateTime.now(),
+              )
+            : i,
+    ];
+
+    notifications?.emit(
+      kind: AlertKind.teamInvite,
+      title: '${Mocks.myProfile.nickname} 님이 팀 초대를 거절했습니다',
+      body: '${invite.teamName} · 초대를 정리했습니다',
+      targetRoute: 'team',
+      actionLabel: '팀 보기',
+    );
+    return true;
+  }
+
+  /// 팀 나가기 — 팀원일 때만. 까닭을 '본인 탈퇴'로 남기고 팀장에게 알립니다.
+  /// (자동으로 내보내는 자리는 없습니다 — 본인이 누를 때만 나갑니다)
+  bool leave(String id) {
+    final invite = byId(id);
+    if (invite == null || !invite.isMember) return false;
+
+    state = [
+      for (final i in state)
+        i.id == id
+            ? i.copyWith(
+                status: TeamInviteStatus.left,
+                leftReason: kLeftBySelf,
+              )
+            : i,
+    ];
+
+    notifications?.emit(
+      kind: AlertKind.teamInvite,
+      title: '${Mocks.myProfile.nickname} 님이 팀을 나갔습니다',
+      body: '${invite.teamName} · 이번 달 정산에서 빠집니다',
+      targetRoute: 'team',
+      actionLabel: '팀 보기',
+    );
+    return true;
+  }
+
+  void reset() => state = List<TeamInvite>.from(Mocks.receivedTeamInvites);
 }

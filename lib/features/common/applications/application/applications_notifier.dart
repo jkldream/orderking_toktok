@@ -342,6 +342,8 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
             startDate: job.workStartDate,
             endDate: job.workEndDate,
             dailyWage: job.dailyWage,
+            employerName: job.employer.nickname,
+            employerPhone: job.employerPhone,
           ),
         );
 
@@ -394,20 +396,92 @@ final applicationsProvider =
   (ref) => ApplicationsNotifier(ref),
 );
 
-/// 채용으로 맺어진 목업 계약 — 업체 스케줄의 배치 명단이 이 목록을 봅니다.
+/// 채용으로 맺어진 목업 계약 — 업체 스케줄의 배치 명단과 기술자 '내 스케줄'이
+/// **같은 이 목록**을 봅니다. (기술자 출역 한 줄은 계약에서 만들어집니다)
+///
+/// 입금 확인도 여기서 바뀝니다. 기술자가 그 날 [입금 확인]을 누르면 계약의
+/// 그 날짜에 확인 시각이 적히고, 출역 막대(점→체크)와 이번 달 합계가 따라 바뀝니다.
+///
+/// ★ **Supabase 로 옮길 때 이 클래스만** `contracts`·`contract_days` 조회와
+///   갱신으로 바꾸면 됩니다. 화면은 [contractsProvider] 하나만 봅니다.
 class ContractsNotifier extends StateNotifier<List<ContractMock>> {
-  ContractsNotifier() : super(List<ContractMock>.from(Mocks.contracts));
+  ContractsNotifier(this._ref)
+      : super(List<ContractMock>.from(Mocks.contracts));
+
+  /// 화면이 쓰는 다른 창구들(현장 이름·알림)을 읽기 위한 ref.
+  final Ref _ref;
 
   List<ContractMock> forSite(String siteId) => List<ContractMock>.unmodifiable(
         state.where((c) => c.siteId == siteId),
       );
 
+  ContractMock? byId(String contractId) {
+    for (final contract in state) {
+      if (contract.id == contractId) return contract;
+    }
+    return null;
+  }
+
   void add(ContractMock contract) {
     state = [contract, ...state.where((c) => c.id != contract.id)];
+  }
+
+  /// 기술자 — 그 계약의 그 날 입금 확인.
+  ///
+  /// 이미 확인한 날이면 아무 일도 없습니다(되돌리는 자리는 두지 않았습니다).
+  /// 확인하면 그 현장의 업체에게 한 줄 남깁니다.
+  bool confirmPaid(String contractId, DateTime day) {
+    final contract = byId(contractId);
+    if (contract == null) return false;
+    if (contract.isPaidOn(day)) return false;
+
+    final d = DateTime(day.year, day.month, day.day);
+    final now = DateTime.now();
+
+    state = [
+      for (final c in state)
+        c.id == contractId
+            ? c.copyWith(
+                paidConfirmedAt: <DateTime, DateTime>{
+                  ...c.paidConfirmedAt,
+                  d: now,
+                },
+              )
+            : c,
+    ];
+
+    final site = _siteOf(contract.siteId);
+    _ref.read(notificationCenterProvider).emit(
+          id: 'payment-confirmed-$contractId-${d.year}${d.month}${d.day}',
+          kind: AlertKind.paymentConfirm,
+          title: '${site?.siteName ?? contract.trade} 입금 확인 완료',
+          body: '${contract.workerName} 님이 ${_md(d)} 입금을 확인했습니다',
+          targetRoute: 'schedule',
+          actionLabel: '스케줄 보기',
+        );
+
+    return true;
+  }
+
+  /// 업체 — '입금 확인 요청'. 그 현장 계약에 요청 시각을 남겨
+  /// 기술자 날짜 카드에 '업체 요청'으로 보입니다. (금액·날짜는 바뀌지 않습니다)
+  void markPaymentRequested(String siteId, {DateTime? at}) {
+    final now = at ?? DateTime.now();
+    state = [
+      for (final c in state)
+        c.siteId == siteId ? c.copyWith(paymentRequestedAt: now) : c,
+    ];
+  }
+
+  EmployerSiteMock? _siteOf(String siteId) {
+    for (final site in _ref.read(employerSitesProvider).sites) {
+      if (site.id == siteId) return site;
+    }
+    return null;
   }
 }
 
 final contractsProvider =
     StateNotifierProvider<ContractsNotifier, List<ContractMock>>(
-  (ref) => ContractsNotifier(),
+  (ref) => ContractsNotifier(ref),
 );

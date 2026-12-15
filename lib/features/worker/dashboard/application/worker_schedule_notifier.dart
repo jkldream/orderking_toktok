@@ -1,14 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/features/common/applications/application/applications_notifier.dart';
+import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
+import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/worker/dashboard/application/worker_shift_builder.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// 기술자 '내 스케줄' — 이번 달 출역 장부.
 ///
-/// 업체 달력([EmployerSitesNotifier])과 달리 **고치는 동작이 없습니다.**
-/// 기술자는 업체가 배정한 날을 그대로 보고, 날짜를 골라 상세만 봅니다.
-/// (달 이동·날짜 선택만 있음 — 추가·수정·삭제·이의 신고 없음)
+/// 출역은 **계약([contractsProvider])에서 만들어집니다.** 업체가 채용(체결)하면
+/// 계약이 생기고, 그 날짜 구간이 곧 이 달력의 막대가 됩니다.
+/// 업체 스케줄의 현장 이름·색을 그대로 쓰므로 두 화면의 현장이 같은 이름입니다.
+///
+/// 기술자는 여기서 날짜를 골라 상세를 보고, 입금 확인이 안 된 날은
+/// **[입금 확인]** 을 눌러 계약의 그 날을 채웁니다.
+/// (일정 고치기·이의 신고 자리는 없습니다 — 일정이 다르면 업체와 통화합니다)
 class WorkerScheduleState {
   const WorkerScheduleState({
     required this.shifts,
@@ -16,7 +23,7 @@ class WorkerScheduleState {
     required this.selectedDate,
   });
 
-  /// 기술자의 출역 전체 (목업: [Mocks.workerShifts])
+  /// 기술자의 출역 전체 — 계약에서 만들어 낸 목록
   final List<WorkerShiftMock> shifts;
 
   /// 달력이 보고 있는 달 (1일 기준)
@@ -102,11 +109,12 @@ class WorkerScheduleState {
   }
 
   WorkerScheduleState copyWith({
+    List<WorkerShiftMock>? shifts,
     DateTime? focusedMonth,
     DateTime? selectedDate,
   }) {
     return WorkerScheduleState(
-      shifts: shifts,
+      shifts: shifts ?? this.shifts,
       focusedMonth: focusedMonth ?? this.focusedMonth,
       selectedDate: selectedDate ?? this.selectedDate,
     );
@@ -114,16 +122,31 @@ class WorkerScheduleState {
 }
 
 class WorkerScheduleNotifier extends StateNotifier<WorkerScheduleState> {
-  WorkerScheduleNotifier({List<WorkerShiftMock>? initialShifts})
+  WorkerScheduleNotifier(this._ref, {List<WorkerShiftMock>? initialShifts})
       : super(
           WorkerScheduleState(
             shifts: List<WorkerShiftMock>.unmodifiable(
-              initialShifts ?? Mocks.workerShifts,
+              initialShifts ?? const <WorkerShiftMock>[],
             ),
             focusedMonth: DateTime(DateTime.now().year, DateTime.now().month),
             selectedDate: _dateOnly(DateTime.now()),
           ),
-        );
+        ) {
+    if (initialShifts == null) rebuild();
+  }
+
+  final Ref _ref;
+
+  /// 계약이 바뀌면(채용·입금 확인) 출역을 다시 만듭니다.
+  /// 현장 이름·색과 공고(업체명)도 함께 봅니다.
+  void rebuild() {
+    final shifts = buildWorkerShifts(
+      contracts: _ref.read(contractsProvider),
+      sites: _ref.read(employerSitesProvider).sites,
+      jobs: _ref.read(jobBoardJobsProvider),
+    );
+    state = state.copyWith(shifts: shifts);
+  }
 
   void selectDate(DateTime day) {
     final d = _dateOnly(day);
@@ -147,9 +170,26 @@ class WorkerScheduleNotifier extends StateNotifier<WorkerScheduleState> {
       selectedDate: sameMonth ? selected : DateTime(month.year, month.month, 1),
     );
   }
+
+  /// 그 줄의 그 날 입금 확인 — 계약의 그 날짜를 채웁니다.
+  /// (계약 없이 만든 목업 줄은 바꿀 곳이 없어 아무 일도 하지 않습니다)
+  bool confirmPaid(WorkerShiftMock shift) {
+    if (shift.contractId.isEmpty) return false;
+    return _ref
+        .read(contractsProvider.notifier)
+        .confirmPaid(shift.contractId, shift.date);
+  }
 }
 
 final workerScheduleProvider =
-    StateNotifierProvider<WorkerScheduleNotifier, WorkerScheduleState>(
-  (ref) => WorkerScheduleNotifier(),
-);
+    StateNotifierProvider<WorkerScheduleNotifier, WorkerScheduleState>((ref) {
+  final notifier = WorkerScheduleNotifier(ref);
+
+  // 계약·현장·공고가 바뀌면 출역을 다시 만듭니다.
+  // (채용 → 달력에 막대, 현장 색 변경 → 막대 색, 입금 확인 → 점이 체크로)
+  ref.listen(contractsProvider, (_, _) => notifier.rebuild());
+  ref.listen(employerSitesProvider, (_, _) => notifier.rebuild());
+  ref.listen(jobBoardJobsProvider, (_, _) => notifier.rebuild());
+
+  return notifier;
+});

@@ -19,6 +19,7 @@ class WorkerDayDetailCard extends StatelessWidget {
     required this.date,
     required this.shifts,
     this.onCall,
+    this.onConfirmPaid,
     this.cardColor,
   });
 
@@ -29,6 +30,10 @@ class WorkerDayDetailCard extends StatelessWidget {
 
   /// 전화 걸기 — 비워 두면 `tel:` 링크를 엽니다. (테스트에서 가로채기용)
   final ValueChanged<String>? onCall;
+
+  /// 그 줄의 그 날 입금 확인 — 업체가 따로 입금하므로 계약(현장)별로 누릅니다.
+  /// 비워 두면 버튼을 그리지 않습니다.
+  final ValueChanged<WorkerShiftMock>? onConfirmPaid;
 
   final Color? cardColor;
 
@@ -80,6 +85,7 @@ class WorkerDayDetailCard extends StatelessWidget {
                 shift: shifts[i],
                 textTheme: textTheme,
                 onCall: onCall,
+                onConfirmPaid: onConfirmPaid,
               ),
             ],
             const Divider(height: AppSpacing.md),
@@ -112,11 +118,13 @@ class _ShiftRow extends StatelessWidget {
     required this.shift,
     required this.textTheme,
     this.onCall,
+    this.onConfirmPaid,
   });
 
   final WorkerShiftMock shift;
   final TextTheme textTheme;
   final ValueChanged<String>? onCall;
+  final ValueChanged<WorkerShiftMock>? onConfirmPaid;
 
   Future<void> _dial() async {
     final digits = shift.employerPhone.replaceAll(RegExp('[^0-9+]'), '');
@@ -132,6 +140,7 @@ class _ShiftRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasPhone = shift.employerPhone.trim().isNotEmpty;
+    final overdue = _overdueDays();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,7 +158,11 @@ class _ShiftRow extends StatelessWidget {
                 ),
               ),
             ),
-            _PayBadge(paid: shift.paid, textTheme: textTheme),
+            _PayBadge(
+              paid: shift.paid,
+              overdueDays: overdue,
+              textTheme: textTheme,
+            ),
           ],
         ),
         const SizedBox(height: AppSpacing.xxs),
@@ -208,23 +221,103 @@ class _ShiftRow extends StatelessWidget {
               Text('연락처 없음', style: textTheme.bodySmall),
           ],
         ),
+        const SizedBox(height: AppSpacing.xxs),
+        // 입금 — 안 누르면 '미확인 · N일 지남'으로 남고, 누르면 그 날이 완료로 바뀝니다.
+        // (자동으로 끝나는 자리도, 이의·신고 자리도 없습니다)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Text(
+                _payStatusLine(overdue),
+                style: textTheme.bodySmall!.copyWith(
+                  color: shift.paid
+                      ? AppColors.success
+                      : (overdue > 0
+                          ? AppColors.warning
+                          : AppColors.textSecondary),
+                ),
+              ),
+            ),
+            if (!shift.paid && onConfirmPaid != null)
+              TextButton(
+                onPressed: () => onConfirmPaid!(shift),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.gold,
+                  minimumSize: const Size(AppSpacing.zero, AppSpacing.xl),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  side: BorderSide(color: AppColors.gold),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadii.borderSm,
+                  ),
+                ),
+                child: const Text(
+                  '입금 확인',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }
+
+  /// 그 날이 오늘보다 며칠 지났나 (미확인 날의 '경과일')
+  int _overdueDays() {
+    if (shift.paid) return 0;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final days = today.difference(shift.day).inDays;
+    return days > 0 ? days : 0;
+  }
+
+  /// '입금 확인 완료 · 12/16 확인' / '미확인 · 2일 지남' / '입금 확인을 기다립니다'
+  String _payStatusLine(int overdue) {
+    if (shift.paid) {
+      final at = shift.paidConfirmedAt;
+      return at == null
+          ? '입금 확인 완료'
+          : '입금 확인 완료 · ${at.month}/${at.day} 확인';
+    }
+    final parts = <String>[
+      overdue > 0 ? '미확인 · $overdue일 지남' : '입금 확인을 기다립니다',
+    ];
+    if (shift.paymentRequested) parts.add('업체가 확인을 요청했습니다');
+    return parts.join(' · ');
+  }
 }
 
-/// 입금 상태 — 체크(입금 확인 완료) / 점(체결 예정)
+/// 입금 상태 — 체크(입금 확인 완료) / 점(아직 확인 전: 예정 또는 미확인)
 class _PayBadge extends StatelessWidget {
-  const _PayBadge({required this.paid, required this.textTheme});
+  const _PayBadge({
+    required this.paid,
+    required this.overdueDays,
+    required this.textTheme,
+  });
 
   final bool paid;
+
+  /// 그 날이 오늘보다 며칠 지났나 (지난 날인데 확인이 없으면 '미확인')
+  final int overdueDays;
   final TextTheme textTheme;
+
+  String get _label {
+    if (paid) return '완료';
+    return overdueDays > 0 ? '미확인' : '예정';
+  }
 
   @override
   Widget build(BuildContext context) {
     final color = paid ? AppColors.success : AppColors.warning;
     return Tooltip(
-      message: paid ? '입금 확인 완료' : '체결 예정',
+      message: paid
+          ? '입금 확인 완료'
+          : (overdueDays > 0
+              ? '미확인 · 아직 입금 확인을 누르지 않았습니다'
+              : '체결 예정'),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -235,7 +328,7 @@ class _PayBadge extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.xxs),
           Text(
-            paid ? '완료' : '예정',
+            _label,
             style: textTheme.labelSmall!.copyWith(
               color: color,
               fontWeight: FontWeight.w700,

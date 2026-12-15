@@ -134,10 +134,14 @@ class JobApplication {
       );
 }
 
+DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
 /// 채용으로 맺어진 목업 계약 한 건.
 ///
 /// 채용을 누르면 지원이 '확정'이 되고, 이 계약이 생겨 **업체 스케줄의 그 현장·날짜**에
-/// 그 기술자가 배치됩니다. (스키마 후보: contracts + contract_days)
+/// 그 기술자가 배치됩니다. 그리고 이 계약이 기술자 '내 스케줄'의 **유일한 재료**입니다
+/// — 출역 한 줄([WorkerShiftMock])은 계약의 날짜·품수·입금 확인에서 만들어집니다.
+/// (스키마 후보: contracts + contract_days)
 @immutable
 class ContractMock {
   const ContractMock({
@@ -150,6 +154,12 @@ class ContractMock {
     required this.startDate,
     required this.endDate,
     required this.dailyWage,
+    this.employerName = '',
+    this.employerPhone = '',
+    this.poom = 1.0,
+    this.workDays = const <DateTime, double>{},
+    this.paidConfirmedAt = const <DateTime, DateTime>{},
+    this.paymentRequestedAt,
   });
 
   final String id;
@@ -163,14 +173,85 @@ class ContractMock {
   final String trade;
   final DateTime startDate;
   final DateTime endDate;
+
+  /// 하루(1품) 기준 노임
   final int dailyWage;
 
+  /// 부른 업체 이름·연락처 — 기술자 달력·상세 카드가 이 값을 먼저 봅니다.
+  /// (비어 있으면 공고에서 찾습니다 — buildWorkerShifts)
+  final String employerName;
+  final String employerPhone;
+
+  /// 하루 품수 — 반나절짜리 계약이면 0.5.
+  final double poom;
+
+  /// 계약이 잡은 날들 — 날짜 → 그날 품수. (스키마: contract_days)
+  /// 비어 있으면 [startDate]~[endDate]를 [poom]으로 채웁니다.
+  final Map<DateTime, double> workDays;
+
+  /// 날짜별 입금 확인 시각 — 기술자가 그 날 [입금 확인]을 누른 때.
+  /// (스키마: contract_days.paid_confirmed_at — 누르지 않은 날은 비어 있습니다)
+  final Map<DateTime, DateTime> paidConfirmedAt;
+
+  /// 업체가 '입금 확인 요청'을 보낸 시각. 아직 요청 전이면 null.
+  final DateTime? paymentRequestedAt;
+
   bool coversDay(DateTime day) {
-    final d = DateTime(day.year, day.month, day.day);
-    final s = DateTime(startDate.year, startDate.month, startDate.day);
-    final e = DateTime(endDate.year, endDate.month, endDate.day);
+    final d = _dateOnly(day);
+    final s = _dateOnly(startDate);
+    final e = _dateOnly(endDate);
     return !d.isBefore(s) && !d.isAfter(e);
   }
+
+  /// 계약이 잡은 날들 (날짜 순) — [workDays]가 비면 기간 전체를 하루 1품씩.
+  List<DateTime> get days {
+    if (workDays.isEmpty) {
+      final days = <DateTime>[];
+      var cursor = _dateOnly(startDate);
+      final end = _dateOnly(endDate);
+      while (!cursor.isAfter(end)) {
+        days.add(cursor);
+        cursor = cursor.add(const Duration(days: 1));
+      }
+      return days;
+    }
+    return workDays.keys.map(_dateOnly).toList()..sort();
+  }
+
+  /// 그날 품수 (계약에 날짜별 품수가 있으면 그 값)
+  double poomOn(DateTime day) => workDays[_dateOnly(day)] ?? poom;
+
+  /// 그날 입금 확인이 끝났나
+  bool isPaidOn(DateTime day) => paidConfirmedAt.containsKey(_dateOnly(day));
+
+  /// 그날 입금 확인을 누른 시각 (안 눌렀으면 null)
+  DateTime? confirmedAtOn(DateTime day) => paidConfirmedAt[_dateOnly(day)];
+
+  /// 아직 입금 확인이 안 된 날 (날짜 순) — 업체 요청이 어느 날을 가리킬지 정합니다.
+  List<DateTime> get unpaidDays =>
+      days.where((day) => !isPaidOn(day)).toList();
+
+  ContractMock copyWith({
+    Map<DateTime, DateTime>? paidConfirmedAt,
+    DateTime? paymentRequestedAt,
+  }) =>
+      ContractMock(
+        id: id,
+        jobId: jobId,
+        siteId: siteId,
+        workerName: workerName,
+        workerPhone: workerPhone,
+        trade: trade,
+        startDate: startDate,
+        endDate: endDate,
+        dailyWage: dailyWage,
+        employerName: employerName,
+        employerPhone: employerPhone,
+        poom: poom,
+        workDays: workDays,
+        paidConfirmedAt: paidConfirmedAt ?? this.paidConfirmedAt,
+        paymentRequestedAt: paymentRequestedAt ?? this.paymentRequestedAt,
+      );
 }
 
 /// 지원하기 결과 — 화면은 이 값으로 안내 문구만 고릅니다.

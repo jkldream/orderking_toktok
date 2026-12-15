@@ -7,6 +7,7 @@ import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/common/notifications/application/notification_time.dart';
+import 'package:order_king/features/worker/dashboard/application/worker_schedule_notifier.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
 import 'package:order_king/shared/providers/nav_provider.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
@@ -43,6 +44,13 @@ class NotificationPage extends ConsumerWidget {
     final currentMode = ref.read(modeProvider);
     final router = GoRouter.of(context);
 
+    // 기술자 '내 스케줄'의 그 날짜 — 메뉴(탭)를 옮기고 그 날을 골라 둡니다.
+    // (업체가 '입금 확인 요청'을 보내면 `/worker/schedule?date=2026-12-18`이 옵니다)
+    if (path.startsWith(_workerSchedulePath)) {
+      _openWorkerSchedule(context, ref, path);
+      return;
+    }
+
     // 메뉴보다 깊은 화면(내 지원 현황·지원자 관리) — 알림 목록 **위로** 그 화면을 엽니다.
     // (목록을 닫고 같은 순간에 열면 새 화면이 입력을 받지 못합니다. 뒤로 가면 알림 목록)
     if (path.isNotEmpty) {
@@ -74,6 +82,38 @@ class NotificationPage extends ConsumerWidget {
     // 모드를 바꾸면 홈이 '보던 자리'를 따라 옮기므로, 그다음 프레임에 고릅니다.
     modeNotifier.setMode(targetMode);
     WidgetsBinding.instance.addPostFrameCallback((_) => navNotifier.select(index));
+  }
+
+  /// 기술자 '내 스케줄'로 가리키는 알림 경로 — 날짜가 함께 옵니다.
+  static const String _workerSchedulePath = '/worker/schedule';
+
+  /// 알림 목록을 닫고 기술자 모드의 '내 스케줄' 그 날짜를 펼칩니다.
+  void _openWorkerSchedule(BuildContext context, WidgetRef ref, String path) {
+    final raw = Uri.tryParse(path)?.queryParameters['date'];
+    final day = raw == null ? null : DateTime.tryParse(raw);
+
+    Navigator.of(context).maybePop();
+
+    final modeNotifier = ref.read(modeProvider.notifier);
+    final navNotifier = ref.read(navIndexProvider.notifier);
+    final currentMode = ref.read(modeProvider);
+
+    void selectDay() {
+      if (day != null) {
+        ref.read(workerScheduleProvider.notifier).selectDate(day);
+      }
+      final menus = homeMenusFor(AppMode.worker);
+      final index = menus.indexWhere((menu) => menu.id == 'schedule');
+      if (index >= 0) navNotifier.select(index);
+    }
+
+    if (currentMode == AppMode.worker) {
+      selectDay();
+      return;
+    }
+    // 모드를 바꾸면 홈이 '보던 자리'를 따라 옮기므로, 그다음 프레임에 고릅니다.
+    modeNotifier.setMode(AppMode.worker);
+    WidgetsBinding.instance.addPostFrameCallback((_) => selectDay());
   }
 
   @override
