@@ -17,5 +17,5 @@ int offerTargetCount(int headcount) {
 String? offerVolumeWarning({required int headcount, required int selected}) {
   if (headcount <= 0 || selected <= headcount) return null;
   if (selected < offerTargetCount(headcount)) return null;
-  return '모집 $headcount명인데 $selected명에게 보냅니다 · 정원이 차면 나머지는 만료됩니다';
+  return '모집 $headcount명인데 $selected명에게 보냅니다 · 먼저 수락한 사람만 확정됩니다';
 }

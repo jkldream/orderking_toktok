@@ -80,7 +80,7 @@ void main() {
       expect(offerVolumeWarning(headcount: 2, selected: 2), isNull);
       expect(
         offerVolumeWarning(headcount: 2, selected: 3),
-        '모집 2명인데 3명에게 보냅니다 · 정원이 차면 나머지는 만료됩니다',
+        '모집 2명인데 3명에게 보냅니다 · 먼저 수락한 사람만 확정됩니다',
       );
       expect(offerVolumeWarning(headcount: 1, selected: 2), isNotNull);
       expect(offerVolumeWarning(headcount: 3, selected: 4), isNull);
@@ -300,7 +300,7 @@ void main() {
       await tester.tap(find.byType(Checkbox).last);
       await tester.pumpAndSettle();
       expect(
-        find.text('모집 1명인데 2명에게 보냅니다 · 정원이 차면 나머지는 만료됩니다'),
+        find.text('모집 1명인데 2명에게 보냅니다 · 먼저 수락한 사람만 확정됩니다'),
         findsOneWidget,
       );
 
