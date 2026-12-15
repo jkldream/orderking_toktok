@@ -126,16 +126,13 @@ class EmployerCalendarPage extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xs),
               // 현장이 하나도 없을 때 — 빈 화면 대신 안내 + [현장 등록]
               if (state.sites.isEmpty)
-                SizedBox(
-                  height: AppSpacing.xxl * 3 + AppSpacing.lg,
-                  child: OkEmptyState(
-                    message: '등록된 현장이 없습니다.',
-                    hint: '현장을 등록하면 달력에 막대로 서고,\n'
-                        '공정별 인력과 노임이 그 위에서 계산됩니다.',
-                    icon: Icons.apartment_rounded,
-                    actionLabel: readOnly ? null : '현장 등록',
-                    onAction: readOnly ? null : () => _addSite(context, ref),
-                  ),
+                OkEmptyState(
+                  message: '등록된 현장이 없습니다.',
+                  hint: '현장을 등록하면 달력에 막대로 서고,\n'
+                      '공정별 인력과 노임이 그 위에서 계산됩니다.',
+                  icon: Icons.apartment_rounded,
+                  actionLabel: readOnly ? null : '현장 등록',
+                  onAction: readOnly ? null : () => _addSite(context, ref),
                 )
               else if (state.sitesOnSelectedDay.isEmpty)
                 Padding(

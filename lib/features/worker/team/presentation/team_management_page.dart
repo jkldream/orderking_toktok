@@ -93,15 +93,12 @@ class TeamManagementPage extends ConsumerWidget {
                 ),
               ),
               if (isEmptyTeam)
-                SizedBox(
-                  height: AppSpacing.xxl * 3,
-                  child: const OkEmptyState(
-                    message: '아직 팀원이 없습니다.',
-                    hint: '팀 만들기 자리는 준비 중입니다.\n'
-                        '지금은 아래 [팀원 초대]로 함께 일하는 사람을 부르면, '
-                        '수락한 사람부터 이번 달 정산에 들어갑니다.',
-                    icon: Icons.groups_outlined,
-                  ),
+                const OkEmptyState(
+                  message: '아직 팀원이 없습니다.',
+                  hint: '팀 만들기 자리는 준비 중입니다.\n'
+                      '지금은 아래 [팀원 초대]로 함께 일하는 사람을 부르면, '
+                      '수락한 사람부터 이번 달 정산에 들어갑니다.',
+                  icon: Icons.groups_outlined,
                 )
               else ...[
                 _progressCard(
