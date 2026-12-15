@@ -958,7 +958,7 @@ abstract final class Mocks {
         createdAt: ago(hours: 5),
         read: true,
         targetRoute: 'jobs',
-        actionLabel: '일감 보기',
+        actionLabel: '구인 보기',
       ),
       AppNotification(
         id: 'seed-application-rejected',

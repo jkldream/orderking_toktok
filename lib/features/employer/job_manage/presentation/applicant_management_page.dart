@@ -49,7 +49,7 @@ class ApplicantManagementPage extends ConsumerWidget {
     final outcome =
         ref.read(applicationsProvider.notifier).hire(application.id);
     final message = switch (outcome) {
-      HireOutcome.hired => '채용했습니다 · 내 스케줄에 배치했습니다',
+      HireOutcome.hired => '채용했습니다 · 스케줄에 이 기술자를 배치했습니다',
       HireOutcome.full => '정원이 이미 찼습니다',
       HireOutcome.notHireable => '이미 정리된 지원입니다',
       HireOutcome.jobMissing => '공고를 찾을 수 없습니다',
