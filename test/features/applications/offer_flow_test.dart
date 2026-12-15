@@ -447,6 +447,11 @@ void main() {
       expect(find.text('내 지원 현황'), findsOneWidget);
       expect(find.text('체결 요청'), findsNWidgets(2)); // 강조 배지 두 장
       expect(find.text('체결하기'), findsNWidgets(2));
+
+      // 알림에서 온 그 화면이 그대로 눌립니다 (목록을 닫고 열어 입력이 막히지 않는지).
+      await tester.tap(find.text('체결하기').first);
+      await tester.pumpAndSettle();
+      expect(find.text('체결되었습니다'), findsOneWidget);
     });
 
     testWidgets('갤럭시 폭(360)에서도 제안 카드·선택 모드가 넘치지 않는다', (tester) async {

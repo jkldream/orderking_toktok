@@ -43,9 +43,8 @@ class NotificationPage extends ConsumerWidget {
     final currentMode = ref.read(modeProvider);
     final router = GoRouter.of(context);
 
-    Navigator.of(context).maybePop();
-
-    // 메뉴보다 깊은 화면(내 지원 현황·지원자 관리) — 그 화면으로 바로 들어갑니다.
+    // 메뉴보다 깊은 화면(내 지원 현황·지원자 관리) — 알림 목록 **위로** 그 화면을 엽니다.
+    // (목록을 닫고 같은 순간에 열면 새 화면이 입력을 받지 못합니다. 뒤로 가면 알림 목록)
     if (path.isNotEmpty) {
       final targetMode = path.startsWith('/jobs/my-applications')
           ? AppMode.worker
@@ -56,6 +55,8 @@ class NotificationPage extends ConsumerWidget {
       router.push(path);
       return;
     }
+
+    Navigator.of(context).maybePop();
 
     if (route.isEmpty) return;
 
