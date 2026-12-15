@@ -111703,12 +111703,12 @@ o=b.bg(p.gbK(),t.W1)
 n=b.bg(p,t.FX)
 m=A.al3(a)
 m.toString
-A.c5(a,!1).iB()
 if(r.length!==0){if(B.d.bB(r,"/jobs/my-applications"))l=B.c6
 else l=B.d.bB(r,"/jobs/")?B.d7:n
 if(l!==n)o.qr(l)
 m.oc(r,t.X)
-return}if(s.length===0)return
+return}A.c5(a,!1).iB()
+if(s.length===0)return
 l=s==="team"?B.c6:n
 k=l===B.c6?B.hR:B.hO
 j=B.b.vF(k,new A.asQ(s))
