@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:order_king/core/constants/app_colors.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/constants/app_font_sizes.dart';
@@ -52,6 +53,20 @@ class _ContactsLedgerPageState extends State<ContactsLedgerPage> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     return today.difference(day).inDays;
+  }
+
+  /// 전화 걸기 — 번호를 화면에 찍지 않고 `tel:` 스킴으로 폰의 다이얼을 엽니다.
+  ///
+  /// (전에는 이름·번호를 스낵바로만 띄워서 실제로 걸 수 없었습니다)
+  Future<void> _dial(DirectoryContactMock contact) async {
+    final digits = contact.phone.replaceAll(RegExp('[^0-9+]'), '');
+    if (digits.isEmpty) return;
+    final uri = Uri(scheme: 'tel', path: digits);
+    try {
+      await launchUrl(uri);
+    } catch (_) {
+      // 걸 수 없는 환경(웹 미리보기 등)에서는 아무 일도 하지 않습니다.
+    }
   }
 
   @override
@@ -274,11 +289,7 @@ class _ContactsLedgerPageState extends State<ContactsLedgerPage> {
           if (!widget.readOnly)
             IconButton(
               tooltip: '${c.nickname}에게 전화',
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('${c.nickname} · ${c.phone}')),
-                );
-              },
+              onPressed: () => _dial(c),
               iconSize: 21,
               color: AppColors.textPrimary,
               style: IconButton.styleFrom(

@@ -392,6 +392,7 @@ class EmployerSiteMock {
     this.acceptedContacts = 0,
     this.lifecycleBadge = '🚧 공정진행',
     this.awaitingPayment = false,
+    this.jobId = '',
   });
 
   final String id;
@@ -451,6 +452,12 @@ class EmployerSiteMock {
   /// (스키마 후보: sites.payment_status = 'awaiting_confirm')
   final bool awaitingPayment;
 
+  /// 이 현장으로 낸 구인 공고 id — 현장 카드의 '지원자 N명 대기'가 이 공고의
+  /// 지원자 관리 화면으로 가는 열쇠입니다. 비어 있으면 같은 현장 이름의 공고를
+  /// 찾습니다(채용으로 현장이 생길 때 공고와 같은 이름으로 만들어집니다).
+  /// (스키마 후보: job_postings.site_id)
+  final String jobId;
+
   bool get hasProcesses => processes.isNotEmpty;
 
   int get totalActualHeadcount =>
@@ -494,6 +501,7 @@ class EmployerSiteMock {
     int? remainingDays,
     List<String>? confirmedProcessNames,
     int? rainbowIndex,
+    String? jobId,
   }) {
     return EmployerSiteMock(
       id: id,
@@ -532,6 +540,7 @@ class EmployerSiteMock {
       acceptedContacts: acceptedContacts,
       lifecycleBadge: lifecycleBadge,
       awaitingPayment: awaitingPayment,
+      jobId: jobId ?? this.jobId,
     );
   }
 }

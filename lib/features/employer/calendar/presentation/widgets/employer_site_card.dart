@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
+import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_edit_bottom_sheet.dart';
 import 'package:order_king/shared/models/ui_models.dart';
+import 'package:order_king/shared/providers/mode_provider.dart';
+import 'package:order_king/shared/providers/nav_provider.dart';
 import 'package:order_king/shared/widgets/ok_chip.dart';
 
 /// 무지개 대가리 + 아코디언 상세 미니 대시보드
@@ -85,11 +89,49 @@ class EmployerSiteCard extends ConsumerWidget {
     );
   }
 
+  /// 이 현장의 구인 공고 — 현장이 들고 있는 공고 id 우선, 없으면 **같은 현장 이름**의
+  /// 공고를 씁니다. (채용으로 현장이 생길 때 공고와 같은 이름으로 만들어집니다)
+  JobPostingMock? _linkedJob(List<JobPostingMock> jobs) {
+    if (site.jobId.isNotEmpty) {
+      for (final job in jobs) {
+        if (job.id == site.jobId) return job;
+      }
+    }
+    for (final job in jobs) {
+      if (job.siteName == site.siteName) return job;
+    }
+    return null;
+  }
+
+  /// 인맥 탭으로 — '인맥 N명 수락' 칩이 가리키는 사람들이 쌓인 곳.
+  void _openContactsTab(WidgetRef ref) {
+    final menus = homeMenusFor(ref.read(modeProvider));
+    final index = menus.indexWhere((menu) => menu.id == 'contacts');
+    if (index < 0) return;
+    ref.read(navIndexProvider.notifier).select(index);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     final placements =
         ref.watch(contractsProvider).where((c) => c.siteId == site.id).toList();
+
+    // 구인 — 누를 곳이 있는 칩만 그립니다.
+    // '지원자 N명 대기'는 그 현장 공고의 **아직 정리되지 않은 지원**(지원·제안 보냄) 수입니다.
+    final job = _linkedJob(ref.watch(jobBoardJobsProvider));
+    final waiting = job == null
+        ? 0
+        : ref
+            .watch(applicationsProvider)
+            .where((a) => a.jobId == job.id && a.status.isOpen)
+            .length;
+    final onOpenApplicants = readOnly || job == null || waiting <= 0
+        ? null
+        : () => context.push('/jobs/${job.id}/applicants');
+    final onOpenContacts = readOnly || site.acceptedContacts <= 0
+        ? null
+        : () => _openContactsTab(ref);
 
     return Card(
       margin: const EdgeInsets.symmetric(
@@ -174,6 +216,9 @@ class EmployerSiteCard extends ConsumerWidget {
                           onAddProcess: onAddProcess,
                           onDispatch: onDispatch,
                           onRequestPayment: onRequestPayment,
+                          onOpenApplicants: onOpenApplicants,
+                          onOpenContacts: onOpenContacts,
+                          waitingApplicants: waiting,
                           wonFormat: _won,
                         )
                       : const SizedBox.shrink(),
@@ -220,7 +265,10 @@ class _MiniDashboard extends StatelessWidget {
     required this.onAddProcess,
     required this.onDispatch,
     required this.wonFormat,
+    required this.waitingApplicants,
     this.onRequestPayment,
+    this.onOpenApplicants,
+    this.onOpenContacts,
     this.readOnly = false,
   });
 
@@ -229,6 +277,13 @@ class _MiniDashboard extends StatelessWidget {
   final VoidCallback onAddProcess;
   final VoidCallback onDispatch;
   final VoidCallback? onRequestPayment;
+
+  /// 그 현장 공고의 대기 지원자 수 — 0이면 칩을 그리지 않습니다.
+  final int waitingApplicants;
+
+  /// '지원자 N명 대기' → 지원자 관리 · '인맥 N명 수락' → 인맥 탭 (없으면 칩 숨김)
+  final VoidCallback? onOpenApplicants;
+  final VoidCallback? onOpenContacts;
   final NumberFormat wonFormat;
 
   @override
@@ -506,6 +561,9 @@ class _MiniDashboard extends StatelessWidget {
               children: [
                 for (var i = 0; i < site.processes.length; i++)
                   _ProcessConfirmChip(
+                    key: ValueKey<String>(
+                      'process-confirm-${site.processes[i].name}',
+                    ),
                     name: site.processes[i].name,
                     confirmed: site.confirmedProcessNames
                         .contains(site.processes[i].name),
@@ -514,26 +572,40 @@ class _MiniDashboard extends StatelessWidget {
                       orderIndex: i,
                       colorOverrideArgb: site.processes[i].colorOverrideArgb,
                     ),
+                    // 공정별 투입 인원은 인력배치 화면에서 봅니다.
+                    onTap: readOnly ? null : onDispatch,
                   ),
               ],
             ),
           ],
-          const SizedBox(height: AppSpacing.xl),
-          // 6. 구인 (부가)
-          Text(
-            '구인',
-            style: textTheme.titleSmall?.copyWith(
-              color: AppColors.textSecondary,
+          // 6. 구인 (부가) — 누를 곳이 있는 칩만 남깁니다.
+          if (onOpenApplicants != null || onOpenContacts != null) ...[
+            const SizedBox(height: AppSpacing.xl),
+            Text(
+              '구인',
+              style: textTheme.titleSmall?.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Wrap(
-            spacing: AppSpacing.xs,
-            children: [
-              OkChip(label: '지원자 ${site.waitingApplicants}명 대기'),
-              OkChip(label: '인맥 ${site.acceptedContacts}명 수락'),
-            ],
-          ),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              children: [
+                if (onOpenApplicants != null)
+                  OkChip(
+                    key: const ValueKey<String>('site-applicants-chip'),
+                    label: '지원자 $waitingApplicants명 대기',
+                    onTap: onOpenApplicants,
+                  ),
+                if (onOpenContacts != null)
+                  OkChip(
+                    key: const ValueKey<String>('site-contacts-chip'),
+                    label: '인맥 ${site.acceptedContacts}명 수락',
+                    onTap: onOpenContacts,
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -699,19 +771,24 @@ class _ProcessGantt extends StatelessWidget {
 
 class _ProcessConfirmChip extends StatelessWidget {
   const _ProcessConfirmChip({
+    super.key,
     required this.name,
     required this.confirmed,
     required this.color,
+    this.onTap,
   });
 
   final String name;
   final bool confirmed;
   final Color color;
 
+  /// 누르면 그 현장의 인력배치 화면 — 공정별 투입 인원을 그 자리에서 봅니다.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    return Container(
+    final chip = Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xs,
@@ -735,8 +812,23 @@ class _ProcessConfirmChip extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.xxs),
           Text(name, style: textTheme.labelMedium),
+          if (onTap != null) ...[
+            const SizedBox(width: AppSpacing.n3),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: AppSpacing.iconMd,
+              color: AppColors.textTertiary,
+            ),
+          ],
         ],
       ),
+    );
+
+    if (onTap == null) return chip;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: chip,
     );
   }
 }

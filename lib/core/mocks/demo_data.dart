@@ -2297,6 +2297,8 @@ class WorkerIncomeMock {
     required this.paidDays,
     required this.totalAmount,
     required this.paidAmount,
+    this.hasHalfDays = false,
+    this.uniformPoomRate = true,
   });
 
   /// 출역 목록에서 합계를 뽑습니다. (날짜는 하루로 셈 — 반나절 두 곳도 1일)
@@ -2305,11 +2307,17 @@ class WorkerIncomeMock {
 
     final days = <int>{};
     final paidDays = <int>{};
+    final rates = <int>{};
     var poom = 0.0;
     var total = 0;
     var paid = 0;
+    var halfDays = false;
 
     for (final shift in shifts) {
+      if (shift.poom != 1.0) halfDays = true;
+      if (shift.poom > 0) {
+        rates.add((shift.amount / shift.poom).round());
+      }
       final key = shift.date.year * 10000 +
           shift.date.month * 100 +
           shift.date.day;
@@ -2330,6 +2338,9 @@ class WorkerIncomeMock {
       paidDays: paidDays.length,
       totalAmount: total,
       paidAmount: paid,
+      hasHalfDays: halfDays,
+      // 품당 단가가 한 값인가 — 다르면 '평균'이라고 말해야 합니다.
+      uniformPoomRate: rates.length <= 1,
     );
   }
 
@@ -2361,7 +2372,24 @@ class WorkerIncomeMock {
   /// 그중 입금 확인 완료 금액
   final int paidAmount;
 
+  /// 반나절(0.5품) 출역이 섞였나 — 섞이면 '일당'이 날마다 달라집니다.
+  final bool hasHalfDays;
+
+  /// 품당 단가가 모든 출역에서 같은가 (false면 '평균' 표기)
+  final bool uniformPoomRate;
+
   int get amountPerDay => (poom * dailyWage).round();
+
+  /// 품당 단가 — 품수로 나눈 값이라 반나절이 섞여도 흔들리지 않습니다.
+  int get ratePerPoom => totalPoom <= 0 ? 0 : (totalAmount / totalPoom).round();
+
+  /// 일한 날 × 품당 단가가 합계와 **정확히** 맞는가 (맞을 때만 곱셈 줄을 씁니다)
+  bool get daysTimesRateMatches =>
+      days > 0 && ratePerPoom > 0 && days * ratePerPoom == totalAmount;
+
+  /// 곱셈 한 줄로 깔끔하게 말할 수 있는가 — 반나절이 없고 단가가 하나일 때만.
+  bool get isSimpleMultiplication =>
+      !hasHalfDays && uniformPoomRate && daysTimesRateMatches;
 
   int get upcomingDays => days > paidDays ? days - paidDays : 0;
 

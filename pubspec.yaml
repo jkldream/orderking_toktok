@@ -53,6 +53,9 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
 
+  # 전화 걸기(tel:)를 테스트에서 가로채기 위해 — 가짜 런처를 세우는 데만 씁니다.
+  url_launcher_platform_interface: ^2.3.2
+
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 

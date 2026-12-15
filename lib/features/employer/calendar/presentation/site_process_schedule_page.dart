@@ -83,14 +83,20 @@ class _SiteProcessSchedulePageState
     notifier.setProcessColor(processName, picked.toARGB32());
   }
 
-  /// 추후 로직: 선택된 공정과 공정별 날수를 공간별(주거/상업/전체) 폼 양식으로 저장.
-  /// 매번 처음부터 스케줄을 만들지 않도록, 사용자가 저장한 날수 형태 템플릿으로 재사용한다.
+  /// 공정 폼 저장 — 지금 칠한 공정(이름·시작/끝·색)을 그 현장에 적어 둡니다.
+  ///
+  /// 확정과 달리 화면에 남아 이어서 칠할 수 있고, 저장한 공정은 현장 카드의
+  /// 공정 일정표와 달력 막대에 그대로 보입니다.
+  /// (전에는 '추후 연동됩니다' 스낵바만 띄우고 아무것도 저장하지 않았습니다)
   void _onSaveProcessForm() {
-    // TODO(process-form): 선택 공정 + 공정별 dayKeys 개수(날수)를
-    // 현재 공간 필터(전체/주거공간/상업공간) 키로 로컬·서버에 저장하는 로직 구현.
+    final saved = ref.read(employerSitesProvider.notifier).saveProcessForm();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('공정 폼 저장은 추후 연동됩니다.'),
+      SnackBar(
+        content: Text(
+          saved == 0
+              ? '저장할 공정이 없습니다 · 달력에 먼저 공정을 칠해 주세요.'
+              : '공정 폼을 저장했습니다 · 공정 $saved개',
+        ),
       ),
     );
   }

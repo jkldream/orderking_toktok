@@ -253,10 +253,28 @@ class WorkerDashboardPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.xxs),
-          Text(
-            '${income.days}일 × ${poom(income.poom)}품 × ${won(income.dailyWage)}',
-            style: textTheme.bodySmall,
-          ),
+          // 반나절이 없고 단가가 하나면 곱셈 한 줄로 정확히 말합니다.
+          // 섞여 있으면 곱셈을 쓰지 않고 '일수 · 품수'와 품당 단가로 적습니다.
+          if (income.isSimpleMultiplication)
+            Text(
+              '${income.days}일 × ${won(income.ratePerPoom)}',
+              style: textTheme.bodySmall,
+            )
+          else ...[
+            Text(
+              '${income.days}일 · ${poom(income.totalPoom)}품',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.hairline),
+            Text(
+              income.uniformPoomRate
+                  ? '일당이 섞여 있어 · 품당 ${won(income.ratePerPoom)}'
+                  : '일당이 섞여 있어 · 품당 평균 ${won(income.ratePerPoom)}',
+              style: textTheme.bodySmall!.copyWith(
+                color: AppColors.textTertiary,
+              ),
+            ),
+          ],
         ],
       ),
     );

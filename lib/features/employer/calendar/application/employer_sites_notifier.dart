@@ -449,61 +449,97 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     );
   }
 
+  /// 칠해 둔 공정(이름·시작/끝·색)을 그 현장의 공정 목록으로 옮겨 적습니다.
+  ///
+  /// '공정 폼 저장'과 '공정 스케줄 확정'이 **같은 변환**을 씁니다 — 두 버튼이
+  /// 다른 결과를 만들지 않게 한 곳에 둡니다.
+  EmployerSiteMock _siteWithDrafts(
+    EmployerSiteMock site,
+    ProcessScheduleSession session,
+  ) {
+    final processes = <SiteProcessMock>[];
+    DateTime? siteStart;
+    DateTime? siteEnd;
+
+    for (final draft in session.drafts.values) {
+      if (draft.dayKeys.isEmpty) continue;
+      final days = draft.dayKeys.map(_fromKey).toList()..sort();
+      final start = days.first;
+      final end = days.last;
+      SiteProcessMock? prev;
+      for (final p in site.processes) {
+        if (p.name == draft.name) {
+          prev = p;
+          break;
+        }
+      }
+      processes.add(
+        SiteProcessMock(
+          id: prev?.id ?? 'proc-${draft.name}-${start.millisecondsSinceEpoch}',
+          name: draft.name,
+          colorOverrideArgb: draft.colorOverrideArgb,
+          startDate: start,
+          endDate: end,
+          seniorHeadcount: prev?.seniorHeadcount ?? 0,
+          midHeadcount: prev?.midHeadcount ?? 0,
+          juniorHeadcount: prev?.juniorHeadcount ?? 0,
+        ),
+      );
+      siteStart = siteStart == null || start.isBefore(siteStart)
+          ? start
+          : siteStart;
+      siteEnd = siteEnd == null || end.isAfter(siteEnd) ? end : siteEnd;
+    }
+
+    final start = siteStart ?? site.startDate;
+    final end = siteEnd ?? site.endDate;
+    final span = end.difference(start).inDays + 1;
+    return site.copyWith(
+      processes: processes,
+      startDate: start,
+      endDate: end,
+      activeTrade: processes.isEmpty ? '' : processes.first.name,
+      remainingDays: span,
+    );
+  }
+
+  /// 공정 폼 저장 — 지금 칠한 공정을 **그 현장에 바로** 적어 둡니다.
+  ///
+  /// 확정([saveProcessSchedule])과 달리 화면에 남아 이어서 칠할 수 있고, 저장한
+  /// 공정은 현장 카드의 공정 일정표와 달력 막대에 그대로 보입니다.
+  /// (템플릿으로 쌓는 일은 DB 연결 뒤에 붙입니다 — 지금은 이 현장의 공정만)
+  /// 돌려주는 값: 저장된 공정 수 (0이면 칠한 것이 없어 아무것도 바뀌지 않음)
+  int saveProcessForm() {
+    final session = state.processSession;
+    if (session == null) return 0;
+    final site = state.siteById(session.siteId);
+    if (site == null) return 0;
+
+    final updated = _siteWithDrafts(site, session);
+    final saved = updated.processes.length;
+    if (saved == 0 && site.processes.isNotEmpty) {
+      // 아무것도 안 칠았으면 기존 일정을 지우지 않습니다.
+      return 0;
+    }
+
+    state = state.copyWith(
+      sites: state.sites
+          .map((s) => s.id == site.id ? updated : s)
+          .toList(),
+    );
+    return saved;
+  }
+
   void saveProcessSchedule() {
     final session = state.processSession;
     if (session == null) return;
 
     state = state.copyWith(
-      sites: state.sites.map((site) {
-        if (site.id != session.siteId) return site;
-
-        final processes = <SiteProcessMock>[];
-        DateTime? siteStart;
-        DateTime? siteEnd;
-
-        for (final draft in session.drafts.values) {
-          if (draft.dayKeys.isEmpty) continue;
-          final days = draft.dayKeys.map(_fromKey).toList()..sort();
-          final start = days.first;
-          final end = days.last;
-          SiteProcessMock? prev;
-          for (final p in site.processes) {
-            if (p.name == draft.name) {
-              prev = p;
-              break;
-            }
-          }
-          processes.add(
-            SiteProcessMock(
-              id: prev?.id ??
-                  'proc-${draft.name}-${start.millisecondsSinceEpoch}',
-              name: draft.name,
-              colorOverrideArgb: draft.colorOverrideArgb,
-              startDate: start,
-              endDate: end,
-              seniorHeadcount: prev?.seniorHeadcount ?? 0,
-              midHeadcount: prev?.midHeadcount ?? 0,
-              juniorHeadcount: prev?.juniorHeadcount ?? 0,
-            ),
-          );
-          siteStart = siteStart == null || start.isBefore(siteStart)
-              ? start
-              : siteStart;
-          siteEnd =
-              siteEnd == null || end.isAfter(siteEnd) ? end : siteEnd;
-        }
-
-        final start = siteStart ?? site.startDate;
-        final end = siteEnd ?? site.endDate;
-        final span = end.difference(start).inDays + 1;
-        return site.copyWith(
-          processes: processes,
-          startDate: start,
-          endDate: end,
-          activeTrade: processes.isEmpty ? '' : processes.first.name,
-          remainingDays: span,
-        );
-      }).toList(),
+      sites: state.sites
+          .map((site) => site.id == session.siteId
+              ? _siteWithDrafts(site, session)
+              : site)
+          .toList(),
       selectedDate: state.selectedDate,
       expandedSiteId: session.siteId,
       clearProcessSession: true,

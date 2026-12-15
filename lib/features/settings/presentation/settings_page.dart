@@ -4,6 +4,7 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/constants/app_font_sizes.dart';
+import 'package:order_king/features/settings/application/job_alert_provider.dart';
 import 'package:order_king/shared/providers/theme_mode_provider.dart';
 
 /// My > 설정
@@ -16,6 +17,7 @@ class SettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
+    final jobAlertOn = ref.watch(jobAlertProvider);
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -83,10 +85,17 @@ class SettingsPage extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
           _sectionLabel(textTheme, '알림'),
-          _PlainRow(
+          // 새 구인 알림 — 켜고 끈 값을 이 기기에 기억합니다.
+          // (실제 발송은 DB 연결 뒤 — 지금은 '받겠다'는 값만 저장합니다)
+          _SwitchRow(
             icon: Icons.notifications_none_rounded,
             label: '새 구인 알림',
-            trailing: '준비 중',
+            hint: jobAlertOn
+                ? '켜짐 · DB 연결 뒤에 실제 발송이 시작됩니다'
+                : 'DB 연결 뒤에 실제로 발송됩니다',
+            value: jobAlertOn,
+            onChanged: (v) =>
+                ref.read(jobAlertProvider.notifier).setEnabled(v),
           ),
           const SizedBox(height: AppSpacing.lg),
           _sectionLabel(textTheme, '앱 정보'),
@@ -199,6 +208,58 @@ class _ColorOption extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 켜고 끄는 줄 — 이름 아래 한 줄 안내가 붙습니다.
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.icon,
+    required this.label,
+    required this.hint,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String label;
+  final String hint;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.only(left: AppSpacing.md, right: AppSpacing.xxs),
+      decoration: BoxDecoration(
+        color: AppColors.navySurface,
+        borderRadius: AppRadii.borderMd,
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: AppColors.textSecondary),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: textTheme.titleSmall),
+                const SizedBox(height: AppSpacing.hairline),
+                Text(hint, style: textTheme.bodySmall),
+              ],
+            ),
+          ),
+          Switch(
+            key: const ValueKey<String>('job-alert-switch'),
+            value: value,
+            onChanged: onChanged,
+            activeTrackColor: AppColors.gold,
+          ),
+        ],
       ),
     );
   }
