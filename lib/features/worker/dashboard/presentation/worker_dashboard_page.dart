@@ -117,7 +117,7 @@ class WorkerDashboardPage extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
             child: Text(
-              '입금은 쌍방 확인입니다. 업체가 확인하고 내가 확인하면 ‘입금 확인 완료’로 넘어갑니다.',
+              '입금 확인은 두 단계입니다. 업체가 입금하고 확인을 요청하면, 내가 확인해 ‘입금 확인 완료’로 넘어갑니다.',
               style: textTheme.bodySmall,
             ),
           ),
@@ -268,8 +268,8 @@ class WorkerDashboardPage extends ConsumerWidget {
             const SizedBox(height: AppSpacing.hairline),
             Text(
               income.uniformPoomRate
-                  ? '일당이 섞여 있어 · 품당 ${won(income.ratePerPoom)}'
-                  : '일당이 섞여 있어 · 품당 평균 ${won(income.ratePerPoom)}',
+                  ? '일당이 섞여 품당 ${won(income.ratePerPoom)}'
+                  : '일당이 섞여 품당 평균 ${won(income.ratePerPoom)}',
               style: textTheme.bodySmall!.copyWith(
                 color: AppColors.textTertiary,
               ),

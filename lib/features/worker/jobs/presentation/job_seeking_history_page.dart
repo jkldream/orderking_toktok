@@ -82,7 +82,7 @@ class JobSeekingHistoryPage extends ConsumerWidget {
           title: '체결되었습니다',
           message: '${job.siteName}\n'
               '${_startLine(job.workStartDate)} · 일당 ${MoneyFormat.won(job.dailyWage)}\n'
-              '업체 스케줄에 배치했습니다.',
+              '내 스케줄에 올렸습니다.',
           accent: AppColors.success,
           icon: Icons.task_alt_rounded,
         );

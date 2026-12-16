@@ -436,7 +436,7 @@ class _MiniDashboard extends StatelessWidget {
               children: [
                 Text(
                   '지출 ${wonFormat.format(site.spentWon)} / '
-                  '예산 ${wonFormat.format(site.budgetWon)}',
+                  '${site.budgetWon > 0 ? '예산 ${wonFormat.format(site.budgetWon)}' : '예산 미정'}',
                   style: textTheme.labelSmall,
                 ),
                 const SizedBox(height: AppSpacing.xxs),

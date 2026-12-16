@@ -171,7 +171,7 @@ class _ProcessDispatchPanel extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        Text('필요 인원 (가설)', style: textTheme.titleSmall),
+        Text('필요 인원', style: textTheme.titleSmall),
         const SizedBox(height: AppSpacing.sm),
         _HeadcountRow(
           label: '기공',

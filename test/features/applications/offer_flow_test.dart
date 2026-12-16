@@ -419,7 +419,7 @@ void main() {
       await tester.tap(find.text('체결하기').first);
       await tester.pumpAndSettle();
       expect(find.text('체결되었습니다'), findsOneWidget);
-      expect(find.textContaining('업체 스케줄에 배치했습니다'), findsOneWidget);
+      expect(find.textContaining('내 스케줄에 올렸습니다'), findsOneWidget);
 
       await tester.tap(find.text('확인'));
       await tester.pumpAndSettle();
