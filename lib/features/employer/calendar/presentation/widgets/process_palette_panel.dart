@@ -9,12 +9,12 @@ import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 
-/// 달력 **아래 영역만** 공정 팔레트 세팅으로 바꿉니다 — 페이지 이동 없음.
+/// 달력 **아래 영역만** 공종 팔레트 세팅으로 바꿉니다 — 페이지 이동 없음.
 ///
 /// 스펙 2.1.1 흐름:
 /// ① [현장 추가](날짜 하루 + 현장명) ② 공종 18개 중 물감 선택
-/// ③ 달력 날짜를 터치해 색칠 ④ 아코디언 공정별 [상세 설정]에서 등급별 인원·
-/// 예상 일당·자재비 입력 ⑤ 총 공사 금액(인건비+자재비)·공정 진척도
+/// ③ 달력 날짜를 터치해 색칠 ④ 아코디언 공종별 [상세 설정]에서 등급별 인원·
+/// 예상 일당·자재비 입력 ⑤ 총 공사 금액(인건비+자재비)·공종 진척도
 /// ⑥ [완료]로 첫날~마지막 날 공사 기간 확정, [구인공고]로 인원·일당을 넘겨 게시.
 class ProcessPalettePanel extends ConsumerStatefulWidget {
   const ProcessPalettePanel({
@@ -41,7 +41,8 @@ class ProcessPalettePanel extends ConsumerStatefulWidget {
     int? midWageWon,
     int? juniorWageWon,
     int? materialCostWon,
-  }) onDetailChanged;
+  })
+  onDetailChanged;
   final ValueChanged<List<String>> onApplyPreset;
   final ValueChanged<String> onSavePreset;
   final VoidCallback onComplete;
@@ -66,7 +67,7 @@ class _ProcessPalettePanelState extends ConsumerState<ProcessPalettePanel> {
     final painted = session.paintedDrafts;
     final presets = ref.watch(tradePresetsProvider);
 
-    // 상세 설정을 편집 중인 공정이 사라졌으면 접습니다.
+    // 상세 설정을 편집 중인 공종이 사라졌으면 접습니다.
     if (_expandedName != null && session.drafts[_expandedName] == null) {
       _expandedName = null;
     }
@@ -85,7 +86,7 @@ class _ProcessPalettePanelState extends ConsumerState<ProcessPalettePanel> {
             children: [
               Expanded(
                 child: Text(
-                  '${session.siteName} · 공정 팔레트',
+                  '${session.siteName} · 공종 팔레트',
                   style: textTheme.titleSmall,
                 ),
               ),
@@ -126,7 +127,8 @@ class _ProcessPalettePanelState extends ConsumerState<ProcessPalettePanel> {
                   avatar: const Icon(Icons.save_outlined, size: 16),
                   label: const Text('프리셋 저장'),
                   visualDensity: VisualDensity.compact,
-                  onPressed: () => _savePreset(painted.map((d) => d.name).toList()),
+                  onPressed: () =>
+                      _savePreset(painted.map((d) => d.name).toList()),
                 ),
               ],
             ),
@@ -138,7 +140,8 @@ class _ProcessPalettePanelState extends ConsumerState<ProcessPalettePanel> {
             builder: (context, constraints) {
               const columns = 4;
               final gap = AppSpacing.xs;
-              final chipW = (constraints.maxWidth - gap * (columns - 1)) / columns;
+              final chipW =
+                  (constraints.maxWidth - gap * (columns - 1)) / columns;
               return Wrap(
                 spacing: gap,
                 runSpacing: gap,
@@ -149,18 +152,21 @@ class _ProcessPalettePanelState extends ConsumerState<ProcessPalettePanel> {
                       orderIndex: i,
                       width: chipW,
                       active:
-                          session.activeProcessName == Mocks.registerTradeOptions[i],
+                          session.activeProcessName ==
+                          Mocks.registerTradeOptions[i],
                       painted:
-                          session.drafts[Mocks.registerTradeOptions[i]]?.dayKeys
-                                  .isNotEmpty ??
-                              false,
-                      onTap: () => widget.onSelectTrade(
-                        Mocks.registerTradeOptions[i],
-                      ),
+                          session
+                              .drafts[Mocks.registerTradeOptions[i]]
+                              ?.dayKeys
+                              .isNotEmpty ??
+                          false,
+                      onTap: () =>
+                          widget.onSelectTrade(Mocks.registerTradeOptions[i]),
                       onLongPress: widget.onLongPressTrade == null
                           ? null
-                          : () =>
-                              widget.onLongPressTrade!(Mocks.registerTradeOptions[i]),
+                          : () => widget.onLongPressTrade!(
+                              Mocks.registerTradeOptions[i],
+                            ),
                     ),
                 ],
               );
@@ -168,7 +174,7 @@ class _ProcessPalettePanelState extends ConsumerState<ProcessPalettePanel> {
           ),
           const SizedBox(height: AppSpacing.md),
 
-          // ── 아코디언 공정별 상세 설정
+          // ── 아코디언 공종별 상세 설정
           if (painted.isEmpty)
             Container(
               padding: const EdgeInsets.all(AppSpacing.md),
@@ -178,12 +184,12 @@ class _ProcessPalettePanelState extends ConsumerState<ProcessPalettePanel> {
                 border: Border.all(color: AppColors.divider),
               ),
               child: Text(
-                '아직 칠한 공정이 없습니다. 위에서 공종을 고르고 달력 날짜를 눌러 주세요.',
+                '아직 칠한 공종이 없습니다. 위에서 공종을 고르고 달력 날짜를 눌러 주세요.',
                 style: textTheme.bodySmall,
               ),
             )
           else ...[
-            Text('공정별 상세 설정', style: textTheme.titleSmall),
+            Text('공종별 상세 설정', style: textTheme.titleSmall),
             const SizedBox(height: AppSpacing.xs),
             for (var i = 0; i < painted.length; i++)
               _ProcessAccordion(
@@ -192,8 +198,9 @@ class _ProcessPalettePanelState extends ConsumerState<ProcessPalettePanel> {
                 expanded: _expandedName == painted[i].name,
                 paintedNames: painted.map((d) => d.name).toList(),
                 onToggle: () => setState(() {
-                  _expandedName =
-                      _expandedName == painted[i].name ? null : painted[i].name;
+                  _expandedName = _expandedName == painted[i].name
+                      ? null
+                      : painted[i].name;
                 }),
                 onSelectTab: (name) => setState(() => _expandedName = name),
                 onDetailChanged: widget.onDetailChanged,
@@ -201,7 +208,7 @@ class _ProcessPalettePanelState extends ConsumerState<ProcessPalettePanel> {
             const SizedBox(height: AppSpacing.md),
           ],
 
-          // ── 총 공사 금액 시뮬레이션 + 공정 진척도
+          // ── 총 공사 금액 시뮬레이션 + 공종 진척도
           _SimulationCard(session: session),
           const SizedBox(height: AppSpacing.md),
           Row(
@@ -228,9 +235,9 @@ class _ProcessPalettePanelState extends ConsumerState<ProcessPalettePanel> {
 
   Future<void> _savePreset(List<String> trades) async {
     if (trades.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('공정을 먼저 칠해 주세요.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('공종을 먼저 칠해 주세요.')));
       return;
     }
     final controller = TextEditingController();
@@ -258,7 +265,7 @@ class _ProcessPalettePanelState extends ConsumerState<ProcessPalettePanel> {
     if (name == null || !mounted) return;
     widget.onSavePreset(name);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('프리셋을 저장했습니다: ${trades.length}개 공정')),
+      SnackBar(content: Text('프리셋을 저장했습니다: ${trades.length}개 공종')),
     );
   }
 }
@@ -348,14 +355,21 @@ class _ProcessAccordion extends StatelessWidget {
     int? midWageWon,
     int? juniorWageWon,
     int? materialCostWon,
-  }) onDetailChanged;
+  })
+  onDetailChanged;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final color = SiteColorPalette.forProcess(draft.name, orderIndex: orderIndex);
-    final days = draft.dayKeys.map((k) => DateTime(k ~/ 10000, (k % 10000) ~/ 100, k % 100)).toList()
-      ..sort();
+    final color = SiteColorPalette.forProcess(
+      draft.name,
+      orderIndex: orderIndex,
+    );
+    final days =
+        draft.dayKeys
+            .map((k) => DateTime(k ~/ 10000, (k % 10000) ~/ 100, k % 100))
+            .toList()
+          ..sort();
     final range = days.isEmpty
         ? '-'
         : '${days.first.month}/${days.first.day} ~ ${days.last.month}/${days.last.day}';
@@ -365,9 +379,7 @@ class _ProcessAccordion extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.navySurface,
         borderRadius: AppRadii.borderMd,
-        border: Border.all(
-          color: expanded ? color : AppColors.divider,
-        ),
+        border: Border.all(color: expanded ? color : AppColors.divider),
       ),
       child: Column(
         children: [
@@ -380,7 +392,10 @@ class _ProcessAccordion extends StatelessWidget {
                   Container(
                     width: AppSpacing.sm,
                     height: AppSpacing.sm,
-                    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
@@ -422,7 +437,7 @@ class _ProcessAccordion extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 공정 목차 탭 — 한 화면 안에서 다른 공정으로 넘겨 편집
+                  // 공종 목차 탭 — 한 화면 안에서 다른 공종으로 넘겨 편집
                   SizedBox(
                     height: 32,
                     child: ListView(
@@ -430,7 +445,9 @@ class _ProcessAccordion extends StatelessWidget {
                       children: [
                         for (final name in paintedNames)
                           Padding(
-                            padding: const EdgeInsets.only(right: AppSpacing.xxs),
+                            padding: const EdgeInsets.only(
+                              right: AppSpacing.xxs,
+                            ),
                             child: ChoiceChip(
                               label: Text(name),
                               selected: name == draft.name,
@@ -446,10 +463,8 @@ class _ProcessAccordion extends StatelessWidget {
                     label: '기공',
                     headcount: draft.seniorHeadcount,
                     wageManwon: (draft.seniorWageWon / 10000).round(),
-                    onHeadcount: (v) => onDetailChanged(
-                      processName: draft.name,
-                      senior: v,
-                    ),
+                    onHeadcount: (v) =>
+                        onDetailChanged(processName: draft.name, senior: v),
                     onWage: (v) => onDetailChanged(
                       processName: draft.name,
                       seniorWageWon: v * 10000,
@@ -459,10 +474,8 @@ class _ProcessAccordion extends StatelessWidget {
                     label: '준공',
                     headcount: draft.midHeadcount,
                     wageManwon: (draft.midWageWon / 10000).round(),
-                    onHeadcount: (v) => onDetailChanged(
-                      processName: draft.name,
-                      mid: v,
-                    ),
+                    onHeadcount: (v) =>
+                        onDetailChanged(processName: draft.name, mid: v),
                     onWage: (v) => onDetailChanged(
                       processName: draft.name,
                       midWageWon: v * 10000,
@@ -472,10 +485,8 @@ class _ProcessAccordion extends StatelessWidget {
                     label: '초공',
                     headcount: draft.juniorHeadcount,
                     wageManwon: (draft.juniorWageWon / 10000).round(),
-                    onHeadcount: (v) => onDetailChanged(
-                      processName: draft.name,
-                      junior: v,
-                    ),
+                    onHeadcount: (v) =>
+                        onDetailChanged(processName: draft.name, junior: v),
                     onWage: (v) => onDetailChanged(
                       processName: draft.name,
                       juniorWageWon: v * 10000,
@@ -591,8 +602,9 @@ class _NumberField extends StatefulWidget {
 }
 
 class _NumberFieldState extends State<_NumberField> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initial == 0 ? '' : '${widget.initial}');
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial == 0 ? '' : '${widget.initial}',
+  );
 
   @override
   void dispose() {
@@ -629,7 +641,9 @@ class _SimulationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final painted = session.paintedDrafts.length;
-    final filled = session.paintedDrafts.where((d) => d.totalHeadcount > 0).length;
+    final filled = session.paintedDrafts
+        .where((d) => d.totalHeadcount > 0)
+        .length;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
@@ -646,16 +660,10 @@ class _SimulationCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _CostCell(
-                  label: '인건비',
-                  value: session.laborCostWon,
-                ),
+                child: _CostCell(label: '인건비', value: session.laborCostWon),
               ),
               Expanded(
-                child: _CostCell(
-                  label: '자재비',
-                  value: session.materialCostWon,
-                ),
+                child: _CostCell(label: '자재비', value: session.materialCostWon),
               ),
             ],
           ),
@@ -680,15 +688,17 @@ class _SimulationCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.xs),
               Text(
-                '공정 진척도 ${session.progressPercent}%',
+                '공종 진척도 ${session.progressPercent}%',
                 style: textTheme.labelSmall,
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.hairline),
           Text(
-            '공정 $painted개 · 인원 입력 $filled개',
-            style: textTheme.labelSmall!.copyWith(color: AppColors.textSecondary),
+            '공종 $painted개 · 인원 입력 $filled개',
+            style: textTheme.labelSmall!.copyWith(
+              color: AppColors.textSecondary,
+            ),
           ),
         ],
       ),

@@ -39,7 +39,8 @@ class _UrgentJobSheetState extends State<UrgentJobSheet> {
     super.dispose();
   }
 
-  bool get _canSubmit => _siteController.text.trim().isNotEmpty && _headcount > 0;
+  bool get _canSubmit =>
+      _siteController.text.trim().isNotEmpty && _headcount > 0;
 
   void _submit() {
     if (!_canSubmit) return;

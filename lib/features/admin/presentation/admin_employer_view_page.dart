@@ -59,7 +59,8 @@ class AdminEmployerViewPage extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _ReadOnlyBanner(
-                    subtitle: '${region?.name ?? '-'} · '
+                    subtitle:
+                        '${region?.name ?? '-'} · '
                         '현장 ${employer.siteCount} · 공고 ${employer.jobCount} · '
                         '이번 달 ${_poom(employer.monthPoom)}품',
                   ),

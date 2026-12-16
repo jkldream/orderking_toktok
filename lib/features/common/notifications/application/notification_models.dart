@@ -88,14 +88,14 @@ class AppNotification {
   final String? actionLabel;
 
   AppNotification copyWith({bool? read}) => AppNotification(
-        id: id,
-        kind: kind,
-        title: title,
-        body: body,
-        createdAt: createdAt,
-        read: read ?? this.read,
-        targetRoute: targetRoute,
-        targetPath: targetPath,
-        actionLabel: actionLabel,
-      );
+    id: id,
+    kind: kind,
+    title: title,
+    body: body,
+    createdAt: createdAt,
+    read: read ?? this.read,
+    targetRoute: targetRoute,
+    targetPath: targetPath,
+    actionLabel: actionLabel,
+  );
 }

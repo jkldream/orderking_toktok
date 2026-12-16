@@ -44,11 +44,11 @@ class TeamManagementPage extends ConsumerWidget {
 
     // 정산은 수락해서 팀원이 된 사람만 — 초대 대기·나감·내보냄은 빠집니다.
     final members = team.where((m) => m.membership.isMember).toList();
-    final invitedCount =
-        team.where((m) => m.membership == TeamMembership.invited).length;
+    final invitedCount = team
+        .where((m) => m.membership == TeamMembership.invited)
+        .length;
     final total = members.fold<int>(0, (s, m) => s + m.amount);
-    final doneCount =
-        members.where((m) => m.stage == PayStage.memberOk).length;
+    final doneCount = members.where((m) => m.stage == PayStage.memberOk).length;
     final doneSum = members
         .where((m) => m.stage == PayStage.memberOk)
         .fold<int>(0, (s, m) => s + m.amount);
@@ -98,7 +98,8 @@ class TeamManagementPage extends ConsumerWidget {
               if (isEmptyTeam)
                 const OkEmptyState(
                   message: '아직 팀원이 없습니다.',
-                  hint: '팀 만들기 자리는 준비 중입니다.\n'
+                  hint:
+                      '팀 만들기 자리는 준비 중입니다.\n'
                       '지금은 아래 [팀원 초대]로 함께 일하는 사람을 부르면, '
                       '수락한 사람부터 이번 달 정산에 들어갑니다.',
                   icon: Icons.groups_outlined,
@@ -159,9 +160,7 @@ class TeamManagementPage extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xxs,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
                 child: Text(
                   '합계는 날짜마다 그날의 일당으로 계산합니다. (월 중간에 일당이 바뀌면 날짜별 금액이 다릅니다)\n'
                   '팀장이 정산을 확인하면 ‘팀원 확인 대기’가 되고, 팀원이 확인하면 ‘확인 완료’로 끝납니다.\n'
@@ -262,9 +261,7 @@ class TeamManagementPage extends ConsumerWidget {
                         if (!sent || !context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text(
-                              '${candidate.name} 님에게 팀 초대를 보냈습니다',
-                            ),
+                            content: Text('${candidate.name} 님에게 팀 초대를 보냈습니다'),
                           ),
                         );
                       },
@@ -313,10 +310,7 @@ class TeamManagementPage extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final waiting = invites.where((i) => i.isWaiting).length;
     return Padding(
-      padding: const EdgeInsets.only(
-        top: AppSpacing.sm,
-        bottom: AppSpacing.xs,
-      ),
+      padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.xs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -424,10 +418,7 @@ class TeamManagementPage extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(
-            _inviteNote(invite),
-            style: textTheme.bodySmall,
-          ),
+          Text(_inviteNote(invite), style: textTheme.bodySmall),
           if (invite.isWaiting || invite.isMember) ...[
             const SizedBox(height: AppSpacing.xs),
             Row(
@@ -443,11 +434,8 @@ class TeamManagementPage extends ConsumerWidget {
                   ),
                   TextButton.icon(
                     key: ValueKey<String>('invite-leave-${invite.id}'),
-                    onPressed: () => _confirmLeaveInvite(
-                      context,
-                      notifier,
-                      invite,
-                    ),
+                    onPressed: () =>
+                        _confirmLeaveInvite(context, notifier, invite),
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.textTertiary,
                       minimumSize: const Size(AppSpacing.zero, 36),
@@ -491,8 +479,7 @@ class TeamManagementPage extends ConsumerWidget {
                     height: 40,
                     child: FilledButton(
                       key: ValueKey<String>('invite-accept-${invite.id}'),
-                      onPressed: () =>
-                          _acceptInvite(context, notifier, invite),
+                      onPressed: () => _acceptInvite(context, notifier, invite),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.gold,
                         foregroundColor: AppColors.textOnGold,
@@ -534,9 +521,9 @@ class TeamManagementPage extends ConsumerWidget {
   ) {
     final done = notifier.accept(invite.id);
     if (!done || !context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${invite.teamName} 팀원이 되었습니다')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('${invite.teamName} 팀원이 되었습니다')));
   }
 
   void _declineInvite(
@@ -546,9 +533,9 @@ class TeamManagementPage extends ConsumerWidget {
   ) {
     final done = notifier.decline(invite.id);
     if (!done || !context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${invite.teamName} 초대를 거절했습니다')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('${invite.teamName} 초대를 거절했습니다')));
   }
 
   /// 팀 나가기 — 한 번 확인하고 나갑니다. (까닭은 '본인 탈퇴'로 남습니다)
@@ -691,8 +678,9 @@ class TeamManagementPage extends ConsumerWidget {
                 height: 38,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: (isMember ? color : membershipColor)
-                      .withValues(alpha: 0.18),
+                  color: (isMember ? color : membershipColor).withValues(
+                    alpha: 0.18,
+                  ),
                   shape: BoxShape.circle,
                 ),
                 child: Text(
@@ -710,7 +698,9 @@ class TeamManagementPage extends ConsumerWidget {
                   children: [
                     Text(
                       '${member.name} · ${member.trade}',
-                      style: textTheme.titleSmall!.copyWith(fontSize: AppFontSizes.body),
+                      style: textTheme.titleSmall!.copyWith(
+                        fontSize: AppFontSizes.body,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.hairline),
                     // 합계는 '날짜마다 그날의 일당'을 더한 값입니다. 한 줄에
@@ -789,8 +779,7 @@ class TeamManagementPage extends ConsumerWidget {
               children: [
                 Expanded(
                   child: _stageButton(
-                    label:
-                        member.stage == PayStage.before ? '정산 확인' : '팀장 확인됨',
+                    label: member.stage == PayStage.before ? '정산 확인' : '팀장 확인됨',
                     enabled: member.stage == PayStage.before,
                     filled: false,
                     onTap: onLeaderConfirm,
@@ -799,8 +788,9 @@ class TeamManagementPage extends ConsumerWidget {
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: _stageButton(
-                    label:
-                        member.stage == PayStage.memberOk ? '확인 완료' : '팀원 확인',
+                    label: member.stage == PayStage.memberOk
+                        ? '확인 완료'
+                        : '팀원 확인',
                     enabled: member.stage == PayStage.leaderOk,
                     filled: true,
                     onTap: onMemberConfirm,
@@ -833,20 +823,19 @@ class TeamManagementPage extends ConsumerWidget {
               ),
             ),
           ] else
-            Text(
-              switch (member.membership) {
-                TeamMembership.invited =>
-                  '초대장을 보냈습니다. 상대가 오케이하면 팀원이 되고, 그때부터 정산에 들어갑니다.',
-                TeamMembership.left => member.leftReason.isEmpty
+            Text(switch (member.membership) {
+              TeamMembership.invited =>
+                '초대장을 보냈습니다. 상대가 오케이하면 팀원이 되고, 그때부터 정산에 들어갑니다.',
+              TeamMembership.left =>
+                member.leftReason.isEmpty
                     ? '스스로 팀을 나갔습니다. 이번 달 정산 합계에서 빠집니다.'
                     : '${member.leftReason} — 이번 달 정산 합계에서 빠집니다.',
-                TeamMembership.removed => member.leftReason.isEmpty
+              TeamMembership.removed =>
+                member.leftReason.isEmpty
                     ? '팀장이 내보냈습니다. 이번 달 정산 합계에서 빠집니다.'
                     : '${member.leftReason} — 이번 달 정산 합계에서 빠집니다.',
-                TeamMembership.member => '',
-              },
-              style: textTheme.bodySmall,
-            ),
+              TeamMembership.member => '',
+            }, style: textTheme.bodySmall),
         ],
       ),
     );
@@ -879,10 +868,7 @@ class TeamManagementPage extends ConsumerWidget {
           ),
           shape: RoundedRectangleBorder(borderRadius: AppRadii.borderSm),
         ),
-        child: Text(
-          label,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
+        child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -929,9 +915,7 @@ class TeamManagementPage extends ConsumerWidget {
               const SizedBox(height: AppSpacing.hairline),
               Text(
                 _won(doneSum),
-                style: textTheme.titleSmall!.copyWith(
-                  color: AppColors.success,
-                ),
+                style: textTheme.titleSmall!.copyWith(color: AppColors.success),
               ),
             ],
           ),

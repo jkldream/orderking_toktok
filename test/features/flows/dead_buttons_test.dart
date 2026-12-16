@@ -20,7 +20,7 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 /// 91 공정별 인원 투입 확인 : 눌러도 없던 반응 → 그 현장 인력배치 화면
 /// 91 지원자 N명 대기 : 누를 수 없는 칩 → 그 공고 지원자 관리 (공고 없으면 칩도 없음)
 /// 91 인맥 N명 수락 : 누를 수 없는 칩 → 인맥 탭
-/// 92 공정 폼 저장 : '추후 연동됩니다' → 공정이 그 현장에 저장됨
+/// 92 공종 폼 저장 : '추후 연동됩니다' → 공정이 그 현장에 저장됨
 /// 93 새 구인 알림 : '준비 중' 표시 → 켜고 끈 값이 기기에 남음
 /// 94 이번 달 수입 환산 줄 : '12일 × 1품 × 260,000원' → '12일 · 12품' + 품당 단가
 void main() {
@@ -215,7 +215,7 @@ void main() {
     });
   });
 
-  group('92 공정 폼 저장', () {
+  group('92 공종 폼 저장', () {
     test('칠한 공정(이름·시작/끝·색)이 그 현장의 공정으로 저장된다', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
@@ -248,7 +248,7 @@ void main() {
       expect(container.read(employerSitesProvider).processSession, isNotNull);
     });
 
-    testWidgets("'공정 폼 저장'이 '추후 연동됩니다' 대신 실제로 저장한다", (tester) async {
+    testWidgets("'공종 폼 저장'이 '추후 연동됩니다' 대신 실제로 저장한다", (tester) async {
       await tester.binding.setSurfaceSize(const Size(900, 1600));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -256,13 +256,13 @@ void main() {
       await tester.pumpAndSettle();
 
       await tapVisible(tester, find.text('강남 자이 아파트 인테리어'));
-      await tapVisible(tester, find.text('+ 공정 스케줄'));
+      await tapVisible(tester, find.text('+ 공종 스케줄'));
 
-      // 전에는 여기서 '공정 폼 저장은 추후 연동됩니다.'만 떴습니다.
-      await tapVisible(tester, find.text('공정 폼 저장'));
+      // 전에는 여기서 '공종 폼 저장은 추후 연동됩니다.'만 떴습니다.
+      await tapVisible(tester, find.text('공종 폼 저장'));
 
-      expect(find.textContaining('공정 폼을 저장했습니다'), findsOneWidget);
-      expect(find.text('공정 폼 저장은 추후 연동됩니다.'), findsNothing);
+      expect(find.textContaining('공종 폼을 저장했습니다'), findsOneWidget);
+      expect(find.text('공종 폼 저장은 추후 연동됩니다.'), findsNothing);
     });
   });
 

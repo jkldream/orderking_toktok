@@ -7,11 +7,7 @@ import 'package:order_king/shared/models/ui_models.dart';
 
 /// 닉네임 + 체결/총 구인/별점. 터치 시 평판 팝오버.
 class NicknameBundle extends ConsumerWidget {
-  const NicknameBundle({
-    super.key,
-    required this.data,
-    this.compact = false,
-  });
+  const NicknameBundle({super.key, required this.data, this.compact = false});
 
   final NicknameBundleData data;
   final bool compact;
@@ -39,9 +35,7 @@ class NicknameBundle extends ConsumerWidget {
               radius: compact ? 12 : 16,
               backgroundColor: AppColors.navyOverlay,
               child: Text(
-                data.nickname.isNotEmpty
-                    ? data.nickname.substring(0, 1)
-                    : '?',
+                data.nickname.isNotEmpty ? data.nickname.substring(0, 1) : '?',
                 style: textTheme.labelMedium!.copyWith(color: AppColors.gold),
               ),
             ),

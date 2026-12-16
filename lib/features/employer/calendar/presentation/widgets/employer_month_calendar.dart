@@ -7,7 +7,7 @@ import 'package:order_king/features/employer/calendar/application/employer_sites
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/month_bar_layout.dart';
 
-/// 공정 페인팅 오버레이 데이터
+/// 공종 페인팅 오버레이 데이터
 class ProcessPaintOverlay {
   const ProcessPaintOverlay({
     required this.drafts,
@@ -18,7 +18,7 @@ class ProcessPaintOverlay {
   final String? activeProcessName;
 }
 
-/// 월 달력 + 현장 연속 막대 / 공정 페인팅
+/// 월 달력 + 현장 연속 막대 / 공종 페인팅
 class EmployerMonthCalendar extends StatelessWidget {
   const EmployerMonthCalendar({
     super.key,
@@ -65,8 +65,9 @@ class EmployerMonthCalendar extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final weeks = monthCalendarWeeks(focusedMonth);
-    final monthSites =
-        sites.where((s) => _overlapsMonth(s, focusedMonth)).toList();
+    final monthSites = sites
+        .where((s) => _overlapsMonth(s, focusedMonth))
+        .toList();
     final painting = processPaint != null;
 
     return Card(
@@ -148,8 +149,11 @@ class EmployerMonthCalendar extends StatelessWidget {
   static bool _overlapsMonth(EmployerSiteMock s, DateTime month) {
     final mStart = DateTime(month.year, month.month, 1);
     final mEnd = DateTime(month.year, month.month + 1, 0);
-    final sStart =
-        DateTime(s.startDate.year, s.startDate.month, s.startDate.day);
+    final sStart = DateTime(
+      s.startDate.year,
+      s.startDate.month,
+      s.startDate.day,
+    );
     final sEnd = DateTime(s.endDate.year, s.endDate.month, s.endDate.day);
     return !sEnd.isBefore(mStart) && !sStart.isAfter(mEnd);
   }
@@ -187,7 +191,19 @@ class _WeekRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    // 다른 현장의 무지개 막대 — 팔레트로 칠하는 중에도 아래에 그대로 보입니다.
+    // 공종 스케줄을 칠하는 동안에는 다른 현장 막대를 숨기고 페인팅만 보여 줍니다.
+    if (painting && processPaint != null) {
+      return _PaintWeekRow(
+        weekStart: weekStart,
+        focusedMonth: focusedMonth,
+        selectedDate: selectedDate,
+        processPaint: processPaint!,
+        dayNumberHeight: dayNumberHeight,
+        onSelectDate: onSelectDate,
+        onPaintDrag: onPaintDrag,
+      );
+    }
+
     final segments = layoutWeekBarSegments(
       weekStart: weekStart,
       runs: [
@@ -200,20 +216,6 @@ class _WeekRow extends StatelessWidget {
           ),
       ],
     );
-    if (painting && processPaint != null) {
-      return _PaintWeekRow(
-        weekStart: weekStart,
-        focusedMonth: focusedMonth,
-        selectedDate: selectedDate,
-        processPaint: processPaint!,
-        dayNumberHeight: dayNumberHeight,
-        onSelectDate: onSelectDate,
-        onPaintDrag: onPaintDrag,
-        siteSegments: segments,
-        barHeight: barHeight,
-        barGap: barGap,
-      );
-    }
 
     final laneCount = segments.isEmpty
         ? 0
@@ -258,7 +260,8 @@ class _WeekRow extends StatelessWidget {
                   for (final seg in segments)
                     Positioned(
                       left: seg.startCol * cellW + AppSpacing.hairline,
-                      width: (seg.endCol - seg.startCol + 1) * cellW -
+                      width:
+                          (seg.endCol - seg.startCol + 1) * cellW -
                           AppSpacing.hairline * 2,
                       top: seg.lane * (barHeight + barGap),
                       height: barHeight,
@@ -278,7 +281,6 @@ class _WeekRow extends StatelessWidget {
       ],
     );
   }
-
 }
 
 class _PaintWeekRow extends StatelessWidget {
@@ -290,9 +292,6 @@ class _PaintWeekRow extends StatelessWidget {
     required this.dayNumberHeight,
     required this.onSelectDate,
     this.onPaintDrag,
-    this.siteSegments = const [],
-    this.barHeight = MonthCalendarMetrics.barHeight,
-    this.barGap = MonthCalendarMetrics.barGap,
   });
 
   final DateTime weekStart;
@@ -303,23 +302,25 @@ class _PaintWeekRow extends StatelessWidget {
   final ValueChanged<DateTime> onSelectDate;
   final ValueChanged<DateTime>? onPaintDrag;
 
-  /// 같은 주의 다른 현장 막대 — 팔레트 모드에서도 아래에 깔아 줍니다.
-  final List<MonthBarSegment> siteSegments;
-  final double barHeight;
-  final double barGap;
-
   int _key(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final active = processPaint.activeProcessName;
-    final activeDraft =
-        active == null ? null : processPaint.drafts[active];
+    final activeDraft = active == null ? null : processPaint.drafts[active];
 
-    // 다른 공정: 얇은 바용 세그먼트
+    // 다른 공종: 얇은 바용 세그먼트
     final thinBars =
-        <({int startCol, int endCol, String name, int? colorOverride, int lane})>[];
+        <
+          ({
+            int startCol,
+            int endCol,
+            String name,
+            int? colorOverride,
+            int lane,
+          })
+        >[];
     final laneEnds = <int>[];
     for (final draft in processPaint.drafts.values) {
       if (draft.name == active) continue;
@@ -388,8 +389,8 @@ class _PaintWeekRow extends StatelessWidget {
                     Row(
                       children: List.generate(7, (col) {
                         final day = weekStart.add(Duration(days: col));
-                        final filled = activeDraft?.dayKeys.contains(_key(day)) ??
-                            false;
+                        final filled =
+                            activeDraft?.dayKeys.contains(_key(day)) ?? false;
                         final fillColor = activeDraft == null
                             ? null
                             : SiteColorPalette.forProcess(
@@ -421,10 +422,11 @@ class _PaintWeekRow extends StatelessWidget {
                                 style: textTheme.labelMedium!.copyWith(
                                   color: day.month == focusedMonth.month
                                       ? (filled
-                                          ? AppColors.textPrimary
-                                          : AppColors.textPrimary)
-                                      : AppColors.textTertiary
-                                          .withValues(alpha: 0.4),
+                                            ? AppColors.textPrimary
+                                            : AppColors.textPrimary)
+                                      : AppColors.textTertiary.withValues(
+                                          alpha: 0.4,
+                                        ),
                                   fontWeight: filled ? FontWeight.bold : null,
                                 ),
                               ),
@@ -450,7 +452,8 @@ class _PaintWeekRow extends StatelessWidget {
                     for (final bar in thinBars)
                       Positioned(
                         left: bar.startCol * cellW + AppSpacing.hairline,
-                        width: (bar.endCol - bar.startCol + 1) * cellW -
+                        width:
+                            (bar.endCol - bar.startCol + 1) * cellW -
                             AppSpacing.hairline * 2,
                         top: bar.lane * (thinBarHeight + thinBarGap),
                         height: thinBarHeight,
@@ -472,39 +475,6 @@ class _PaintWeekRow extends StatelessWidget {
               },
             ),
           ),
-        if (siteSegments.isNotEmpty) ...[
-          const SizedBox(height: EmployerMonthCalendar.dayToBarGap),
-          SizedBox(
-            height: (siteSegments
-                        .map((e) => e.lane)
-                        .reduce((a, b) => a > b ? a : b) +
-                    1) *
-                (barHeight + barGap),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final cellW = constraints.maxWidth / 7;
-                return Stack(
-                  children: [
-                    for (final seg in siteSegments)
-                      Positioned(
-                        left: seg.startCol * cellW + AppSpacing.hairline,
-                        width: (seg.endCol - seg.startCol + 1) * cellW -
-                            AppSpacing.hairline * 2,
-                        top: seg.lane * (barHeight + barGap),
-                        height: barHeight,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: seg.color,
-                            borderRadius: BorderRadius.zero,
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ],
       ],
     );
   }
@@ -537,10 +507,12 @@ class _DayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inMonth = day.month == focusedMonth.month;
-    final selected = day.year == selectedDate.year &&
+    final selected =
+        day.year == selectedDate.year &&
         day.month == selectedDate.month &&
         day.day == selectedDate.day;
-    final today = day.year == DateTime.now().year &&
+    final today =
+        day.year == DateTime.now().year &&
         day.month == DateTime.now().month &&
         day.day == DateTime.now().day;
     final weekdayColor = weekdayIndex == 0
@@ -558,11 +530,11 @@ class _DayCell extends StatelessWidget {
                 border: Border.all(color: AppColors.gold),
               )
             : (today
-                ? BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.divider),
-                  )
-                : null),
+                  ? BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.divider),
+                    )
+                  : null),
         child: Stack(
           alignment: Alignment.center,
           clipBehavior: Clip.none,

@@ -117,14 +117,14 @@ void main() {
     await tester.pumpAndSettle();
 
     // 페이지 이동 없이 아래 영역이 팔레트로 바뀐다.
-    expect(find.textContaining('공정 팔레트'), findsOneWidget);
+    expect(find.textContaining('공종 팔레트'), findsOneWidget);
     expect(find.text('완료'), findsOneWidget);
-    // 팔레트로 칠하는 동안에도 기존 현장 막대는 달력 아래에 남아 있다.
+    // 공종 스케줄을 칠하는 동안에는 다른 현장 막대를 숨긴다.
     final siteBars = tester
         .widgetList<Positioned>(find.byType(Positioned))
         .where((p) => p.height == 4.0)
         .length;
-    expect(siteBars, greaterThan(0));
+    expect(siteBars, 0);
 
     await tester.tap(find.text('목공'));
     await tester.pumpAndSettle();

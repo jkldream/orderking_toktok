@@ -8,8 +8,7 @@ String relativeTimeLabel(DateTime createdAt, {DateTime? now}) {
   if (diff.inSeconds < 60) return '방금';
   if (diff.inMinutes < 60) return '${diff.inMinutes}분 전';
 
-  final createdDay =
-      DateTime(createdAt.year, createdAt.month, createdAt.day);
+  final createdDay = DateTime(createdAt.year, createdAt.month, createdAt.day);
   final today = DateTime(base.year, base.month, base.day);
   final dayGap = today.difference(createdDay).inDays;
 

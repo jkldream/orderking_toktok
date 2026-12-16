@@ -37,9 +37,9 @@ class EmployerCalendarPage extends ConsumerWidget {
     );
     if (ok != true || !context.mounted) return;
     ref.read(employerSitesProvider.notifier).deleteSite(siteId);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('삭제됨: $siteName')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('삭제됨: $siteName')));
   }
 
   /// 빈 상태의 [현장 등록] — 이름 한 줄을 받아 현장을 만듭니다.
@@ -53,9 +53,9 @@ class EmployerCalendarPage extends ConsumerWidget {
     );
     if (name == null || !context.mounted) return;
     ref.read(employerSitesProvider.notifier).addSite(name);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('현장을 등록했습니다: $name')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('현장을 등록했습니다: $name')));
   }
 
   /// 입금 확인을 기다리는 현장 — 기술자에게 확인을 요청하고 알림을 남깁니다.
@@ -80,7 +80,9 @@ class EmployerCalendarPage extends ConsumerWidget {
 
     ref.read(contractsProvider.notifier).markPaymentRequested(site.id);
 
-    final created = ref.read(notificationCenterProvider.notifier).emit(
+    final created = ref
+        .read(notificationCenterProvider.notifier)
+        .emit(
           id: 'payment-request-${site.id}',
           kind: AlertKind.paymentConfirm,
           title: '${site.siteName} 입금 확인 요청',
@@ -106,11 +108,20 @@ class EmployerCalendarPage extends ConsumerWidget {
   static String _dayParam(DateTime day) =>
       '${day.year}-${day.month.toString().padLeft(2, '0')}-'
       '${day.day.toString().padLeft(2, '0')}';
-  /// 팔레트 [완료] — 새 현장은 첫날~마지막 날로 확정, 기존 현장은 공정 스케줄 저장.
+
+  /// 팔레트 [완료] — 새 현장은 첫날~마지막 날로 확정, 기존 현장은 공종 스케줄 저장.
   void _completePalette(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(employerSitesProvider.notifier);
     final session = ref.read(employerSitesProvider).processSession;
     if (session == null) return;
+
+    // 날짜를 하나도 칠하지 않았으면 오늘 날짜로 저장하지 않고 막습니다.
+    if (session.isNewSite && session.paintedDrafts.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('달력에서 날짜를 먼저 칠해 주세요.')));
+      return;
+    }
 
     if (session.isNewSite) {
       final site = notifier.finishNewSiteDraft();
@@ -120,15 +131,15 @@ class EmployerCalendarPage extends ConsumerWidget {
             site == null
                 ? '현장을 만들지 못했습니다.'
                 : '${site.siteName} · ${site.startDate.month}/${site.startDate.day}'
-                    '~${site.endDate.month}/${site.endDate.day} 공사 기간으로 확정했습니다.',
+                      '~${site.endDate.month}/${site.endDate.day} 공사 기간으로 확정했습니다.',
           ),
         ),
       );
     } else {
       notifier.saveProcessSchedule();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('공정 스케줄이 확정되었습니다.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('공종 스케줄이 확정되었습니다.')));
     }
   }
 
@@ -137,6 +148,13 @@ class EmployerCalendarPage extends ConsumerWidget {
     final notifier = ref.read(employerSitesProvider.notifier);
     final session = ref.read(employerSitesProvider).processSession;
     if (session == null) return;
+
+    if (session.isNewSite && session.paintedDrafts.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('달력에서 날짜를 먼저 칠해 주세요.')));
+      return;
+    }
 
     EmployerSiteMock? site;
     if (session.isNewSite) {
@@ -164,6 +182,55 @@ class EmployerCalendarPage extends ConsumerWidget {
     context.push('/jobs/register');
   }
 
+  /// 팔레트 [취소] — 작성한 내용이 있으면 확인창을 거쳐 취소합니다.
+  Future<void> _onCancelPalette(BuildContext context, WidgetRef ref) async {
+    final notifier = ref.read(employerSitesProvider.notifier);
+    final session = ref.read(employerSitesProvider).processSession;
+    if (session == null) return;
+    final hasWork =
+        session.paintedDrafts.isNotEmpty || session.drafts.isNotEmpty;
+    if (!hasWork) {
+      notifier.exitProcessSchedule();
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('작성 취소'),
+        content: const Text('작성 중인 내용을 취소할까요?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('계속 작성'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('취소하기'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) notifier.exitProcessSchedule();
+  }
+
+  /// 공종을 고르지 않은 채 달력 날짜를 누르면 안내를 띄웁니다.
+  void _onSelectDate(BuildContext context, WidgetRef ref, DateTime day) {
+    final session = ref.read(employerSitesProvider).processSession;
+    if (session != null && session.activeProcessName == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('먼저 아래에서 공종을 선택해 주세요.')));
+      return;
+    }
+    ref.read(employerSitesProvider.notifier).selectDate(day);
+  }
+
+  void _onPaintDrag(BuildContext context, WidgetRef ref, DateTime day) {
+    final session = ref.read(employerSitesProvider).processSession;
+    if (session != null && session.activeProcessName == null) return;
+    ref.read(employerSitesProvider.notifier).paintDayAdd(day);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(employerSitesProvider);
@@ -174,8 +241,15 @@ class EmployerCalendarPage extends ConsumerWidget {
       poomLedgerProvider.select((s) => s.changedDayKeys),
     );
 
-    final weekday = const ['월', '화', '수', '목', '금', '토', '일']
-        [state.selectedDate.weekday - 1];
+    final weekday = const [
+      '월',
+      '화',
+      '수',
+      '목',
+      '금',
+      '토',
+      '일',
+    ][state.selectedDate.weekday - 1];
     final dayLabel =
         '${state.selectedDate.month}월 ${state.selectedDate.day}일 ($weekday)';
 
@@ -206,49 +280,50 @@ class EmployerCalendarPage extends ConsumerWidget {
                           drafts: session.drafts,
                           activeProcessName: session.activeProcessName,
                         ),
-                  onSelectDate: notifier.selectDate,
+                  onSelectDate: (day) => _onSelectDate(context, ref, day),
                   onShiftMonth: notifier.shiftMonth,
-                  onPaintDrag:
-                      session == null ? null : notifier.paintDayAdd,
+                  onPaintDrag: session == null
+                      ? null
+                      : (day) => _onPaintDrag(context, ref, day),
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              // 현장 추가 직후에는 **아래 영역만** 공정 팔레트로 바뀝니다.
+              // 현장 추가 직후에는 **아래 영역만** 공종 팔레트로 바뀝니다.
               if (session != null)
                 ProcessPalettePanel(
                   session: session,
                   onSelectTrade: notifier.selectProcessToPaint,
-                  onDetailChanged: ({
-                    required processName,
-                    senior,
-                    mid,
-                    junior,
-                    seniorWageWon,
-                    midWageWon,
-                    juniorWageWon,
-                    materialCostWon,
-                  }) =>
-                      notifier.updateDraftDetail(
-                    processName: processName,
-                    senior: senior,
-                    mid: mid,
-                    junior: junior,
-                    seniorWageWon: seniorWageWon,
-                    midWageWon: midWageWon,
-                    juniorWageWon: juniorWageWon,
-                    materialCostWon: materialCostWon,
-                  ),
+                  onDetailChanged:
+                      ({
+                        required processName,
+                        senior,
+                        mid,
+                        junior,
+                        seniorWageWon,
+                        midWageWon,
+                        juniorWageWon,
+                        materialCostWon,
+                      }) => notifier.updateDraftDetail(
+                        processName: processName,
+                        senior: senior,
+                        mid: mid,
+                        junior: junior,
+                        seniorWageWon: seniorWageWon,
+                        midWageWon: midWageWon,
+                        juniorWageWon: juniorWageWon,
+                        materialCostWon: materialCostWon,
+                      ),
                   onApplyPreset: notifier.applyPresetTrades,
                   onSavePreset: (name) {
-                    final trades =
-                        session.paintedDrafts.map((d) => d.name).toList();
-                    ref.read(tradePresetsProvider.notifier).save(
-                          name: name,
-                          trades: trades,
-                        );
+                    final trades = session.paintedDrafts
+                        .map((d) => d.name)
+                        .toList();
+                    ref
+                        .read(tradePresetsProvider.notifier)
+                        .save(name: name, trades: trades);
                   },
                   onComplete: () => _completePalette(context, ref),
-                  onCancel: notifier.exitProcessSchedule,
+                  onCancel: () => _onCancelPalette(context, ref),
                   onOpenJobPost: () => _openJobPost(context, ref),
                 )
               else ...[
@@ -256,20 +331,19 @@ class EmployerCalendarPage extends ConsumerWidget {
                   SiteQuickAddBar(onAdd: notifier.beginNewSiteDraft),
                 const SizedBox(height: AppSpacing.md),
                 Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                  child: Text(
-                    '$dayLabel 현장',
-                    style: textTheme.titleSmall,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
                   ),
+                  child: Text('$dayLabel 현장', style: textTheme.titleSmall),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 // 현장이 하나도 없을 때 — 빈 화면 대신 안내 + [현장 등록]
                 if (state.sites.isEmpty)
                   OkEmptyState(
                     message: '등록된 현장이 없습니다.',
-                    hint: '현장을 등록하면 달력에 막대로 서고,\n'
-                        '공정별 인력과 노임이 그 위에서 계산됩니다.',
+                    hint:
+                        '현장을 등록하면 달력에 막대로 서고,\n'
+                        '공종별 인력과 노임이 그 위에서 계산됩니다.',
                     icon: Icons.apartment_rounded,
                     actionLabel: readOnly ? null : '현장 등록',
                     onAction: readOnly ? null : () => _addSite(context, ref),
@@ -297,31 +371,28 @@ class EmployerCalendarPage extends ConsumerWidget {
                       onRequestPayment: readOnly
                           ? null
                           : () => _requestPayment(context, ref, site),
-                      onUpdate: ({
-                        required siteName,
-                        required address,
-                        required clientName,
-                        required clientPhone,
-                      }) {
-                        notifier.updateSiteDetails(
-                          siteId: site.id,
-                          siteName: siteName,
-                          address: address,
-                          clientName: clientName,
-                          clientPhone: clientPhone,
-                        );
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('현장 정보가 수정되었습니다.')),
-                        );
-                      },
+                      onUpdate:
+                          ({
+                            required siteName,
+                            required address,
+                            required clientName,
+                            required clientPhone,
+                          }) {
+                            notifier.updateSiteDetails(
+                              siteId: site.id,
+                              siteName: siteName,
+                              address: address,
+                              clientName: clientName,
+                              clientPhone: clientPhone,
+                            );
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('현장 정보가 수정되었습니다.')),
+                            );
+                          },
                       onColorChange: (index) =>
                           notifier.setSiteColor(site.id, index),
-                      onDelete: () => _confirmDelete(
-                        context,
-                        ref,
-                        site.id,
-                        site.siteName,
-                      ),
+                      onDelete: () =>
+                          _confirmDelete(context, ref, site.id, site.siteName),
                     ),
                   ),
               ],

@@ -65,8 +65,12 @@ class MiniCalendarPopover {
                   ),
                   calendarStyle: CalendarStyle(
                     outsideDaysVisible: false,
-                    defaultTextStyle: textTheme.bodyMedium!.copyWith(color: AppColors.textPrimary),
-                    weekendTextStyle: textTheme.bodyMedium!.copyWith(color: AppColors.textSecondary),
+                    defaultTextStyle: textTheme.bodyMedium!.copyWith(
+                      color: AppColors.textPrimary,
+                    ),
+                    weekendTextStyle: textTheme.bodyMedium!.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
                     todayDecoration: BoxDecoration(
                       color: AppColors.goldSoft,
                       shape: BoxShape.circle,

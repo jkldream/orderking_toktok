@@ -10,7 +10,7 @@ int _dayKey(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
 DateTime _fromKey(int key) =>
     DateTime(key ~/ 10000, (key % 10000) ~/ 100, key % 100);
 
-/// 공정 스케줄 편집 중 임시 칠하기 상태
+/// 공종 스케줄 편집 중 임시 칠하기 상태
 class ProcessScheduleSession {
   const ProcessScheduleSession({
     required this.siteId,
@@ -23,7 +23,7 @@ class ProcessScheduleSession {
   final String siteId;
   final String siteName;
 
-  /// 공정명 → 색 인덱스·선택한 날들
+  /// 공종명 → 색 인덱스·선택한 날들
   final Map<String, ProcessPaintDraft> drafts;
   final String? activeProcessName;
 
@@ -34,7 +34,7 @@ class ProcessScheduleSession {
   ProcessPaintDraft? get activeDraft =>
       activeProcessName == null ? null : drafts[activeProcessName!];
 
-  /// 칠한 날이 있는 공정만 (아코디언·시뮬레이션 대상)
+  /// 칠한 날이 있는 공종만 (아코디언·시뮬레이션 대상)
   List<ProcessPaintDraft> get paintedDrafts =>
       drafts.values.where((d) => d.dayKeys.isNotEmpty).toList()..sort((a, b) {
         final first = a.dayKeys.isEmpty
@@ -57,7 +57,7 @@ class ProcessScheduleSession {
   /// 총 공사 금액 (인건비 + 자재비)
   int get totalCostWon => laborCostWon + materialCostWon;
 
-  /// 공정 진척도 — 칠한 공정 중 인원·일당을 넣은 비율
+  /// 공종 진척도 — 칠한 공종 중 인원·일당을 넣은 비율
   int get progressPercent {
     final painted = paintedDrafts;
     if (painted.isEmpty) return 0;
@@ -100,7 +100,7 @@ class ProcessPaintDraft {
 
   final String name;
 
-  /// null이면 공정 표준색, 있으면 사용자 지정 ARGB
+  /// null이면 공종 표준색, 있으면 사용자 지정 ARGB
   final int? colorOverrideArgb;
   final Set<int> dayKeys;
 
@@ -113,7 +113,7 @@ class ProcessPaintDraft {
   final int juniorWageWon;
   final int materialCostWon;
 
-  /// 이미 저장된 공정을 다시 열 때 — 팔레트에서 칠한 날수(plannedDays)를
+  /// 이미 저장된 공종을 다시 열 때 — 팔레트에서 칠한 날수(plannedDays)를
   /// 보존합니다. 다시 칠하면 지워지고 dayKeys 수를 씁니다.
   final int? plannedDaysOverride;
 
@@ -186,12 +186,13 @@ class EmployerSitesState {
   List<EmployerSiteMock> get sitesOnSelectedDay =>
       sites.where((s) => s.coversDay(selectedDate)).toList();
 
-  /// 공정 모드일 때는 편집 중인 현장만 제외한 타임라인.
-  /// 새 현장 팔레트 세팅 중에는 기존 현장 막대를 그대로 두고 그 위에 칠합니다.
+  /// 공종 스케줄을 칠하는 동안에는 다른 현장 막대를 숨기고
+  /// 현재 작업 중인 현장만 보여 줍니다. (새 현장은 아직 저장 전이라 막대 없음)
   List<EmployerSiteMock> get calendarSites {
     final session = processSession;
-    if (session == null || session.isNewSite) return sites;
-    return sites.where((s) => s.id != session.siteId).toList();
+    if (session == null) return sites;
+    if (session.isNewSite) return const <EmployerSiteMock>[];
+    return sites.where((s) => s.id == session.siteId).toList();
   }
 
   EmployerSiteMock? siteById(String id) {
@@ -315,6 +316,16 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     );
   }
 
+  /// 같은 달 현장들이 쓰지 않은 색 순번을 차례로 배정합니다 —
+  /// 현장마다 색이 겹치지 않도록(0~19, 앞 10색은 서로 구분되는 색).
+  int _nextSiteColorIndex(Iterable<EmployerSiteMock> monthSites) {
+    final used = monthSites.map((s) => s.rainbowIndex).toSet();
+    for (var i = 0; i < SiteColorPalette.paletteLength; i++) {
+      if (!used.contains(i)) return i;
+    }
+    return SiteColorPalette.nextSiteColorIndex(used.length);
+  }
+
   /// 채용으로 공고의 현장이 스케줄에 올라온다.
   ///
   /// 같은 이름의 현장이 이미 있으면 그대로 쓰고, 없으면 공고의 기간·공종으로
@@ -346,7 +357,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
       siteName: siteName,
       startDate: start,
       endDate: end,
-      rainbowIndex: SiteColorPalette.nextSiteColorIndex(monthSites.length),
+      rainbowIndex: _nextSiteColorIndex(monthSites),
       processes: [
         SiteProcessMock(
           id: 'proc-hire-$id',
@@ -368,7 +379,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
       seniorManDaysPlanned: senior * days,
       midManDaysPlanned: mid * days,
       juniorManDaysPlanned: junior * days,
-      lifecycleBadge: '🚧 공정진행',
+      lifecycleBadge: '🚧 공종진행',
     );
 
     state = state.copyWith(
@@ -381,7 +392,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     return id;
   }
 
-  /// [현장 추가] — 페이지를 넘기지 않고 달력 아래 영역만 공정 팔레트로 바꿉니다.
+  /// [현장 추가] — 페이지를 넘기지 않고 달력 아래 영역만 공종 팔레트로 바꿉니다.
   /// 날짜는 오늘(선택일) 하나에서 시작하고, 칠한 첫날~마지막 날이 공사 기간이 됩니다.
   void beginNewSiteDraft(String name) {
     if (state.isProcessScheduleMode) return;
@@ -399,12 +410,13 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
   }
 
   /// 팔레트 [완료] — 칠한 첫날~마지막 날을 공사 기간으로 현장을 만듭니다.
-  /// 아무 날도 칠하지 않았으면 선택일 하루짜리 현장이 됩니다.
+  /// 아무 날도 칠하지 않았으면 저장하지 않습니다(null).
   EmployerSiteMock? finishNewSiteDraft() {
     final session = state.processSession;
     if (session == null || !session.isNewSite) return null;
 
     final painted = session.paintedDrafts;
+    if (painted.isEmpty) return null;
     final allDays = <DateTime>[];
     for (final draft in painted) {
       allDays.addAll(draft.dayKeys.map(_fromKey));
@@ -446,7 +458,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
       siteName: session.siteName,
       startDate: start,
       endDate: end,
-      rainbowIndex: SiteColorPalette.nextSiteColorIndex(monthSites.length),
+      rainbowIndex: _nextSiteColorIndex(monthSites),
       processes: processes,
       progressPercent: 0,
       elapsedDays: 0,
@@ -465,7 +477,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
         (a, d) => a + d.juniorHeadcount * d.days,
       ),
       budgetWon: session.totalCostWon,
-      lifecycleBadge: '🚧 공정진행',
+      lifecycleBadge: '🚧 공종진행',
     );
 
     state = state.copyWith(
@@ -506,7 +518,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     state = state.copyWith(processSession: session.copyWith(drafts: drafts));
   }
 
-  /// 공종 프리셋 불러오기 — 세션에 빈 공정으로 깔아 둡니다.
+  /// 공종 프리셋 불러오기 — 세션에 빈 공종으로 깔아 둡니다.
   void applyPresetTrades(List<String> trades) {
     final session = state.processSession;
     if (session == null) return;
@@ -527,7 +539,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     );
   }
 
-  /// 팔레트에서 공정 빼기 (칠한 날도 함께 지웁니다)
+  /// 팔레트에서 공종 빼기 (칠한 날도 함께 지웁니다)
   void removeDraft(String processName) {
     final session = state.processSession;
     if (session == null || !session.drafts.containsKey(processName)) return;
@@ -550,7 +562,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     final monthSites = state.sites.where(
       (s) => s.startDate.year == start.year && s.startDate.month == start.month,
     );
-    final nextIndex = SiteColorPalette.nextSiteColorIndex(monthSites.length);
+    final nextIndex = _nextSiteColorIndex(monthSites);
     final site = EmployerSiteMock(
       id: 'site-${DateTime.now().millisecondsSinceEpoch}',
       siteName: trimmed,
@@ -562,7 +574,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
       elapsedDays: 0,
       remainingDays: 7,
       activeTrade: '',
-      lifecycleBadge: '🚧 공정진행',
+      lifecycleBadge: '🚧 공종진행',
     );
 
     state = state.copyWith(
@@ -573,7 +585,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     );
   }
 
-  /// 공정추가 → 페인팅 모드 진입 (기존 공정은 드래프트로 시드)
+  /// 공종추가 → 페인팅 모드 진입 (기존 공종은 드래프트로 시드)
   void enterProcessSchedule(String siteId) {
     final site = state.siteById(siteId);
     if (site == null) return;
@@ -624,7 +636,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     final session = state.processSession;
     if (session == null) return;
 
-    // 같은 공정 다시 누르면 선택 해제(= 칠한 일정 확정 표시)
+    // 같은 공종 다시 누르면 선택 해제(= 칠한 일정 확정 표시)
     if (session.activeProcessName == processName) {
       clearActiveProcess();
       return;
@@ -642,7 +654,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     );
   }
 
-  /// 활성 공정 선택 해제 — 칠한 날짜는 dayKeys에 유지되고 얇은 바로 확정 표시
+  /// 활성 공종 선택 해제 — 칠한 날짜는 dayKeys에 유지되고 얇은 바로 확정 표시
   void clearActiveProcess() {
     final session = state.processSession;
     if (session == null || session.activeProcessName == null) return;
@@ -713,9 +725,9 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     );
   }
 
-  /// 칠해 둔 공정(이름·시작/끝·색)을 그 현장의 공정 목록으로 옮겨 적습니다.
+  /// 칠해 둔 공종(이름·시작/끝·색)을 그 현장의 공종 목록으로 옮겨 적습니다.
   ///
-  /// '공정 폼 저장'과 '공정 스케줄 확정'이 **같은 변환**을 씁니다 — 두 버튼이
+  /// '공종 폼 저장'과 '공종 스케줄 확정'이 **같은 변환**을 씁니다 — 두 버튼이
   /// 다른 결과를 만들지 않게 한 곳에 둡니다.
   EmployerSiteMock _siteWithDrafts(
     EmployerSiteMock site,
@@ -774,9 +786,9 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     );
   }
 
-  /// 공정 목록이 바뀔 때마다 현장의 합계 숫자를 같은 계산식으로 다시 맞춥니다.
+  /// 공종 목록이 바뀔 때마다 현장의 합계 숫자를 같은 계산식으로 다시 맞춥니다.
   /// - 예산(총 공사 금액) = Σ (등급별 인원 × 일수 × 일당 + 자재비)
-  /// - 계획 인원·투입 품수 = Σ 공정별 인원 / 인원 × 일수
+  /// - 계획 인원·투입 품수 = Σ 공종별 인원 / 인원 × 일수
   EmployerSiteMock _withProcessTotals(
     EmployerSiteMock site,
     List<SiteProcessMock> processes,
@@ -809,12 +821,12 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     );
   }
 
-  /// 공정 폼 저장 — 지금 칠한 공정을 **그 현장에 바로** 적어 둡니다.
+  /// 공종 폼 저장 — 지금 칠한 공종을 **그 현장에 바로** 적어 둡니다.
   ///
   /// 확정([saveProcessSchedule])과 달리 화면에 남아 이어서 칠할 수 있고, 저장한
-  /// 공정은 현장 카드의 공정 일정표와 달력 막대에 그대로 보입니다.
-  /// (템플릿으로 쌓는 일은 DB 연결 뒤에 붙입니다 — 지금은 이 현장의 공정만)
-  /// 돌려주는 값: 저장된 공정 수 (0이면 칠한 것이 없어 아무것도 바뀌지 않음)
+  /// 공종은 현장 카드의 공종 일정표와 달력 막대에 그대로 보입니다.
+  /// (템플릿으로 쌓는 일은 DB 연결 뒤에 붙입니다 — 지금은 이 현장의 공종만)
+  /// 돌려주는 값: 저장된 공종 수 (0이면 칠한 것이 없어 아무것도 바뀌지 않음)
   int saveProcessForm() {
     final session = state.processSession;
     if (session == null) return 0;
@@ -852,7 +864,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     );
   }
 
-  /// 저장된 공정의 등급별 일당·자재비 수정 — 시뮬레이션 숫자를 나중에 고칩니다.
+  /// 저장된 공종의 등급별 일당·자재비 수정 — 시뮬레이션 숫자를 나중에 고칩니다.
   void updateProcessCosts({
     required String siteId,
     required String processId,
@@ -907,7 +919,7 @@ final employerSitesProvider =
       (ref) => EmployerSitesNotifier(),
     );
 
-/// 공종 프리셋 — 자주 쓰는 공정 구성을 저장·불러오기 (스펙 2.1.1, `trade_presets`)
+/// 공종 프리셋 — 자주 쓰는 공종 구성을 저장·불러오기 (스펙 2.1.1, `trade_presets`)
 class TradePresetsNotifier extends StateNotifier<List<TradePreset>> {
   TradePresetsNotifier()
     : super(const [

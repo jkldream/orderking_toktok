@@ -6,7 +6,7 @@ import 'package:order_king/features/employer/calendar/application/employer_sites
 import 'package:order_king/features/employer/calendar/presentation/widgets/employer_month_calendar.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/process_schedule_panel.dart';
 
-/// 공정 스케줄 전체화면 — 상단 뒤로가기만 (인력배치와 동일 패턴)
+/// 공종 스케줄 전체화면 — 상단 뒤로가기만 (인력배치와 동일 패턴)
 class SiteProcessSchedulePage extends ConsumerStatefulWidget {
   const SiteProcessSchedulePage({super.key, required this.siteId});
 
@@ -47,10 +47,7 @@ class _SiteProcessSchedulePageState
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  '공정 색상 선택',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
+                Text('공종 색상 선택', style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: AppSpacing.sm),
                 Wrap(
                   spacing: AppSpacing.sm,
@@ -83,10 +80,10 @@ class _SiteProcessSchedulePageState
     notifier.setProcessColor(processName, picked.toARGB32());
   }
 
-  /// 공정 폼 저장 — 지금 칠한 공정(이름·시작/끝·색)을 그 현장에 적어 둡니다.
+  /// 공종 폼 저장 — 지금 칠한 공종(이름·시작/끝·색)을 그 현장에 적어 둡니다.
   ///
-  /// 확정과 달리 화면에 남아 이어서 칠할 수 있고, 저장한 공정은 현장 카드의
-  /// 공정 일정표와 달력 막대에 그대로 보입니다.
+  /// 확정과 달리 화면에 남아 이어서 칠할 수 있고, 저장한 공종은 현장 카드의
+  /// 공종 일정표와 달력 막대에 그대로 보입니다.
   /// (전에는 '추후 연동됩니다' 스낵바만 띄우고 아무것도 저장하지 않았습니다)
   void _onSaveProcessForm() {
     final saved = ref.read(employerSitesProvider.notifier).saveProcessForm();
@@ -94,8 +91,8 @@ class _SiteProcessSchedulePageState
       SnackBar(
         content: Text(
           saved == 0
-              ? '저장할 공정이 없습니다 · 달력에 먼저 공정을 칠해 주세요.'
-              : '공정 폼을 저장했습니다 · 공정 $saved개',
+              ? '저장할 공종이 없습니다 · 달력에 먼저 공종을 칠해 주세요.'
+              : '공종 폼을 저장했습니다 · 공종 $saved개',
         ),
       ),
     );
@@ -104,9 +101,9 @@ class _SiteProcessSchedulePageState
   void _onConfirm() {
     _confirmed = true;
     ref.read(employerSitesProvider.notifier).saveProcessSchedule();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('공정 스케줄이 확정되었습니다.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('공종 스케줄이 확정되었습니다.')));
     Navigator.of(context).maybePop();
   }
 
@@ -160,7 +157,7 @@ class _SiteProcessSchedulePageState
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('공정 스케줄', style: textTheme.titleLarge),
+                            Text('공종 스케줄', style: textTheme.titleLarge),
                             Text(
                               site?.siteName ?? session?.siteName ?? '',
                               style: textTheme.bodySmall,

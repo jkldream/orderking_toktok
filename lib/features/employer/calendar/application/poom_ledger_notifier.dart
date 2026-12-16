@@ -46,10 +46,7 @@ class PoomExceptionLog {
 }
 
 class PoomLedgerState {
-  const PoomLedgerState({
-    this.values = const {},
-    this.logs = const [],
-  });
+  const PoomLedgerState({this.values = const {}, this.logs = const []});
 
   /// 계약 id → (날짜 key → 품수). 저장되지 않은 날은 1.0품입니다.
   final Map<String, Map<int, double>> values;
@@ -58,8 +55,7 @@ class PoomLedgerState {
   final List<PoomExceptionLog> logs;
 
   /// 달력 `*` 표시에 쓰는 수정된 날들
-  Set<int> get changedDayKeys =>
-      logs.map((log) => poomDayKey(log.day)).toSet();
+  Set<int> get changedDayKeys => logs.map((log) => poomDayKey(log.day)).toSet();
 }
 
 /// 체결된 계약의 **날짜별 품수 장부**.
@@ -67,11 +63,11 @@ class PoomLedgerState {
 /// - 체결되는 순간 계약 전 기간이 1.0품으로 자동 채워집니다(스펙 1.4).
 /// - 업체/팀장만 고칩니다 — 화면 쪽에서 기술자에게는 수정 버튼을 주지 않습니다.
 /// - 0.5품 단위, 최대 3.0품. 수정하면 사유와 함께 [logs]에 남습니다.
-/// - 0품(우천·결근)으로 내려도 공정 마감일은 밀리지 않습니다(스펙 1.4).
+/// - 0품(우천·결근)으로 내려도 공종 마감일은 밀리지 않습니다(스펙 1.4).
 class PoomLedgerNotifier extends StateNotifier<PoomLedgerState> {
   PoomLedgerNotifier({DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now,
-        super(const PoomLedgerState());
+    : _clock = clock ?? DateTime.now,
+      super(const PoomLedgerState());
 
   final DateTime Function() _clock;
 
@@ -112,10 +108,7 @@ class PoomLedgerNotifier extends StateNotifier<PoomLedgerState> {
 
     final nextValues = {
       ...state.values,
-      contract.id: {
-        ...?state.values[contract.id],
-        key: after,
-      },
+      contract.id: {...?state.values[contract.id], key: after},
     };
     state = PoomLedgerState(
       values: nextValues,
@@ -175,5 +168,5 @@ class PoomLedgerNotifier extends StateNotifier<PoomLedgerState> {
 
 final poomLedgerProvider =
     StateNotifierProvider<PoomLedgerNotifier, PoomLedgerState>(
-  (ref) => PoomLedgerNotifier(),
-);
+      (ref) => PoomLedgerNotifier(),
+    );

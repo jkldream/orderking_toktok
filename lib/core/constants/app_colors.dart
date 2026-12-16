@@ -194,7 +194,7 @@ abstract final class AppColors {
     '준공청소': Color(0xFFE2E8F0),
   };
 
-  /// 공정 색 변경용 일반 스와치 (길게 누르기)
+  /// 공종 색 변경용 일반 스와치 (길게 누르기)
   static const processColorSwatches = [
     Color(0xFFEF4444),
     Color(0xFFF97316),
@@ -226,7 +226,7 @@ abstract final class AppColors {
   static Color colorForProcess(String name) =>
       SiteColorPalette.forProcess(name, orderIndex: 0);
 
-  /// 표준색 우선, 사용자 ARGB 오버라이드 우선. 공정 순서는 [orderIndex].
+  /// 표준색 우선, 사용자 ARGB 오버라이드 우선. 공종 순서는 [orderIndex].
   static Color resolveProcessColor(
     String name, [
     int? colorOverrideArgb,

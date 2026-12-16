@@ -37,7 +37,7 @@ class EmployerSiteCard extends ConsumerWidget {
   final EmployerSiteMock site;
   final bool expanded;
 
-  /// 관리자 열람용 — 수정·공정추가·인력배치·삭제 버튼을 숨깁니다.
+  /// 관리자 열람용 — 수정·공종추가·인력배치·삭제 버튼을 숨깁니다.
   final bool readOnly;
   final VoidCallback onToggle;
   final VoidCallback onAddProcess;
@@ -265,7 +265,7 @@ class _ProcessSummaryRow extends StatelessWidget {
         style: textTheme.labelSmall,
         children: [
           TextSpan(
-            text: '공정',
+            text: '공종',
             style: textTheme.labelSmall?.copyWith(
               color: AppColors.gold,
               fontWeight: FontWeight.bold,
@@ -348,7 +348,7 @@ class _MiniDashboard extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: onAddProcess,
-                    child: const Text('+ 공정 스케줄'),
+                    child: const Text('+ 공종 스케줄'),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
@@ -532,8 +532,8 @@ class _MiniDashboard extends StatelessWidget {
           ),
           if (site.hasProcesses) ...[
             const SizedBox(height: AppSpacing.xl),
-            // 4. 공정 일정표
-            Text('공정 일정표 · ${site.totalDays}일', style: textTheme.titleSmall),
+            // 4. 공종 일정표
+            Text('공종 일정표 · ${site.totalDays}일', style: textTheme.titleSmall),
             const SizedBox(height: AppSpacing.xs),
             _ProcessGantt(site: site),
             const SizedBox(height: AppSpacing.xs),
@@ -588,7 +588,7 @@ class _MiniDashboard extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xl),
             // 5. 투입 확인
-            Text('공정별 인원 투입 확인', style: textTheme.titleSmall),
+            Text('공종별 인원 투입 확인', style: textTheme.titleSmall),
             const SizedBox(height: AppSpacing.xs),
             Wrap(
               spacing: AppSpacing.sm,
@@ -608,7 +608,7 @@ class _MiniDashboard extends StatelessWidget {
                       orderIndex: i,
                       colorOverrideArgb: site.processes[i].colorOverrideArgb,
                     ),
-                    // 공정별 투입 인원은 인력배치 화면에서 봅니다.
+                    // 공종별 투입 인원은 인력배치 화면에서 봅니다.
                     onTap: readOnly ? null : onDispatch,
                   ),
               ],
@@ -926,7 +926,7 @@ class _ProcessConfirmChip extends StatelessWidget {
   final bool confirmed;
   final Color color;
 
-  /// 누르면 그 현장의 인력배치 화면 — 공정별 투입 인원을 그 자리에서 봅니다.
+  /// 누르면 그 현장의 인력배치 화면 — 공종별 투입 인원을 그 자리에서 봅니다.
   final VoidCallback? onTap;
 
   @override

@@ -88,8 +88,7 @@ class AdminMapSection extends ConsumerWidget {
               right: 6,
               bottom: 6,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(
+                padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.xxs,
                   vertical: AppSpacing.hairline,
                 ),
@@ -100,8 +99,8 @@ class AdminMapSection extends ConsumerWidget {
                 child: Text(
                   '© OpenStreetMap',
                   style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ),
             ),

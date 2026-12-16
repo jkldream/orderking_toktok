@@ -32,8 +32,9 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
-  late final PageController _controller =
-      PageController(initialPage: ref.read(navIndexProvider));
+  late final PageController _controller = PageController(
+    initialPage: ref.read(navIndexProvider),
+  );
 
   /// 모드 전환 중에는 탭 애니메이션 대신 그 자리로 곧장 옮깁니다.
   bool _snapInsteadOfAnimate = false;
@@ -71,9 +72,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final oldIndex = ref.read(navIndexProvider).clamp(0, oldMenus.length - 1);
     final id = oldMenus[oldIndex].id;
     final found = newMenus.indexWhere((menu) => menu.id == id);
-    final target = found >= 0
-        ? found
-        : oldIndex.clamp(0, newMenus.length - 1);
+    final target = found >= 0 ? found : oldIndex.clamp(0, newMenus.length - 1);
 
     _snapInsteadOfAnimate = true;
     ref.read(navIndexProvider.notifier).syncTo(target);

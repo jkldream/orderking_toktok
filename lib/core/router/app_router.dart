@@ -19,16 +19,13 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>();
 /// 앱 라우터.
 ///
 /// 다섯 메뉴(스케줄·구인·인맥·팀·My)는 경로가 아니라 [HomeShell]의 PageView가
-/// 맡습니다. 경로는 전체 화면으로 덮는 화면(등록·인력배치·공정·설정)만 둡니다.
+/// 맡습니다. 경로는 전체 화면으로 덮는 화면(등록·인력배치·공종·설정)만 둡니다.
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/home',
     routes: [
-      GoRoute(
-        path: '/',
-        redirect: (context, state) => '/home',
-      ),
+      GoRoute(path: '/', redirect: (context, state) => '/home'),
       GoRoute(
         path: '/home',
         // 시작 화면을 지났는지에 따라 홈 또는 시작 화면을 그립니다. (입구)
@@ -49,10 +46,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const CompanyInfoPage(),
       ),
       // 관리자 — My 맨 아래 '관리자' 행에서 들어갑니다. (숫자 네 자리 잠금)
-      GoRoute(
-        path: '/admin',
-        builder: (context, state) => const AdminPage(),
-      ),
+      GoRoute(path: '/admin', builder: (context, state) => const AdminPage()),
       // 관리자가 고른 업체 화면 — 읽기 전용
       GoRoute(
         path: '/admin/employer/:employerId',
@@ -75,21 +69,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       // 업체 — 지원자 관리 (구인 탭 공고 카드 '지원자 N명'에서 들어갑니다)
       GoRoute(
         path: '/jobs/:jobId/applicants',
-        builder: (context, state) => ApplicantManagementPage(
-          jobId: state.pathParameters['jobId']!,
-        ),
+        builder: (context, state) =>
+            ApplicantManagementPage(jobId: state.pathParameters['jobId']!),
       ),
       GoRoute(
         path: '/order/schedule/dispatch/:siteId',
-        builder: (context, state) => SiteDispatchPage(
-          siteId: state.pathParameters['siteId']!,
-        ),
+        builder: (context, state) =>
+            SiteDispatchPage(siteId: state.pathParameters['siteId']!),
       ),
       GoRoute(
         path: '/order/schedule/process/:siteId',
-        builder: (context, state) => SiteProcessSchedulePage(
-          siteId: state.pathParameters['siteId']!,
-        ),
+        builder: (context, state) =>
+            SiteProcessSchedulePage(siteId: state.pathParameters['siteId']!),
       ),
     ],
   );

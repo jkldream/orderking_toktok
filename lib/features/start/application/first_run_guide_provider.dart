@@ -9,8 +9,8 @@ const okFirstRunGuideSeenKey = 'ok_first_run_guide_seen';
 /// 첫 실행 안내 카드를 지금 보여 줄지.
 final firstRunGuideProvider =
     StateNotifierProvider<FirstRunGuideNotifier, bool>((ref) {
-  return FirstRunGuideNotifier();
-});
+      return FirstRunGuideNotifier();
+    });
 
 class FirstRunGuideNotifier extends StateNotifier<bool> {
   /// 처음에는 그리지 않고, 저장된 값을 읽은 뒤에 보여 줍니다.

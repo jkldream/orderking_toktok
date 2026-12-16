@@ -11,26 +11,26 @@ enum AppMode {
 
 extension AppModeTabs on AppMode {
   List<AppTab> get tabs => switch (this) {
-        AppMode.common => const [
-            AppTab('구인공고', '/common/jobs'),
-            AppTab('기술자 랭킹', '/common/rankings'),
-            AppTab('프리미엄', '/common/premium'),
-            AppTab('공지&알림', '/common/notifications'),
-          ],
-        AppMode.order => const [
-            AppTab('스케줄', '/order/schedule'),
-            AppTab('구인', '/order/manage'),
-            AppTab('인맥', '/order/contacts'),
-            AppTab('My', '/order/my'),
-          ],
-        AppMode.worker => const [
-            AppTab('일감', '/worker/jobs'),
-            AppTab('내 스케줄', '/worker/dashboard'),
-            AppTab('인맥', '/worker/contacts'),
-            AppTab('팀', '/worker/team'),
-            AppTab('My', '/worker/my'),
-          ],
-      };
+    AppMode.common => const [
+      AppTab('구인공고', '/common/jobs'),
+      AppTab('기술자 랭킹', '/common/rankings'),
+      AppTab('프리미엄', '/common/premium'),
+      AppTab('공지&알림', '/common/notifications'),
+    ],
+    AppMode.order => const [
+      AppTab('스케줄', '/order/schedule'),
+      AppTab('구인', '/order/manage'),
+      AppTab('인맥', '/order/contacts'),
+      AppTab('My', '/order/my'),
+    ],
+    AppMode.worker => const [
+      AppTab('일감', '/worker/jobs'),
+      AppTab('내 스케줄', '/worker/dashboard'),
+      AppTab('인맥', '/worker/contacts'),
+      AppTab('팀', '/worker/team'),
+      AppTab('My', '/worker/my'),
+    ],
+  };
 }
 
 class AppTab {

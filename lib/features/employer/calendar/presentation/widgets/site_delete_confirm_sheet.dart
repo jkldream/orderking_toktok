@@ -4,10 +4,7 @@ import 'package:order_king/core/constants/app_spacing.dart';
 
 /// 현장 삭제 확인 바텀시트 — `true`면 삭제 확정
 class SiteDeleteConfirmSheet extends StatelessWidget {
-  const SiteDeleteConfirmSheet({
-    super.key,
-    required this.siteName,
-  });
+  const SiteDeleteConfirmSheet({super.key, required this.siteName});
 
   final String siteName;
 
@@ -30,7 +27,7 @@ class SiteDeleteConfirmSheet extends StatelessWidget {
             Text('현장 삭제', style: textTheme.titleMedium),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              '"$siteName" 현장을 삭제할까요?\n등록된 공정도 함께 사라집니다.',
+              '"$siteName" 현장을 삭제할까요?\n등록된 공종도 함께 사라집니다.',
               style: textTheme.bodyMedium,
             ),
             const SizedBox(height: AppSpacing.md),

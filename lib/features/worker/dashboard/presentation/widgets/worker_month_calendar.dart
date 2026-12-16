@@ -10,7 +10,7 @@ import 'package:order_king/shared/widgets/month_bar_layout.dart';
 ///
 /// 업체 달력([EmployerMonthCalendar])과 **같은 엔진**을 씁니다:
 /// 4px 막대, 레인 배정, ‹ › 월 이동, 현장별 파스텔 색.
-/// 다른 점은 하나 — 여기는 **보기만** 합니다. 현장 추가·수정·공정 페인팅이 없고,
+/// 다른 점은 하나 — 여기는 **보기만** 합니다. 현장 추가·수정·공종 페인팅이 없고,
 /// 날짜 칸에 그날 입금 상태(체크 = 입금 확인 완료 / 점 = 체결 예정)만 붙습니다.
 class WorkerMonthCalendar extends StatelessWidget {
   const WorkerMonthCalendar({
@@ -146,8 +146,10 @@ class _WorkerWeekRow extends StatelessWidget {
         : segments.map((e) => e.lane).reduce((a, b) => a > b ? a : b) + 1;
     final barsHeight = laneCount == 0
         ? AppSpacing.xs
-        : laneCount * (MonthCalendarMetrics.barHeight + MonthCalendarMetrics.barGap) +
-            AppSpacing.xxs;
+        : laneCount *
+                  (MonthCalendarMetrics.barHeight +
+                      MonthCalendarMetrics.barGap) +
+              AppSpacing.xxs;
 
     return Column(
       children: [
@@ -163,15 +165,14 @@ class _WorkerWeekRow extends StatelessWidget {
                       left: segment.startCol * cellWidth + AppSpacing.hairline,
                       width:
                           (segment.endCol - segment.startCol + 1) * cellWidth -
-                              AppSpacing.hairline * 2,
-                      top: segment.lane *
+                          AppSpacing.hairline * 2,
+                      top:
+                          segment.lane *
                           (MonthCalendarMetrics.barHeight +
                               MonthCalendarMetrics.barGap),
                       height: MonthCalendarMetrics.barHeight,
                       child: Container(
-                        key: ValueKey<String>(
-                          'worker-bar-lane${segment.lane}',
-                        ),
+                        key: ValueKey<String>('worker-bar-lane${segment.lane}'),
                         decoration: BoxDecoration(
                           color: segment.color,
                           borderRadius: BorderRadius.zero,
@@ -189,12 +190,14 @@ class _WorkerWeekRow extends StatelessWidget {
           child: Row(
             children: List.generate(7, (col) {
               final day = weekStart.add(Duration(days: col));
-              final dayShifts = shifts.where(
-                (s) =>
-                    s.date.year == day.year &&
-                    s.date.month == day.month &&
-                    s.date.day == day.day,
-              ).toList();
+              final dayShifts = shifts
+                  .where(
+                    (s) =>
+                        s.date.year == day.year &&
+                        s.date.month == day.month &&
+                        s.date.day == day.day,
+                  )
+                  .toList();
 
               return Expanded(
                 child: _WorkerDayCell(
@@ -204,8 +207,8 @@ class _WorkerWeekRow extends StatelessWidget {
                   textTheme: textTheme,
                   weekdayIndex: col,
                   hasWork: dayShifts.isNotEmpty,
-                  paidAll: dayShifts.isNotEmpty &&
-                      dayShifts.every((s) => s.paid),
+                  paidAll:
+                      dayShifts.isNotEmpty && dayShifts.every((s) => s.paid),
                   onTap: () => onSelectDate(day),
                 ),
               );
@@ -242,13 +245,13 @@ class _WorkerDayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inMonth = day.month == focusedMonth.month;
-    final selected = day.year == selectedDate.year &&
+    final selected =
+        day.year == selectedDate.year &&
         day.month == selectedDate.month &&
         day.day == selectedDate.day;
     final now = DateTime.now();
-    final today = day.year == now.year &&
-        day.month == now.month &&
-        day.day == now.day;
+    final today =
+        day.year == now.year && day.month == now.month && day.day == now.day;
     final weekdayColor = weekdayIndex == 0
         ? AppColors.error
         : (weekdayIndex == 6 ? AppColors.info : AppColors.textPrimary);

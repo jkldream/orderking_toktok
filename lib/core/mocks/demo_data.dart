@@ -56,7 +56,7 @@ abstract final class Mocks {
         endDate: _add(t, 13),
         rainbowIndex: 0,
         processes: [
-          // 현실적으로 공정 기간이 거의 겹치지 않게 순차 배치
+          // 현실적으로 공종 기간이 거의 겹치지 않게 순차 배치
           SiteProcessMock(
             id: 'proc-1a',
             name: '목공',
@@ -120,7 +120,7 @@ abstract final class Mocks {
         confirmedProcessNames: const ['목공', '전기'],
         waitingApplicants: 3,
         acceptedContacts: 1,
-        lifecycleBadge: '🚧 공정진행',
+        lifecycleBadge: '🚧 공종진행',
       ),
       EmployerSiteMock(
         id: 'site-2',
@@ -199,7 +199,7 @@ abstract final class Mocks {
         confirmedProcessNames: const [],
         waitingApplicants: 5,
         acceptedContacts: 0,
-        lifecycleBadge: '🚧 공정진행',
+        lifecycleBadge: '🚧 공종진행',
       ),
       EmployerSiteMock(
         id: 'site-4',
@@ -260,7 +260,7 @@ abstract final class Mocks {
         clientPhone: '010-3300-1122',
         startDate: _monthDay(1),
         endDate: _monthDay(4),
-        rainbowIndex: 3,
+        rainbowIndex: 4,
         processes: [
           SiteProcessMock(
             id: 'proc-w1a',
@@ -286,7 +286,7 @@ abstract final class Mocks {
         confirmedProcessNames: const ['목공'],
         waitingApplicants: 0,
         acceptedContacts: 1,
-        lifecycleBadge: '🚧 공정진행',
+        lifecycleBadge: '🚧 공종진행',
       ),
       EmployerSiteMock(
         id: 'site-w2',
@@ -296,7 +296,7 @@ abstract final class Mocks {
         clientPhone: '010-5533-7788',
         startDate: _monthDay(7),
         endDate: _monthDay(18),
-        rainbowIndex: 0,
+        rainbowIndex: 5,
         processes: [
           SiteProcessMock(
             id: 'proc-w2a',
@@ -333,7 +333,7 @@ abstract final class Mocks {
         clientPhone: '010-2211-9900',
         startDate: _monthDay(8),
         endDate: _monthDay(15),
-        rainbowIndex: 2,
+        rainbowIndex: 6,
         processes: [
           SiteProcessMock(
             id: 'proc-w3a',
@@ -359,7 +359,7 @@ abstract final class Mocks {
         confirmedProcessNames: const ['문틀·중문'],
         waitingApplicants: 0,
         acceptedContacts: 1,
-        lifecycleBadge: '🚧 공정진행',
+        lifecycleBadge: '🚧 공종진행',
       ),
     ];
   }
@@ -600,7 +600,7 @@ abstract final class Mocks {
 
   // 구인공고 등록 폼용 더미 옵션 (.cursorrules 규칙 7).
 
-  /// page map 3-6 ② — 17개 공정 (등록 순서 = 드롭다운「전체」)
+  /// page map 3-6 ② — 17개 공종 (등록 순서 = 드롭다운「전체」)
   static const registerTradeOptions = [
     '철거',
     '샷시',
@@ -622,7 +622,7 @@ abstract final class Mocks {
     '기타',
   ];
 
-  /// 주거 공간 공정 순서 (공사 흐름)
+  /// 주거 공간 공종 순서 (공사 흐름)
   static const residentialProcessOrder = [
     '철거',
     '샷시',
@@ -637,7 +637,7 @@ abstract final class Mocks {
     '준공청소',
   ];
 
-  /// 상업 공간 공정 순서 (공사 흐름)
+  /// 상업 공간 공종 순서 (공사 흐름)
   static const commercialProcessOrder = [
     '철거',
     '금속',
@@ -654,7 +654,7 @@ abstract final class Mocks {
     '준공청소',
   ];
 
-  /// 공정 스케줄 공간 필터 라벨
+  /// 공종 스케줄 공간 필터 라벨
   static const processSpaceFilterLabels = ['전체', '주거공간', '상업공간'];
 
   static List<String> processNamesForSpaceFilter(String label) {
@@ -1698,7 +1698,7 @@ abstract final class Mocks {
             confirmedProcessNames: const ['목공'],
             waitingApplicants: 3,
             acceptedContacts: 1,
-            lifecycleBadge: '🚧 공정진행',
+            lifecycleBadge: '🚧 공종진행',
           ),
           EmployerSiteMock(
             id: 'admin-site-1b',
@@ -1721,7 +1721,7 @@ abstract final class Mocks {
             budgetWon: 18000000,
             topTradeShares: const [(trade: '목공', percent: 80)],
             waitingApplicants: 4,
-            lifecycleBadge: '🚧 공정진행',
+            lifecycleBadge: '🚧 공종진행',
           ),
         ],
         jobs: [
@@ -1831,7 +1831,7 @@ abstract final class Mocks {
             topTradeShares: const [(trade: '타일', percent: 60)],
             confirmedProcessNames: const ['타일'],
             waitingApplicants: 2,
-            lifecycleBadge: '🚧 공정진행',
+            lifecycleBadge: '🚧 공종진행',
           ),
         ],
         jobs: [
@@ -1943,7 +1943,7 @@ abstract final class Mocks {
             budgetWon: 4500000,
             topTradeShares: const [(trade: '도배', percent: 75)],
             waitingApplicants: 3,
-            lifecycleBadge: '🚧 공정진행',
+            lifecycleBadge: '🚧 공종진행',
           ),
         ],
         jobs: [
@@ -2026,7 +2026,7 @@ abstract final class Mocks {
             topTradeShares: const [(trade: '목공', percent: 65)],
             confirmedProcessNames: const ['목공'],
             waitingApplicants: 6,
-            lifecycleBadge: '🚧 공정진행',
+            lifecycleBadge: '🚧 공종진행',
           ),
         ],
         jobs: [
@@ -2135,7 +2135,7 @@ abstract final class Mocks {
             confirmedProcessNames: const ['설비', '목공'],
             waitingApplicants: 2,
             acceptedContacts: 3,
-            lifecycleBadge: '🚧 공정진행',
+            lifecycleBadge: '🚧 공종진행',
           ),
           EmployerSiteMock(
             id: 'admin-site-5b',
@@ -2261,7 +2261,7 @@ abstract final class Mocks {
             confirmedProcessNames: const ['목공', '전기'],
             waitingApplicants: 3,
             acceptedContacts: 1,
-            lifecycleBadge: '🚧 공정진행',
+            lifecycleBadge: '🚧 공종진행',
           ),
         ],
         jobs: [

@@ -80,13 +80,13 @@ class CompanyProfile {
   }
 
   Map<String, Object?> toJson() => {
-        'company_name': companyName,
-        'biz_number': bizNumber,
-        'sido': sido,
-        'sigungu': sigungu,
-        'manager_name': managerName,
-        'phone': phone,
-      };
+    'company_name': companyName,
+    'biz_number': bizNumber,
+    'sido': sido,
+    'sigungu': sigungu,
+    'manager_name': managerName,
+    'phone': phone,
+  };
 
   factory CompanyProfile.fromJson(Map<String, Object?> json) {
     String text(Object? v) => v is String ? v : '';
@@ -103,8 +103,8 @@ class CompanyProfile {
 
 final companyProfileProvider =
     StateNotifierProvider<CompanyProfileNotifier, CompanyProfile>((ref) {
-  return CompanyProfileNotifier();
-});
+      return CompanyProfileNotifier();
+    });
 
 class CompanyProfileNotifier extends StateNotifier<CompanyProfile> {
   CompanyProfileNotifier() : super(CompanyProfile.demo()) {

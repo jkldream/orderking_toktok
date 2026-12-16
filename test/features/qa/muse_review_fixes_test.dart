@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,8 +9,10 @@ import 'package:order_king/features/common/applications/application/applications
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_providers.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/employer/calendar/presentation/employer_calendar_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/site_dispatch_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/employer_site_card.dart';
+import 'package:order_king/features/employer/calendar/presentation/widgets/site_add_sheet.dart';
 import 'package:order_king/features/employer/job_manage/presentation/applicant_management_page.dart';
 import 'package:order_king/features/employer/job_register/application/job_registration_notifier.dart';
 import 'package:order_king/features/employer/job_register/presentation/job_registration_page.dart';
@@ -705,6 +709,224 @@ void main() {
           .firstWhere((c) => c.jobId == 'job-4');
       expect(contract.techTier, '준공');
       expect(contract.dailyWage, 200000);
+    });
+  });
+
+  // ── 스케줄 5~11 (팀장·구름이 검수 추가분) ──────────────────────────
+  Future<ProviderContainer> pumpCalendar(
+    WidgetTester tester, {
+    ProviderContainer? existing,
+  }) async {
+    final container = existing ?? ProviderContainer();
+    if (existing == null) addTearDown(container.dispose);
+    await tester.binding.setSurfaceSize(const Size(420, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          home: const Scaffold(body: EmployerCalendarPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  group('스케줄 5. 날짜를 칠하지 않으면 [완료]로 저장하지 않는다', () {
+    testWidgets('현장 추가 → 아무것도 칠하지 않고 완료를 누르면 안내와 함께 막힌다', (tester) async {
+      final container = await pumpCalendar(tester);
+      final beforeSites = container.read(employerSitesProvider).sites.length;
+
+      await tester.enterText(find.byType(TextField).first, '빈 팔레트 현장');
+      await tester.tap(find.text('추가'));
+      await tester.pumpAndSettle();
+      expect(container.read(employerSitesProvider).processSession, isNotNull);
+
+      await tester.ensureVisible(find.text('완료'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('완료'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('달력에서 날짜를 먼저 칠해 주세요.'), findsOneWidget);
+      final state = container.read(employerSitesProvider);
+      expect(state.processSession, isNotNull, reason: '팔레트가 그대로 열려 있어야 합니다');
+      expect(state.sites.length, beforeSites);
+      expect(state.sites.any((s) => s.siteName == '빈 팔레트 현장'), isFalse);
+    });
+
+    test('finishNewSiteDraft는 칠한 날이 없으면 null을 돌려준다', () {
+      final notifier = EmployerSitesNotifier(initialSites: const []);
+      notifier.beginNewSiteDraft('빈 현장');
+      expect(notifier.finishNewSiteDraft(), isNull);
+      expect(notifier.state.sites, isEmpty);
+      expect(notifier.state.processSession, isNotNull);
+    });
+  });
+
+  group('스케줄 6. 현장명이 비면 안내를 보여 준다', () {
+    testWidgets('간편 추가에서 빈 이름으로 추가하면 안내가 뜨고 팔레트가 열리지 않는다', (tester) async {
+      final container = await pumpCalendar(tester);
+      await tester.tap(find.text('추가'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('현장명을 입력해 주세요.'), findsOneWidget);
+      expect(container.read(employerSitesProvider).processSession, isNull);
+    });
+
+    testWidgets('현장 등록 시트에서도 빈 이름이면 안내를 보여 준다', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          home: const Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: SiteAddSheet(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('추가'));
+      await tester.pumpAndSettle();
+      expect(find.text('현장명을 입력해 주세요.'), findsWidgets);
+    });
+  });
+
+  group('스케줄 7. 공종을 고르지 않고 날짜를 누르면 안내', () {
+    testWidgets('공종 미선택 상태에서 달력 날짜를 누르면 안내가 뜬다', (tester) async {
+      final container = await pumpCalendar(tester);
+      await tester.enterText(find.byType(TextField).first, '공종 미선택 현장');
+      await tester.tap(find.text('추가'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('15').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('먼저 아래에서 공종을 선택해 주세요.'), findsOneWidget);
+      final session = container.read(employerSitesProvider).processSession!;
+      expect(session.paintedDrafts, isEmpty);
+    });
+  });
+
+  group('스케줄 8. 작성 중 취소하면 확인창을 거친다', () {
+    testWidgets('칠한 내용이 있으면 취소 확인창이 뜨고 [계속 작성]이면 유지된다', (tester) async {
+      final container = await pumpCalendar(tester);
+      await tester.enterText(find.byType(TextField).first, '취소 확인 현장');
+      await tester.tap(find.text('추가'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('목공'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('15').first);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('작성 중인 내용을 취소할까요?'), findsOneWidget);
+      await tester.tap(find.text('계속 작성'));
+      await tester.pumpAndSettle();
+      expect(container.read(employerSitesProvider).processSession, isNotNull);
+
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('취소하기'));
+      await tester.pumpAndSettle();
+      expect(container.read(employerSitesProvider).processSession, isNull);
+    });
+
+    testWidgets('작성한 내용이 없으면 확인창 없이 바로 닫힌다', (tester) async {
+      final container = await pumpCalendar(tester);
+      await tester.enterText(find.byType(TextField).first, '빈 작성 현장');
+      await tester.tap(find.text('추가'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+      expect(find.text('작성 중인 내용을 취소할까요?'), findsNothing);
+      expect(container.read(employerSitesProvider).processSession, isNull);
+    });
+  });
+
+  group('스케줄 9. 새 현장 색상이 겹치지 않고 순차 부여된다', () {
+    test('같은 달에 새 현장 7개를 만들면 0~6 색이 서로 다르게 배정된다', () {
+      final notifier = EmployerSitesNotifier(initialSites: const []);
+      final indices = <int>[];
+      for (var i = 0; i < 7; i++) {
+        notifier.beginNewSiteDraft('현장 $i');
+        notifier.selectProcessToPaint('목공');
+        notifier.paintDay(DateTime(2026, 12, 10 + i));
+        final site = notifier.finishNewSiteDraft()!;
+        indices.add(site.rainbowIndex);
+      }
+      expect(indices, [0, 1, 2, 3, 4, 5, 6]);
+      expect(indices.toSet().length, 7);
+    });
+
+    test('기본 목업 현장들도 이번 달에서 색이 겹치지 않고, 새 현장은 빈 색을 받는다', () {
+      final notifier = EmployerSitesNotifier();
+      final sites = notifier.state.sites;
+      expect(sites.map((s) => s.rainbowIndex).toSet().length, sites.length);
+
+      notifier.beginNewSiteDraft('새 현장');
+      notifier.selectProcessToPaint('목공');
+      final today = DateTime.now();
+      notifier.paintDay(DateTime(today.year, today.month, 15));
+      final created = notifier.finishNewSiteDraft()!;
+      expect(
+        sites.map((s) => s.rainbowIndex).contains(created.rainbowIndex),
+        isFalse,
+      );
+    });
+  });
+
+  group('스케줄 10. 공종 명칭 통일', () {
+    test('lib 소스의 화면 문구에 공정 표기가 남아 있지 않다', () {
+      final offenders = <String>[];
+      for (final entity in Directory('lib').listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        final text = entity.readAsStringSync();
+        if (text.contains('공정')) offenders.add(entity.path);
+      }
+      expect(offenders, isEmpty);
+    });
+
+    testWidgets('팔레트·현장 카드가 공종 명칭으로 보인다', (tester) async {
+      await pumpCalendar(tester);
+      await tester.enterText(find.byType(TextField).first, '명칭 확인 현장');
+      await tester.tap(find.text('추가'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('공종 팔레트'), findsOneWidget);
+    });
+  });
+
+  group('스케줄 11. 공종 스케줄을 칠하는 동안 다른 현장 막대는 숨긴다', () {
+    test('편집 중에는 현재 현장만, 새 현장 팔레트에서는 막대가 없다', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(employerSitesProvider.notifier);
+      final all = container.read(employerSitesProvider).sites;
+      expect(all.length, greaterThan(1));
+
+      notifier.enterProcessSchedule('site-1');
+      expect(
+        container.read(employerSitesProvider).calendarSites.map((s) => s.id),
+        ['site-1'],
+      );
+
+      notifier.exitProcessSchedule();
+      notifier.beginNewSiteDraft('새 현장 편집');
+      expect(container.read(employerSitesProvider).calendarSites, isEmpty);
+
+      notifier.exitProcessSchedule();
+      expect(
+        container.read(employerSitesProvider).calendarSites.length,
+        all.length,
+      );
     });
   });
 }

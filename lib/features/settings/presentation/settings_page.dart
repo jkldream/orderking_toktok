@@ -49,9 +49,8 @@ class SettingsPage extends ConsumerWidget {
             icon: Icons.light_mode_rounded,
             title: '밝게',
             description: '낮·실내에서 화면이 밝게 보입니다',
-            onTap: () => ref.read(themeModeProvider.notifier).select(
-                  ThemeMode.light,
-                ),
+            onTap: () =>
+                ref.read(themeModeProvider.notifier).select(ThemeMode.light),
           ),
           const SizedBox(height: AppSpacing.xs),
           _ColorOption(
@@ -60,9 +59,8 @@ class SettingsPage extends ConsumerWidget {
             icon: Icons.dark_mode_rounded,
             title: '어둡게',
             description: '밤·실외에서 눈부심을 줄입니다',
-            onTap: () => ref.read(themeModeProvider.notifier).select(
-                  ThemeMode.dark,
-                ),
+            onTap: () =>
+                ref.read(themeModeProvider.notifier).select(ThemeMode.dark),
           ),
           const SizedBox(height: AppSpacing.xs),
           _ColorOption(
@@ -71,9 +69,8 @@ class SettingsPage extends ConsumerWidget {
             icon: Icons.phone_android_rounded,
             title: '시스템 따름',
             description: '폰 설정(다크 모드)을 그대로 따릅니다',
-            onTap: () => ref.read(themeModeProvider.notifier).select(
-                  ThemeMode.system,
-                ),
+            onTap: () =>
+                ref.read(themeModeProvider.notifier).select(ThemeMode.system),
           ),
           const SizedBox(height: AppSpacing.sm),
           Padding(
@@ -94,8 +91,7 @@ class SettingsPage extends ConsumerWidget {
                 ? '켜짐 · DB 연결 뒤에 실제 발송이 시작됩니다'
                 : 'DB 연결 뒤에 실제로 발송됩니다',
             value: jobAlertOn,
-            onChanged: (v) =>
-                ref.read(jobAlertProvider.notifier).setEnabled(v),
+            onChanged: (v) => ref.read(jobAlertProvider.notifier).setEnabled(v),
           ),
           const SizedBox(height: AppSpacing.lg),
           _sectionLabel(textTheme, '앱 정보'),
@@ -233,7 +229,10 @@ class _SwitchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.only(left: AppSpacing.md, right: AppSpacing.xxs),
+      padding: const EdgeInsets.only(
+        left: AppSpacing.md,
+        right: AppSpacing.xxs,
+      ),
       decoration: BoxDecoration(
         color: AppColors.navySurface,
         borderRadius: AppRadii.borderMd,

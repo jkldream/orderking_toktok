@@ -28,8 +28,8 @@ enum JobSortOrder {
 
 final jobSortOrderProvider =
     StateNotifierProvider<JobSortOrderNotifier, JobSortOrder>(
-  (ref) => JobSortOrderNotifier(),
-);
+      (ref) => JobSortOrderNotifier(),
+    );
 
 class JobSortOrderNotifier extends StateNotifier<JobSortOrder> {
   JobSortOrderNotifier() : super(JobSortOrder.startDate);
@@ -56,8 +56,8 @@ class JobReport {
 
 final jobReportsProvider =
     StateNotifierProvider<JobReportsNotifier, List<JobReport>>(
-  (ref) => JobReportsNotifier(),
-);
+      (ref) => JobReportsNotifier(),
+    );
 
 class JobReportsNotifier extends StateNotifier<List<JobReport>> {
   JobReportsNotifier() : super(const []);

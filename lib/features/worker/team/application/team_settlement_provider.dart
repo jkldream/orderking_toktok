@@ -14,16 +14,14 @@ export 'package:order_king/features/worker/team/application/team_models.dart';
 /// [NotificationCenter.emit]으로 알림을 남깁니다. 화면은 알림을 만들지 않습니다.
 final teamSettlementProvider =
     StateNotifierProvider<TeamSettlementNotifier, List<TeamMember>>((ref) {
-  return TeamSettlementNotifier(
-    notifications: ref.read(notificationCenterProvider.notifier),
-  );
-});
+      return TeamSettlementNotifier(
+        notifications: ref.read(notificationCenterProvider.notifier),
+      );
+    });
 
 class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
-  TeamSettlementNotifier({
-    this.notifications,
-    List<TeamMember>? initial,
-  }) : super(List<TeamMember>.from(initial ?? Mocks.teamMembers));
+  TeamSettlementNotifier({this.notifications, List<TeamMember>? initial})
+    : super(List<TeamMember>.from(initial ?? Mocks.teamMembers));
 
   /// 알림 창구 — 없으면(테스트 등) 알림 없이 상태만 바꿉니다.
   final NotificationCenter? notifications;
@@ -124,7 +122,8 @@ class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
     final index = state.indexWhere((m) => m.id == id);
     if (index < 0) return;
     final target = state[index];
-    if (!target.membership.isMember || target.stage != PayStage.leaderOk) return;
+    if (!target.membership.isMember || target.stage != PayStage.leaderOk)
+      return;
 
     state = [
       for (final m in state)
@@ -182,16 +181,14 @@ const String kLeftByLeader = '팀장 내보냄';
 /// 초대만으로는 팀원이 아니고, 수락해야 정산에 들어갑니다.
 final teamInvitesProvider =
     StateNotifierProvider<TeamInviteNotifier, List<TeamInvite>>((ref) {
-  return TeamInviteNotifier(
-    notifications: ref.read(notificationCenterProvider.notifier),
-  );
-});
+      return TeamInviteNotifier(
+        notifications: ref.read(notificationCenterProvider.notifier),
+      );
+    });
 
 class TeamInviteNotifier extends StateNotifier<List<TeamInvite>> {
-  TeamInviteNotifier({
-    this.notifications,
-    List<TeamInvite>? initial,
-  }) : super(List<TeamInvite>.from(initial ?? Mocks.receivedTeamInvites));
+  TeamInviteNotifier({this.notifications, List<TeamInvite>? initial})
+    : super(List<TeamInvite>.from(initial ?? Mocks.receivedTeamInvites));
 
   /// 알림 창구 — 없으면(테스트 등) 알림 없이 상태만 바꿉니다.
   final NotificationCenter? notifications;
@@ -262,10 +259,7 @@ class TeamInviteNotifier extends StateNotifier<List<TeamInvite>> {
     state = [
       for (final i in state)
         i.id == id
-            ? i.copyWith(
-                status: TeamInviteStatus.left,
-                leftReason: kLeftBySelf,
-              )
+            ? i.copyWith(status: TeamInviteStatus.left, leftReason: kLeftBySelf)
             : i,
     ];
 

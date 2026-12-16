@@ -57,8 +57,8 @@ class NotificationPage extends ConsumerWidget {
       final targetMode = path.startsWith('/jobs/my-applications')
           ? AppMode.worker
           : path.startsWith('/jobs/')
-              ? AppMode.order
-              : currentMode;
+          ? AppMode.order
+          : currentMode;
       if (targetMode != currentMode) modeNotifier.setMode(targetMode);
       router.push(path);
       return;
@@ -81,7 +81,9 @@ class NotificationPage extends ConsumerWidget {
 
     // 모드를 바꾸면 홈이 '보던 자리'를 따라 옮기므로, 그다음 프레임에 고릅니다.
     modeNotifier.setMode(targetMode);
-    WidgetsBinding.instance.addPostFrameCallback((_) => navNotifier.select(index));
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => navNotifier.select(index),
+    );
   }
 
   /// 기술자 '내 스케줄'로 가리키는 알림 경로 — 날짜가 함께 옵니다.
@@ -131,8 +133,12 @@ class NotificationPage extends ConsumerWidget {
     }
 
     final now = DateTime.now();
-    final todayItems = items.where((n) => isToday(n.createdAt, now: now)).toList();
-    final pastItems = items.where((n) => !isToday(n.createdAt, now: now)).toList();
+    final todayItems = items
+        .where((n) => isToday(n.createdAt, now: now))
+        .toList();
+    final pastItems = items
+        .where((n) => !isToday(n.createdAt, now: now))
+        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -276,8 +282,9 @@ class NotificationPage extends ConsumerWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: textTheme.titleSmall!.copyWith(
-                                fontWeight:
-                                    unread ? FontWeight.w800 : FontWeight.w500,
+                                fontWeight: unread
+                                    ? FontWeight.w800
+                                    : FontWeight.w500,
                                 color: unread
                                     ? AppColors.textPrimary
                                     : AppColors.textSecondary,
@@ -289,7 +296,9 @@ class NotificationPage extends ConsumerWidget {
                             Container(
                               width: AppSpacing.xs,
                               height: AppSpacing.xs,
-                              margin: const EdgeInsets.only(top: AppSpacing.xxs),
+                              margin: const EdgeInsets.only(
+                                top: AppSpacing.xxs,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppColors.gold,
                                 shape: BoxShape.circle,
@@ -299,10 +308,7 @@ class NotificationPage extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        notification.body,
-                        style: textTheme.bodySmall,
-                      ),
+                      Text(notification.body, style: textTheme.bodySmall),
                       const SizedBox(height: AppSpacing.xxs),
                       Row(
                         children: [
@@ -336,34 +342,34 @@ class NotificationPage extends ConsumerWidget {
   }
 
   IconData _kindIcon(AlertKind kind) => switch (kind) {
-        AlertKind.teamInvite => Icons.person_add_alt_1_rounded,
-        AlertKind.hireOffer => Icons.work_outline_rounded,
-        AlertKind.applicationReceived => Icons.assignment_ind_outlined,
-        AlertKind.applicationHired => Icons.task_alt_rounded,
-        AlertKind.applicationRejected => Icons.work_off_outlined,
-        AlertKind.offerSent => Icons.outbox_rounded,
-        AlertKind.offerReceived => Icons.how_to_reg_rounded,
-        AlertKind.offerAccepted => Icons.handshake_outlined,
-        AlertKind.offerDeclined => Icons.person_remove_outlined,
-        AlertKind.offerClosed => Icons.block_rounded,
-        AlertKind.paymentConfirm => Icons.payments_outlined,
-        AlertKind.settlementConfirm => Icons.receipt_long_outlined,
-        AlertKind.system => Icons.campaign_outlined,
-      };
+    AlertKind.teamInvite => Icons.person_add_alt_1_rounded,
+    AlertKind.hireOffer => Icons.work_outline_rounded,
+    AlertKind.applicationReceived => Icons.assignment_ind_outlined,
+    AlertKind.applicationHired => Icons.task_alt_rounded,
+    AlertKind.applicationRejected => Icons.work_off_outlined,
+    AlertKind.offerSent => Icons.outbox_rounded,
+    AlertKind.offerReceived => Icons.how_to_reg_rounded,
+    AlertKind.offerAccepted => Icons.handshake_outlined,
+    AlertKind.offerDeclined => Icons.person_remove_outlined,
+    AlertKind.offerClosed => Icons.block_rounded,
+    AlertKind.paymentConfirm => Icons.payments_outlined,
+    AlertKind.settlementConfirm => Icons.receipt_long_outlined,
+    AlertKind.system => Icons.campaign_outlined,
+  };
 
   Color _kindColor(AlertKind kind) => switch (kind) {
-        AlertKind.teamInvite => AppColors.info,
-        AlertKind.hireOffer => AppColors.gold,
-        AlertKind.applicationReceived => AppColors.info,
-        AlertKind.applicationHired => AppColors.success,
-        AlertKind.applicationRejected => AppColors.error,
-        AlertKind.offerSent => AppColors.info,
-        AlertKind.offerReceived => AppColors.gold,
-        AlertKind.offerAccepted => AppColors.success,
-        AlertKind.offerDeclined => AppColors.textSecondary,
-        AlertKind.offerClosed => AppColors.textSecondary,
-        AlertKind.paymentConfirm => AppColors.success,
-        AlertKind.settlementConfirm => AppColors.info,
-        AlertKind.system => AppColors.textSecondary,
-      };
+    AlertKind.teamInvite => AppColors.info,
+    AlertKind.hireOffer => AppColors.gold,
+    AlertKind.applicationReceived => AppColors.info,
+    AlertKind.applicationHired => AppColors.success,
+    AlertKind.applicationRejected => AppColors.error,
+    AlertKind.offerSent => AppColors.info,
+    AlertKind.offerReceived => AppColors.gold,
+    AlertKind.offerAccepted => AppColors.success,
+    AlertKind.offerDeclined => AppColors.textSecondary,
+    AlertKind.offerClosed => AppColors.textSecondary,
+    AlertKind.paymentConfirm => AppColors.success,
+    AlertKind.settlementConfirm => AppColors.info,
+    AlertKind.system => AppColors.textSecondary,
+  };
 }

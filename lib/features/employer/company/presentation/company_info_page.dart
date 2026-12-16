@@ -69,9 +69,9 @@ class _CompanyInfoPageState extends ConsumerState<CompanyInfoPage> {
 
     await ref.read(companyProfileProvider.notifier).save(next);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('회사 정보를 저장했습니다.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('회사 정보를 저장했습니다.')));
   }
 
   @override
@@ -101,10 +101,7 @@ class _CompanyInfoPageState extends ConsumerState<CompanyInfoPage> {
           AppSpacing.xxl,
         ),
         children: [
-          Text(
-            '구인공고와 계약에 이 회사 정보가 보입니다.',
-            style: textTheme.bodySmall,
-          ),
+          Text('구인공고와 계약에 이 회사 정보가 보입니다.', style: textTheme.bodySmall),
           const SizedBox(height: AppSpacing.md),
           TextField(
             key: const Key('company-name'),
@@ -162,9 +159,7 @@ class _CompanyInfoPageState extends ConsumerState<CompanyInfoPage> {
             child: ElevatedButton(
               onPressed: _save,
               style: ElevatedButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppRadii.borderMd,
-                ),
+                shape: RoundedRectangleBorder(borderRadius: AppRadii.borderMd),
               ),
               child: Text(
                 canSave ? '저장' : '회사명·담당자·전화번호를 채우면 저장할 수 있습니다',

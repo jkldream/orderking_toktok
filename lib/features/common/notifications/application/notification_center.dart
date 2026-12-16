@@ -18,9 +18,9 @@ class NotificationCenter extends ChangeNotifier {
   NotificationCenter({
     List<AppNotification> initial = const <AppNotification>[],
     DateTime Function()? clock,
-  })  : _clock = clock ?? DateTime.now,
-        _items = List<AppNotification>.from(initial)
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }) : _clock = clock ?? DateTime.now,
+       _items = List<AppNotification>.from(initial)
+         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
   /// 보관 상한 — 넘치면 오래된 것부터 버립니다.
   static const int maxItems = 100;

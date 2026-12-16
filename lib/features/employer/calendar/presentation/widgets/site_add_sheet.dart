@@ -14,6 +14,7 @@ class SiteAddSheet extends StatefulWidget {
 
 class _SiteAddSheetState extends State<SiteAddSheet> {
   final _controller = TextEditingController();
+  String? _error;
 
   @override
   void dispose() {
@@ -23,7 +24,10 @@ class _SiteAddSheetState extends State<SiteAddSheet> {
 
   void _submit() {
     final name = _controller.text.trim();
-    if (name.isEmpty) return;
+    if (name.isEmpty) {
+      setState(() => _error = '현장명을 입력해 주세요.');
+      return;
+    }
     Navigator.of(context).pop(name);
   }
 
@@ -49,7 +53,7 @@ class _SiteAddSheetState extends State<SiteAddSheet> {
           const SizedBox(height: AppSpacing.xxs),
           Text(
             '현장 이름만 넣으면 오늘부터 일주일 막대로 달력에 섭니다. '
-            '나중에 기간·공정을 고칠 수 있습니다.',
+            '나중에 기간·공종을 고칠 수 있습니다.',
             style: textTheme.bodySmall,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -57,19 +61,25 @@ class _SiteAddSheetState extends State<SiteAddSheet> {
             controller: _controller,
             autofocus: true,
             textInputAction: TextInputAction.done,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: '현장 이름',
               hintText: '예) 봉담 아파트 목공',
+              errorText: _error,
             ),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
             onSubmitted: (_) => _submit(),
           ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xxs),
+              child: Text(_error!, style: textTheme.labelSmall),
+            ),
           const SizedBox(height: AppSpacing.md),
           SizedBox(
             height: AppSpacing.xxl,
-            child: ElevatedButton(
-              onPressed: _submit,
-              child: const Text('추가'),
-            ),
+            child: ElevatedButton(onPressed: _submit, child: const Text('추가')),
           ),
         ],
       ),

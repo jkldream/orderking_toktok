@@ -47,11 +47,7 @@ abstract final class AppTheme {
       colorScheme: scheme,
       textTheme: baseText,
       primaryTextTheme: baseText,
-      dividerTheme: DividerThemeData(
-        color: p.divider,
-        thickness: 1,
-        space: 1,
-      ),
+      dividerTheme: DividerThemeData(color: p.divider, thickness: 1, space: 1),
       appBarTheme: AppBarTheme(
         backgroundColor: p.bg,
         foregroundColor: p.textPrimary,
@@ -128,21 +124,22 @@ abstract final class AppTheme {
         // 누를 수 있는 것처럼 보입니다. (지원자 관리의 '제안' 등)
         // styleFrom 의 side 는 상태와 상관없는 한 가지 테두리로 굳으므로
         // copyWith 로 상태별 테두리를 넣습니다.
-        style: OutlinedButton.styleFrom(
-          foregroundColor: p.gold,
-          disabledForegroundColor: p.disabledText,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: AppRadii.borderSm),
-          textStyle: baseText.labelLarge,
-        ).copyWith(
-          side: WidgetStateBorderSide.resolveWith(
-            (states) => BorderSide(
-              color: states.contains(WidgetState.disabled)
-                  ? p.disabled
-                  : p.gold,
+        style:
+            OutlinedButton.styleFrom(
+              foregroundColor: p.gold,
+              disabledForegroundColor: p.disabledText,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: AppRadii.borderSm),
+              textStyle: baseText.labelLarge,
+            ).copyWith(
+              side: WidgetStateBorderSide.resolveWith(
+                (states) => BorderSide(
+                  color: states.contains(WidgetState.disabled)
+                      ? p.disabled
+                      : p.gold,
+                ),
+              ),
             ),
-          ),
-        ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
@@ -166,9 +163,7 @@ abstract final class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: p.overlay,
-        contentTextStyle: baseText.bodyMedium!.copyWith(
-          color: p.textPrimary,
-        ),
+        contentTextStyle: baseText.bodyMedium!.copyWith(color: p.textPrimary),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: AppRadii.borderSm),
       ),

@@ -55,8 +55,9 @@ class JobSeekingHistoryPage extends ConsumerWidget {
     );
     if (!ok || !context.mounted) return;
 
-    final canceled =
-        ref.read(applicationsProvider.notifier).cancel(application.id);
+    final canceled = ref
+        .read(applicationsProvider.notifier)
+        .cancel(application.id);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(canceled ? '지원을 취소했습니다.' : '이미 확정된 지원은 취소할 수 없습니다.'),
@@ -71,8 +72,9 @@ class JobSeekingHistoryPage extends ConsumerWidget {
     JobApplication application,
     JobPostingMock job,
   ) async {
-    final outcome =
-        ref.read(applicationsProvider.notifier).acceptOffer(application.id);
+    final outcome = ref
+        .read(applicationsProvider.notifier)
+        .acceptOffer(application.id);
     if (!context.mounted) return;
 
     switch (outcome) {
@@ -80,7 +82,8 @@ class JobSeekingHistoryPage extends ConsumerWidget {
         await _showResultDialog(
           context,
           title: '체결되었습니다',
-          message: '${job.siteName}\n'
+          message:
+              '${job.siteName}\n'
               '${_startLine(job.workStartDate)} · 일당 ${MoneyFormat.won(job.dailyWage)}\n'
               '내 스케줄에 올렸습니다.',
           accent: AppColors.success,
@@ -90,19 +93,20 @@ class JobSeekingHistoryPage extends ConsumerWidget {
         await _showResultDialog(
           context,
           title: '이미 체결된 건입니다',
-          message: '${job.siteName}\n'
+          message:
+              '${job.siteName}\n'
               '다른 지원자가 먼저 자리를 가져갔습니다.\n다른 일감을 확인해 보세요.',
           accent: AppColors.warning,
           icon: Icons.block_rounded,
         );
       case OfferAcceptOutcome.notOfferable:
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('이미 정리된 제안입니다.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('이미 정리된 제안입니다.')));
       case OfferAcceptOutcome.jobMissing:
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('공고를 찾을 수 없습니다.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('공고를 찾을 수 없습니다.')));
     }
   }
 
@@ -116,20 +120,24 @@ class JobSeekingHistoryPage extends ConsumerWidget {
     final ok = await showApplicationConfirmSheet(
       context,
       title: '체결 제안 거절',
-      message: '${job.siteName} 체결 제안을 거절할까요?\n'
+      message:
+          '${job.siteName} 체결 제안을 거절할까요?\n'
           '업체는 다른 지원자에게 제안합니다.',
       confirmLabel: '거절',
       confirmColor: AppColors.error,
     );
     if (!ok || !context.mounted) return;
 
-    final outcome =
-        ref.read(applicationsProvider.notifier).declineOffer(application.id);
+    final outcome = ref
+        .read(applicationsProvider.notifier)
+        .declineOffer(application.id);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(outcome == OfferDeclineOutcome.declined
-            ? '제안을 거절했습니다.'
-            : '이미 정리된 제안입니다.'),
+        content: Text(
+          outcome == OfferDeclineOutcome.declined
+              ? '제안을 거절했습니다.'
+              : '이미 정리된 제안입니다.',
+        ),
       ),
     );
   }
@@ -191,16 +199,17 @@ class JobSeekingHistoryPage extends ConsumerWidget {
       }
     }
     rows.sort((a, b) {
-      final byStatus = a.application.status.groupOrder
-          .compareTo(b.application.status.groupOrder);
+      final byStatus = a.application.status.groupOrder.compareTo(
+        b.application.status.groupOrder,
+      );
       if (byStatus != 0) return byStatus;
       return b.application.appliedAt.compareTo(a.application.appliedAt);
     });
 
-    final hired =
-        rows.where((r) => r.application.status.isHired).length;
-    final offers =
-        rows.where((r) => r.application.status == ApplicationStatus.offered).length;
+    final hired = rows.where((r) => r.application.status.isHired).length;
+    final offers = rows
+        .where((r) => r.application.status == ApplicationStatus.offered)
+        .length;
 
     return Scaffold(
       backgroundColor: AppColors.darkNavy,
@@ -226,7 +235,9 @@ class JobSeekingHistoryPage extends ConsumerWidget {
                 // 일감 탭으로 돌아갑니다. (모드에 따라 자리 번호가 다름)
                 final menus = homeMenusFor(ref.read(modeProvider));
                 final index = menus.indexWhere((m) => m.id == 'jobs');
-                ref.read(navIndexProvider.notifier).select(index < 0 ? 0 : index);
+                ref
+                    .read(navIndexProvider.notifier)
+                    .select(index < 0 ? 0 : index);
                 Navigator.of(context).maybePop();
               },
             )
@@ -257,22 +268,26 @@ class JobSeekingHistoryPage extends ConsumerWidget {
                   _ApplicationTile(
                     application: row.application,
                     job: row.job,
-                    highlighted: highlightJobId.isNotEmpty &&
+                    highlighted:
+                        highlightJobId.isNotEmpty &&
                         row.application.jobId == highlightJobId &&
                         row.application.status == ApplicationStatus.offered,
-                    onAccept: row.application.status == ApplicationStatus.offered
+                    onAccept:
+                        row.application.status == ApplicationStatus.offered
                         ? () => _accept(context, ref, row.application, row.job)
                         : null,
-                    onDecline: row.application.status == ApplicationStatus.offered
+                    onDecline:
+                        row.application.status == ApplicationStatus.offered
                         ? () => _decline(context, ref, row.application, row.job)
                         : null,
-                    onCancel: row.application.status == ApplicationStatus.applied
+                    onCancel:
+                        row.application.status == ApplicationStatus.applied
                         ? () => _cancel(
-                              context,
-                              ref,
-                              row.application,
-                              row.job.siteName,
-                            )
+                            context,
+                            ref,
+                            row.application,
+                            row.job.siteName,
+                          )
                         : null,
                   ),
                   const SizedBox(height: AppSpacing.xs),
@@ -319,10 +334,10 @@ class _ApplicationTile extends StatelessWidget {
           color: highlighted
               ? AppColors.gold
               : hired
-                  ? AppColors.success
-                  : offered
-                      ? AppColors.info.withValues(alpha: 0.6)
-                      : AppColors.divider,
+              ? AppColors.success
+              : offered
+              ? AppColors.info.withValues(alpha: 0.6)
+              : AppColors.divider,
           width: highlighted ? AppSpacing.hairline : 1,
         ),
       ),

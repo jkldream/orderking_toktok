@@ -42,11 +42,7 @@ class MonthBarRun {
 
 /// 하루짜리 출역 표시 — 연속한 날은 [mergeDayRuns]에서 하나로 이어집니다.
 class MonthBarDay {
-  const MonthBarDay({
-    required this.id,
-    required this.day,
-    required this.color,
-  });
+  const MonthBarDay({required this.id, required this.day, required this.color});
 
   final String id;
   final DateTime day;
@@ -116,8 +112,7 @@ List<MonthBarRun> mergeDayRuns(List<MonthBarDay> days) {
 
   for (final item in sorted.skip(1)) {
     final day = monthCalendarDateOnly(item.day);
-    final continues = item.id == runId &&
-        day.difference(runEnd).inDays == 1;
+    final continues = item.id == runId && day.difference(runEnd).inDays == 1;
     if (continues) {
       runEnd = day;
       continue;
@@ -149,7 +144,9 @@ List<MonthBarSegment> layoutWeekBarSegments({
     final runEnd = monthCalendarDateOnly(run.end);
     if (runEnd.isBefore(start) || runStart.isAfter(end)) continue;
 
-    final startCol = runStart.isBefore(start) ? 0 : runStart.difference(start).inDays;
+    final startCol = runStart.isBefore(start)
+        ? 0
+        : runStart.difference(start).inDays;
     final endCol = runEnd.isAfter(end) ? 6 : runEnd.difference(start).inDays;
     raw.add(
       MonthBarSegment(

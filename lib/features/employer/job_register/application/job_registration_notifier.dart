@@ -52,10 +52,7 @@ class GradeSlotState {
   final int headcount;
   final int dailyWageManwon;
 
-  GradeSlotState copyWith({
-    int? headcount,
-    int? dailyWageManwon,
-  }) {
+  GradeSlotState copyWith({int? headcount, int? dailyWageManwon}) {
     return GradeSlotState(
       skillLevel: skillLevel,
       headcount: headcount ?? this.headcount,
@@ -144,8 +141,7 @@ class JobRegistrationState {
     );
   }
 
-  int get totalHeadcount =>
-      gradeSlots.fold(0, (sum, s) => sum + s.headcount);
+  int get totalHeadcount => gradeSlots.fold(0, (sum, s) => sum + s.headcount);
 
   int get workDays {
     if (workStartDate == null || workEndDate == null) return 0;
@@ -308,7 +304,10 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
 
   void setGradeWageManwon(SkillLevel level, int manwon) {
     state = state.copyWith(
-      gradeSlots: _updateSlot(level, (s) => s.copyWith(dailyWageManwon: manwon)),
+      gradeSlots: _updateSlot(
+        level,
+        (s) => s.copyWith(dailyWageManwon: manwon),
+      ),
     );
   }
 
@@ -324,7 +323,8 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
   void setWorkStartDate(DateTime date) =>
       state = state.copyWith(workStartDate: date);
 
-  void setWorkEndDate(DateTime date) => state = state.copyWith(workEndDate: date);
+  void setWorkEndDate(DateTime date) =>
+      state = state.copyWith(workEndDate: date);
 
   void setWorkStartTime(String time) =>
       state = state.copyWith(workStartTime: time);
@@ -428,7 +428,8 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
   }
 }
 
-final jobRegistrationProvider = StateNotifierProvider.autoDispose<
-    JobRegistrationNotifier, JobRegistrationState>(
-  (ref) => JobRegistrationNotifier(),
-);
+final jobRegistrationProvider =
+    StateNotifierProvider.autoDispose<
+      JobRegistrationNotifier,
+      JobRegistrationState
+    >((ref) => JobRegistrationNotifier());

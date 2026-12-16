@@ -22,9 +22,7 @@ class RegisterSelectChip extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final shape = RoundedRectangleBorder(
       borderRadius: AppRadii.borderPill,
-      side: BorderSide(
-        color: selected ? AppColors.gold : AppColors.divider,
-      ),
+      side: BorderSide(color: selected ? AppColors.gold : AppColors.divider),
     );
 
     return Material(

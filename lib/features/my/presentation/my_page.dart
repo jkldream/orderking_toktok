@@ -100,7 +100,9 @@ class MyPage extends ConsumerWidget {
 
     final name = isWorker
         ? (worker.name.isEmpty ? '내 프로필을 등록해 주세요' : worker.name)
-        : (company.companyName.isEmpty ? '회사 정보를 등록해 주세요' : company.companyName);
+        : (company.companyName.isEmpty
+              ? '회사 정보를 등록해 주세요'
+              : company.companyName);
 
     final detailParts = <String>[
       if (isWorker) ...[
@@ -139,8 +141,9 @@ class MyPage extends ConsumerWidget {
           borderRadius: AppRadii.borderMd,
           child: InkWell(
             borderRadius: AppRadii.borderMd,
-            onTap: () =>
-                context.push(isWorker ? '/worker/profile' : '/employer/company'),
+            onTap: () => context.push(
+              isWorker ? '/worker/profile' : '/employer/company',
+            ),
             child: Container(
               padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
@@ -223,9 +226,7 @@ class MyPage extends ConsumerWidget {
         const SizedBox(height: AppSpacing.md),
         _menuRow(
           context,
-          icon: isWorker
-              ? Icons.badge_outlined
-              : Icons.storefront_outlined,
+          icon: isWorker ? Icons.badge_outlined : Icons.storefront_outlined,
           label: isWorker ? '내 프로필' : '회사 정보',
           detail: isWorker ? '이름 · 공종 · 지역' : '회사명 · 담당자',
           onTap: () =>
@@ -248,9 +249,9 @@ class MyPage extends ConsumerWidget {
             label: isWorker ? '안심 서류' : '세무 증빙',
             line: isWorker
                 ? '실명·자격증·경력 확인 서류를 올려 두는 자리입니다. '
-                    '서류가 확인되면 업체가 기술자를 더 쉽게 믿고 부를 수 있습니다.'
+                      '서류가 확인되면 업체가 기술자를 더 쉽게 믿고 부를 수 있습니다.'
                 : '노임 지급 내역으로 세금계산서·증빙을 뽑는 자리입니다. '
-                    '현장별로 지급한 노임이 그대로 증빙이 됩니다.',
+                      '현장별로 지급한 노임이 그대로 증빙이 됩니다.',
           ),
         ),
         _menuRow(
@@ -263,9 +264,9 @@ class MyPage extends ConsumerWidget {
             label: isWorker ? '명예 칭호' : '받은 평가',
             line: isWorker
                 ? '함께 일한 횟수와 등급이 쌓여 붙는 칭호 자리입니다. '
-                    '따로 별점을 매기는 화면은 만들지 않습니다.'
+                      '따로 별점을 매기는 화면은 만들지 않습니다.'
                 : '지급 확인·지연 건수 같은 사실만 쌓이는 자리입니다. '
-                    '업체에는 별도 평가 화면을 두지 않습니다.',
+                      '업체에는 별도 평가 화면을 두지 않습니다.',
           ),
         ),
         _menuRow(
@@ -298,9 +299,7 @@ class MyPage extends ConsumerWidget {
           onTap: () => _confirmLogout(context, ref),
         ),
         const SizedBox(height: AppSpacing.md),
-        Center(
-          child: Text('오더킹 0.1 · 데모 화면', style: textTheme.bodySmall),
-        ),
+        Center(child: Text('오더킹 0.1 · 데모 화면', style: textTheme.bodySmall)),
       ],
     );
   }
@@ -330,7 +329,11 @@ class MyPage extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                Icon(icon, size: AppSpacing.iconMd + 3, color: AppColors.textSecondary),
+                Icon(
+                  icon,
+                  size: AppSpacing.iconMd + 3,
+                  color: AppColors.textSecondary,
+                ),
                 const SizedBox(width: AppSpacing.sm),
                 Text(label, style: textTheme.titleSmall),
                 const Spacer(),

@@ -34,14 +34,8 @@ class OkChip extends ConsumerWidget {
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xxs + 2,
       ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: AppRadii.borderPill,
-      ),
-      child: Text(
-        label,
-        style: textTheme.labelMedium!.copyWith(color: fg),
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: AppRadii.borderPill),
+      child: Text(label, style: textTheme.labelMedium!.copyWith(color: fg)),
     );
 
     if (onTap == null) return child;

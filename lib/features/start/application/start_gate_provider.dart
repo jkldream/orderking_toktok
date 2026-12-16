@@ -25,8 +25,8 @@ enum StartGateStatus {
 
 final startGateProvider =
     StateNotifierProvider<StartGateNotifier, StartGateStatus>((ref) {
-  return StartGateNotifier();
-});
+      return StartGateNotifier();
+    });
 
 class StartGateNotifier extends StateNotifier<StartGateStatus> {
   StartGateNotifier() : super(StartGateStatus.loading) {

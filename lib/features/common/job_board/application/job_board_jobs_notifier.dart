@@ -4,7 +4,7 @@ import 'package:order_king/shared/models/ui_models.dart';
 
 class JobBoardJobsNotifier extends StateNotifier<List<JobPostingMock>> {
   JobBoardJobsNotifier({List<JobPostingMock>? initialJobs})
-      : super(List<JobPostingMock>.from(initialJobs ?? Mocks.jobPostings));
+    : super(List<JobPostingMock>.from(initialJobs ?? Mocks.jobPostings));
 
   void addJob(JobPostingMock job) {
     state = [job, ...state];
@@ -23,10 +23,9 @@ class JobBoardJobsNotifier extends StateNotifier<List<JobPostingMock>> {
   }
 
   /// 이 현장·공종의 공고들 (차수 순) — 인력배치의 1차·2차·3차 구인 목록
-  List<JobPostingMock> forSiteTrade(String siteId, String trade) => state
-      .where((j) => j.siteId == siteId && j.tradeName == trade)
-      .toList()
-    ..sort((a, b) => a.round.compareTo(b.round));
+  List<JobPostingMock> forSiteTrade(String siteId, String trade) =>
+      state.where((j) => j.siteId == siteId && j.tradeName == trade).toList()
+        ..sort((a, b) => a.round.compareTo(b.round));
 
   int nextRound(String siteId, String trade) {
     final rounds = forSiteTrade(siteId, trade).map((j) => j.round);
@@ -37,5 +36,5 @@ class JobBoardJobsNotifier extends StateNotifier<List<JobPostingMock>> {
 
 final jobBoardJobsProvider =
     StateNotifierProvider<JobBoardJobsNotifier, List<JobPostingMock>>(
-  (ref) => JobBoardJobsNotifier(),
-);
+      (ref) => JobBoardJobsNotifier(),
+    );

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// 현장·공정 UI 색상의 **단일 수정 지점**.
+/// 현장·공종 UI 색상의 **단일 수정 지점**.
 ///
 /// 팔레트 HEX를 바꿀 때는 이 파일의 [colors]만 수정하면
-/// 캘린더 막대, 현장 카드, 공정 간트, 색상 선택 모달에 즉시 반영됩니다.
+/// 캘린더 막대, 현장 카드, 공종 간트, 색상 선택 모달에 즉시 반영됩니다.
 /// 미리보기: [assets/color_palette_20_preview.html]
 abstract final class SiteColorPalette {
   SiteColorPalette._();
@@ -87,21 +87,16 @@ abstract final class SiteColorPalette {
 
   static List<Color> get activeColors => darkMode ? colorsDark : colors;
 
-  static Color at(int index) =>
-      activeColors[normalizeIndex(index)];
+  static Color at(int index) => activeColors[normalizeIndex(index)];
 
-  static int normalizeIndex(int index) =>
-      index % paletteLength;
+  static int normalizeIndex(int index) => index % paletteLength;
 
   /// 현장 생성: 같은 달 startDate 기준 순차 (랜덤 금지, 매월 0부터)
   static int nextSiteColorIndex(int sitesInSameMonth) =>
       sitesInSameMonth % paletteLength;
 
-  /// 공정: 우선 매칭 → 없으면 orderIndex 순차
-  static int processColorIndex(
-    String processName, {
-    required int orderIndex,
-  }) {
+  /// 공종: 우선 매칭 → 없으면 orderIndex 순차
+  static int processColorIndex(String processName, {required int orderIndex}) {
     final preferred = processPreferredIndex[processName];
     if (preferred != null) return normalizeIndex(preferred);
     return normalizeIndex(orderIndex);

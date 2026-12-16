@@ -74,18 +74,17 @@ class TeamMember {
     PayStage? stage,
     TeamMembership? membership,
     String? leftReason,
-  }) =>
-      TeamMember(
-        id: id,
-        name: name,
-        trade: trade,
-        days: days,
-        poom: poom,
-        dailyWage: dailyWage,
-        stage: stage ?? this.stage,
-        membership: membership ?? this.membership,
-        leftReason: leftReason ?? this.leftReason,
-      );
+  }) => TeamMember(
+    id: id,
+    name: name,
+    trade: trade,
+    days: days,
+    poom: poom,
+    dailyWage: dailyWage,
+    stage: stage ?? this.stage,
+    membership: membership ?? this.membership,
+    leftReason: leftReason ?? this.leftReason,
+  );
 }
 
 /// 팀장이 '팀원 초대'에서 고를 수 있는 사람.
@@ -164,18 +163,17 @@ class TeamInvite {
     TeamInviteStatus? status,
     DateTime? answeredAt,
     String? leftReason,
-  }) =>
-      TeamInvite(
-        id: id,
-        leaderName: leaderName,
-        teamName: teamName,
-        trade: trade,
-        dailyWage: dailyWage,
-        sentAt: sentAt,
-        status: status ?? this.status,
-        answeredAt: answeredAt ?? this.answeredAt,
-        leftReason: leftReason ?? this.leftReason,
-      );
+  }) => TeamInvite(
+    id: id,
+    leaderName: leaderName,
+    teamName: teamName,
+    trade: trade,
+    dailyWage: dailyWage,
+    sentAt: sentAt,
+    status: status ?? this.status,
+    answeredAt: answeredAt ?? this.answeredAt,
+    leftReason: leftReason ?? this.leftReason,
+  );
 }
 
 /// 받은 초대의 상태 — [TeamMembership]과 같은 결이지만 받는 사람 쪽 말을 씁니다.

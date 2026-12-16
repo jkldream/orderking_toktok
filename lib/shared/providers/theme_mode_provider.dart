@@ -5,8 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _themeModeKey = 'ok_theme_mode';
 
 /// 화면 색 모드 (밝게 / 어둡게 / 시스템 따름). My > 설정에서 바꿉니다.
-final themeModeProvider =
-    StateNotifierProvider<ThemeModeNotifier, ThemeMode>((ref) {
+final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>((
+  ref,
+) {
   return ThemeModeNotifier();
 });
 
@@ -40,8 +41,8 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
   }
 
   static String _storageKey(ThemeMode mode) => switch (mode) {
-        ThemeMode.light => 'light',
-        ThemeMode.dark => 'dark',
-        ThemeMode.system => 'system',
-      };
+    ThemeMode.light => 'light',
+    ThemeMode.dark => 'dark',
+    ThemeMode.system => 'system',
+  };
 }

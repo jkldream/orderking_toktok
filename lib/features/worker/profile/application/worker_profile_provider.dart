@@ -87,21 +87,21 @@ class WorkerProfile {
   }
 
   Map<String, Object?> toJson() => {
-        'name': name,
-        'trade': trade,
-        'career_years': careerYears,
-        'sido': sido,
-        'sigungu': sigungu,
-        'phone': phone,
-        'intro': intro,
-      };
+    'name': name,
+    'trade': trade,
+    'career_years': careerYears,
+    'sido': sido,
+    'sigungu': sigungu,
+    'phone': phone,
+    'intro': intro,
+  };
 
   factory WorkerProfile.fromJson(Map<String, Object?> json) {
     int years(Object? v) => switch (v) {
-          int value => value,
-          String value => int.tryParse(value) ?? 0,
-          _ => 0,
-        };
+      int value => value,
+      String value => int.tryParse(value) ?? 0,
+      _ => 0,
+    };
     String text(Object? v) => v is String ? v : '';
     return WorkerProfile(
       name: text(json['name']),
@@ -117,8 +117,8 @@ class WorkerProfile {
 
 final workerProfileProvider =
     StateNotifierProvider<WorkerProfileNotifier, WorkerProfile>((ref) {
-  return WorkerProfileNotifier();
-});
+      return WorkerProfileNotifier();
+    });
 
 class WorkerProfileNotifier extends StateNotifier<WorkerProfile> {
   WorkerProfileNotifier() : super(WorkerProfile.demo()) {

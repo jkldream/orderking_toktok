@@ -14,7 +14,7 @@ import 'package:order_king/shared/widgets/ok_empty_state.dart';
 /// 기술자 '내 스케줄' — 이번 달 출역 달력 + 수입 요약.
 ///
 /// 업체 달력과 같은 엔진(월 격자·4px 막대·레인·‹ › 이동)을 쓰되, 여기서는
-/// **보기만** 합니다. 현장 추가·수정·공정 페인팅·이의 신고 자리는 없습니다.
+/// **보기만** 합니다. 현장 추가·수정·공종 페인팅·이의 신고 자리는 없습니다.
 /// 숫자는 전부 [Mocks.workerShifts] 한 곳에서 계산합니다 — 달력 막대, 날짜 상세,
 /// 월 요약, 기존 수입 카드가 같은 출처라 서로 어긋나지 않습니다.
 class WorkerDashboardPage extends ConsumerWidget {
@@ -34,9 +34,7 @@ class WorkerDashboardPage extends ConsumerWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          done
-              ? '입금 확인을 남겼습니다 · ${shift.siteName}'
-              : '이미 확인한 날입니다.',
+          done ? '입금 확인을 남겼습니다 · ${shift.siteName}' : '이미 확인한 날입니다.',
         ),
       ),
     );
@@ -208,11 +206,7 @@ class WorkerDashboardPage extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
-              Icon(
-                Icons.circle,
-                size: AppSpacing.xs,
-                color: AppColors.warning,
-              ),
+              Icon(Icons.circle, size: AppSpacing.xs, color: AppColors.warning),
               const SizedBox(width: AppSpacing.xxs),
               Expanded(
                 child: Text(
@@ -228,10 +222,7 @@ class WorkerDashboardPage extends ConsumerWidget {
   }
 
   /// 이번 달 수입 합계 — 화면에서 제일 큰 숫자
-  Widget _totalCard(
-    BuildContext context, {
-    required WorkerIncomeMock income,
-  }) {
+  Widget _totalCard(BuildContext context, {required WorkerIncomeMock income}) {
     final textTheme = Theme.of(context).textTheme;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),

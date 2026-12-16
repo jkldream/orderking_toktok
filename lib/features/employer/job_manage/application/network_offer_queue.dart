@@ -23,13 +23,13 @@ class NetworkQueueEntry {
   final int order;
 
   NetworkQueueEntry copyWith({int? order}) => NetworkQueueEntry(
-        workerName: workerName,
-        trade: trade,
-        techTier: techTier,
-        phone: phone,
-        gradeCode: gradeCode,
-        order: order ?? this.order,
-      );
+    workerName: workerName,
+    trade: trade,
+    techTier: techTier,
+    phone: phone,
+    gradeCode: gradeCode,
+    order: order ?? this.order,
+  );
 }
 
 class NetworkOfferQueueNotifier
@@ -61,7 +61,8 @@ class NetworkOfferQueueNotifier
     state = {
       ...state,
       jobId: [
-        for (var i = 0; i < current.length; i++) current[i].copyWith(order: i + 1),
+        for (var i = 0; i < current.length; i++)
+          current[i].copyWith(order: i + 1),
       ],
     };
   }
@@ -78,7 +79,8 @@ class NetworkOfferQueueNotifier
     state = {
       ...state,
       jobId: [
-        for (var i = 0; i < current.length; i++) current[i].copyWith(order: i + 1),
+        for (var i = 0; i < current.length; i++)
+          current[i].copyWith(order: i + 1),
       ],
     };
   }
@@ -89,7 +91,8 @@ class NetworkOfferQueueNotifier
   }
 }
 
-final networkOfferQueueProvider = StateNotifierProvider<
-    NetworkOfferQueueNotifier, Map<String, List<NetworkQueueEntry>>>(
-  (ref) => NetworkOfferQueueNotifier(),
-);
+final networkOfferQueueProvider =
+    StateNotifierProvider<
+      NetworkOfferQueueNotifier,
+      Map<String, List<NetworkQueueEntry>>
+    >((ref) => NetworkOfferQueueNotifier());

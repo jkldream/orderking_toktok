@@ -378,12 +378,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
           ),
           title: const Text('관리자'),
         ),
-        body: Center(
-          child: Text(
-            '아직 데이터가 없습니다.',
-            style: textTheme.bodyMedium,
-          ),
-        ),
+        body: Center(child: Text('아직 데이터가 없습니다.', style: textTheme.bodyMedium)),
       );
     }
 

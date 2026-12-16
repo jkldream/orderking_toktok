@@ -69,17 +69,17 @@ class _WorkerProfilePageState extends ConsumerState<WorkerProfilePage> {
     );
 
     if (!next.canSave) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('이름과 전화번호를 입력해 주세요.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('이름과 전화번호를 입력해 주세요.')));
       return;
     }
 
     await ref.read(workerProfileProvider.notifier).save(next);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('프로필을 저장했습니다.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('프로필을 저장했습니다.')));
   }
 
   @override
@@ -109,10 +109,7 @@ class _WorkerProfilePageState extends ConsumerState<WorkerProfilePage> {
           AppSpacing.xxl,
         ),
         children: [
-          Text(
-            '지원하고 체결될 때 업체에 보이는 정보입니다.',
-            style: textTheme.bodySmall,
-          ),
+          Text('지원하고 체결될 때 업체에 보이는 정보입니다.', style: textTheme.bodySmall),
           const SizedBox(height: AppSpacing.md),
           TextField(
             key: const Key('worker-profile-name'),
@@ -187,9 +184,7 @@ class _WorkerProfilePageState extends ConsumerState<WorkerProfilePage> {
             child: ElevatedButton(
               onPressed: _save,
               style: ElevatedButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppRadii.borderMd,
-                ),
+                shape: RoundedRectangleBorder(borderRadius: AppRadii.borderMd),
               ),
               child: Text(
                 canSave ? '저장' : '이름·전화번호를 채우면 저장할 수 있습니다',

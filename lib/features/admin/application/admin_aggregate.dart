@@ -38,10 +38,10 @@ class AdminAggregateTotals {
   });
 
   const AdminAggregateTotals.empty()
-      : siteCount = 0,
-        jobCount = 0,
-        poom = 0,
-        employerCount = 0;
+    : siteCount = 0,
+      jobCount = 0,
+      poom = 0,
+      employerCount = 0;
 
   final int siteCount;
   final int jobCount;
@@ -50,8 +50,9 @@ class AdminAggregateTotals {
 }
 
 /// 지역별 집계 — [Mocks.adminEmployers] 한 곳에서만 계산합니다.
-final adminRegionAggregatesProvider =
-    Provider<List<AdminRegionAggregate>>((ref) {
+final adminRegionAggregatesProvider = Provider<List<AdminRegionAggregate>>((
+  ref,
+) {
   final employers = Mocks.adminEmployers;
   return [
     for (final region in Mocks.adminRegions)
@@ -118,7 +119,9 @@ final adminEmployerListProvider = Provider<List<AdminEmployerMock>>((ref) {
 });
 
 /// 업체 한 곳 — 읽기 전용 화면이 씁니다.
-final adminEmployerByIdProvider =
-    Provider.family<AdminEmployerMock?, String>((ref, id) {
+final adminEmployerByIdProvider = Provider.family<AdminEmployerMock?, String>((
+  ref,
+  id,
+) {
   return Mocks.adminEmployerById(id);
 });

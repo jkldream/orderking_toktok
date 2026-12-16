@@ -6,7 +6,7 @@ import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_chip.dart';
 
-/// 공정 / 지역 / 기술등급을 한 줄로 고르는 필터바.
+/// 공종 / 지역 / 기술등급을 한 줄로 고르는 필터바.
 class OkFilterBar extends ConsumerWidget {
   const OkFilterBar({
     super.key,
@@ -32,7 +32,7 @@ class OkFilterBar extends ConsumerWidget {
       child: Row(
         children: [
           _FilterDropdown(
-            label: filter.trade ?? '공정',
+            label: filter.trade ?? '공종',
             selected: filter.trade != null,
             items: ['전체', ...tradeOptions],
             onSelected: (value) {
@@ -100,9 +100,7 @@ class _FilterDropdown extends ConsumerWidget {
       color: AppColors.navyElevated,
       shape: RoundedRectangleBorder(borderRadius: AppRadii.borderMd),
       itemBuilder: (context) => items
-          .map(
-            (item) => PopupMenuItem(value: item, child: Text(item)),
-          )
+          .map((item) => PopupMenuItem(value: item, child: Text(item)))
           .toList(),
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -122,8 +120,8 @@ class _FilterDropdown extends ConsumerWidget {
             Text(
               label,
               style: Theme.of(context).textTheme.labelMedium!.copyWith(
-                    color: selected ? AppColors.gold : AppColors.textPrimary,
-                  ),
+                color: selected ? AppColors.gold : AppColors.textPrimary,
+              ),
             ),
             const SizedBox(width: AppSpacing.xxs),
             Icon(

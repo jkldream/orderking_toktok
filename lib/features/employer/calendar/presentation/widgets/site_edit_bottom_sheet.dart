@@ -21,7 +21,8 @@ class SiteEditBottomSheet extends StatefulWidget {
     required String address,
     required String clientName,
     required String clientPhone,
-  }) onSave;
+  })
+  onSave;
   final ValueChanged<int> onColorChange;
   final VoidCallback onRequestDelete;
 
@@ -58,9 +59,8 @@ class _SiteEditBottomSheetState extends State<SiteEditBottomSheet> {
   Future<void> _openPaletteDialog() async {
     final picked = await showDialog<int>(
       context: context,
-      builder: (context) => _SiteColorPaletteDialog(
-        selectedIndex: _selectedColorIndex,
-      ),
+      builder: (context) =>
+          _SiteColorPaletteDialog(selectedIndex: _selectedColorIndex),
     );
     if (picked == null || !mounted) return;
     setState(() => _selectedColorIndex = picked);
@@ -70,9 +70,9 @@ class _SiteEditBottomSheetState extends State<SiteEditBottomSheet> {
   void _submit() {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('현장명을 입력해 주세요.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('현장명을 입력해 주세요.')));
       return;
     }
     widget.onSave(

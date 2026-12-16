@@ -10,8 +10,9 @@ const String kAdminTemporaryPasscode = '0000';
 const int kAdminPasscodeLength = 4;
 
 /// 잠금을 통과했는지. 앱을 다시 열면 다시 잠깁니다.
-final adminUnlockedProvider =
-    StateNotifierProvider<AdminAccessNotifier, bool>((ref) {
+final adminUnlockedProvider = StateNotifierProvider<AdminAccessNotifier, bool>((
+  ref,
+) {
   return AdminAccessNotifier();
 });
 

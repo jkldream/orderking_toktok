@@ -26,7 +26,6 @@ class _SiteCommentSectionState extends ConsumerState<SiteCommentSection> {
     _controller = TextEditingController();
   }
 
-
   @override
   void dispose() {
     _controller.dispose();
@@ -74,10 +73,7 @@ class _SiteCommentSectionState extends ConsumerState<SiteCommentSection> {
           Text('20자 이내 짧은 질문·답변', style: textTheme.bodySmall),
           const SizedBox(height: AppSpacing.sm),
           if (roots.isEmpty)
-            Text(
-              '아직 한마디가 없습니다. 궁금한 점을 남겨 보세요.',
-              style: textTheme.bodySmall,
-            )
+            Text('아직 한마디가 없습니다. 궁금한 점을 남겨 보세요.', style: textTheme.bodySmall)
           else
             ...roots.map((root) {
               final replies = repliesByParent[root.id] ?? const [];

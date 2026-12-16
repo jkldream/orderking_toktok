@@ -20,8 +20,8 @@ class AdminVisitEntry {
 ///   [AdminVisitLogNotifier.record]만 고치면 화면은 그대로 둘 수 있습니다.
 final adminVisitLogProvider =
     StateNotifierProvider<AdminVisitLogNotifier, List<AdminVisitEntry>>((ref) {
-  return AdminVisitLogNotifier();
-});
+      return AdminVisitLogNotifier();
+    });
 
 class AdminVisitLogNotifier extends StateNotifier<List<AdminVisitEntry>> {
   AdminVisitLogNotifier() : super(const <AdminVisitEntry>[]);
@@ -40,8 +40,6 @@ class AdminVisitLogNotifier extends StateNotifier<List<AdminVisitEntry>> {
       viewedAt: at ?? DateTime.now(),
     );
     final next = <AdminVisitEntry>[entry, ...state];
-    state = next.length > _maxEntries
-        ? next.sublist(0, _maxEntries)
-        : next;
+    state = next.length > _maxEntries ? next.sublist(0, _maxEntries) : next;
   }
 }

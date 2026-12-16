@@ -156,7 +156,7 @@ class JobPostingMock {
   /// 현장명 (스키마 후보: job_postings.site_name / sites.name)
   final String siteName;
 
-  /// 공정명 (스키마 후보: trades.name / job_postings.trade_code)
+  /// 공종명 (스키마 후보: trades.name / job_postings.trade_code)
   final String tradeName;
 
   /// 지역 (스키마 후보: job_postings.region) — 구/동 공개
@@ -403,7 +403,7 @@ class ScheduleDayMark {
   final bool isAvailable;
 }
 
-/// 현장 하위 공정 (스키마 후보: order_project_trades)
+/// 현장 하위 공종 (스키마 후보: order_project_trades)
 class SiteProcessMock {
   const SiteProcessMock({
     required this.id,
@@ -445,7 +445,7 @@ class SiteProcessMock {
 
   int get totalHeadcount => seniorHeadcount + midHeadcount + juniorHeadcount;
 
-  /// 이 공정의 일수 — 칠한 날수가 있으면 그 값, 없으면 첫날~마지막 날.
+  /// 이 공종의 일수 — 칠한 날수가 있으면 그 값, 없으면 첫날~마지막 날.
   int get days {
     if (plannedDays > 0) return plannedDays;
     return DateTime(endDate.year, endDate.month, endDate.day)
@@ -462,7 +462,7 @@ class SiteProcessMock {
       midHeadcount * midWageWon +
       juniorHeadcount * juniorWageWon;
 
-  /// 이 공정 인건비 = 일당 합계 × 일수
+  /// 이 공종 인건비 = 일당 합계 × 일수
   int get laborCostWon => dailyLaborWon * (days < 1 ? 1 : days);
 
   /// 인건비 + 자재비
@@ -517,7 +517,7 @@ class WorkLogMock {
   final String memo;
 }
 
-/// 공종 프리셋 — 자주 쓰는 공정 구성을 저장·불러오기 (스펙 2.1.1, `trade_presets`)
+/// 공종 프리셋 — 자주 쓰는 공종 구성을 저장·불러오기 (스펙 2.1.1, `trade_presets`)
 class TradePreset {
   const TradePreset({
     required this.id,
@@ -566,7 +566,7 @@ class EmployerSiteMock {
     this.confirmedProcessNames = const [],
     this.waitingApplicants = 0,
     this.acceptedContacts = 0,
-    this.lifecycleBadge = '🚧 공정진행',
+    this.lifecycleBadge = '🚧 공종진행',
     this.awaitingPayment = false,
     this.jobId = '',
   });
@@ -586,7 +586,7 @@ class EmployerSiteMock {
   final String clientName;
   final String clientPhone;
 
-  /// 등록된 공정 목록 — 비어 있으면 인력배치 비활성
+  /// 등록된 공종 목록 — 비어 있으면 인력배치 비활성
   final List<SiteProcessMock> processes;
 
   final int progressPercent;
@@ -612,12 +612,12 @@ class EmployerSiteMock {
   final int budgetWon;
   final int spentWon;
 
-  /// 공정별 노무비 목업 (상세 통계·비중 막대)
+  /// 공종별 노무비 목업 (상세 통계·비중 막대)
   final List<({String trade, int won})> laborCostsByTrade;
 
   final List<({String trade, int percent})> topTradeShares;
 
-  /// 공정별 인원 투입 확인에 체크된 공정명
+  /// 공종별 인원 투입 확인에 체크된 공종명
   final List<String> confirmedProcessNames;
 
   final int waitingApplicants;
@@ -755,7 +755,7 @@ class WorkerShiftMock {
 
   final String siteName;
 
-  /// 그날 맡은 공정 (목공·문틀·중문 …)
+  /// 그날 맡은 공종 (목공·문틀·중문 …)
   final String processName;
 
   /// 출역한 날 (시각은 버립니다)

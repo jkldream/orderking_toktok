@@ -8,7 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// 기술자 '내 스케줄' — 고른 날의 출역 상세.
 ///
-/// 위에서부터 **업체 → 현장·공정 → 품수·그날 노임 → 업체 전화** 순서입니다.
+/// 위에서부터 **업체 → 현장·공종 → 품수·그날 노임 → 업체 전화** 순서입니다.
 /// 기술자는 현장 이름보다 '어느 업체에서 불렀는지'를 먼저 보기 때문입니다.
 ///
 /// 고치기·이의 신고 자리는 두지 않습니다. 일정이 다르면 업체와 바로 통화하는
@@ -74,10 +74,7 @@ class WorkerDayDetailCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           if (shifts.isEmpty)
-            Text(
-              '이 날짜에는 출역 기록이 없습니다.',
-              style: textTheme.bodySmall,
-            )
+            Text('이 날짜에는 출역 기록이 없습니다.', style: textTheme.bodySmall)
           else ...[
             for (var i = 0; i < shifts.length; i++) ...[
               if (i > 0) const Divider(height: AppSpacing.md),
@@ -234,8 +231,8 @@ class _ShiftRow extends StatelessWidget {
                   color: shift.paid
                       ? AppColors.success
                       : (overdue > 0
-                          ? AppColors.warning
-                          : AppColors.textSecondary),
+                            ? AppColors.warning
+                            : AppColors.textSecondary),
                 ),
               ),
             ),
@@ -278,13 +275,9 @@ class _ShiftRow extends StatelessWidget {
   String _payStatusLine(int overdue) {
     if (shift.paid) {
       final at = shift.paidConfirmedAt;
-      return at == null
-          ? '입금 확인 완료'
-          : '입금 확인 완료 · ${at.month}/${at.day} 확인';
+      return at == null ? '입금 확인 완료' : '입금 확인 완료 · ${at.month}/${at.day} 확인';
     }
-    final parts = <String>[
-      overdue > 0 ? '미확인 · $overdue일 지남' : '입금 확인을 기다립니다',
-    ];
+    final parts = <String>[overdue > 0 ? '미확인 · $overdue일 지남' : '입금 확인을 기다립니다'];
     if (shift.paymentRequested) parts.add('업체가 확인을 요청했습니다');
     return parts.join(' · ');
   }
@@ -315,9 +308,7 @@ class _PayBadge extends StatelessWidget {
     return Tooltip(
       message: paid
           ? '입금 확인 완료'
-          : (overdueDays > 0
-              ? '미확인 · 아직 입금 확인을 누르지 않았습니다'
-              : '체결 예정'),
+          : (overdueDays > 0 ? '미확인 · 아직 입금 확인을 누르지 않았습니다' : '체결 예정'),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

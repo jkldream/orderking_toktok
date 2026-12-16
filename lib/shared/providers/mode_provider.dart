@@ -7,8 +7,9 @@ const _lastModeKey = 'last_mode';
 /// 업체 / 기술자 모드.
 /// (7월 코드의 '공통' 탭은 다섯 메뉴 안으로 들어와서 더 이상 쓰지 않습니다.
 ///  저장된 값이 COMMON이면 업체로 엽니다.)
-final modeProvider =
-    StateNotifierProvider<ModeNotifier, AppMode>((ref) => ModeNotifier());
+final modeProvider = StateNotifierProvider<ModeNotifier, AppMode>(
+  (ref) => ModeNotifier(),
+);
 
 class ModeNotifier extends StateNotifier<AppMode> {
   ModeNotifier() : super(AppMode.order) {

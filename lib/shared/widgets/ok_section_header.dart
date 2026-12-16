@@ -26,14 +26,9 @@ class OkSectionHeader extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          Expanded(
-            child: Text(title, style: textTheme.titleMedium),
-          ),
+          Expanded(child: Text(title, style: textTheme.titleMedium)),
           if (actionLabel != null && onAction != null)
-            TextButton(
-              onPressed: onAction,
-              child: Text(actionLabel!),
-            ),
+            TextButton(onPressed: onAction, child: Text(actionLabel!)),
         ],
       ),
     );

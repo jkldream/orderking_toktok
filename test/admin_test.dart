@@ -159,7 +159,7 @@ void main() {
     // 스케줄 카드를 펼쳐도 공정추가·인력배치·지원하기 버튼이 없다.
     await tester.tap(find.text('봉담 중문 교체').first);
     await tester.pumpAndSettle();
-    expect(find.text('+ 공정 스케줄'), findsNothing);
+    expect(find.text('+ 공종 스케줄'), findsNothing);
     expect(find.text('인력배치'), findsNothing);
 
     // 구인 탭 — 그 업체 공고만, 지원하기 버튼 없음

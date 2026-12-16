@@ -133,9 +133,7 @@ class _ContactsLedgerPageState extends State<ContactsLedgerPage> {
                   message: _filter == null
                       ? widget.emptyMessage
                       : '${_filter!.label} 등급 인맥이 없습니다.',
-                  hint: _filter == null
-                      ? widget.emptyHint
-                      : '다른 등급을 골라 보세요.',
+                  hint: _filter == null ? widget.emptyHint : '다른 등급을 골라 보세요.',
                   icon: Icons.people_outline_rounded,
                   actionLabel: _filter == null ? null : '전체 보기',
                   onAction: _filter == null
@@ -173,18 +171,18 @@ class _ContactsLedgerPageState extends State<ContactsLedgerPage> {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.n14),
           margin: const EdgeInsets.symmetric(vertical: AppSpacing.n6),
           decoration: BoxDecoration(
-            color: on ? color.withValues(alpha: 0.18) : AppColors.chipBackground,
+            color: on
+                ? color.withValues(alpha: 0.18)
+                : AppColors.chipBackground,
             borderRadius: AppRadii.borderPill,
-            border: Border.all(
-              color: on ? color : Colors.transparent,
-            ),
+            border: Border.all(color: on ? color : Colors.transparent),
           ),
           child: Text(
             label,
             style: Theme.of(context).textTheme.labelMedium!.copyWith(
-                  fontWeight: on ? FontWeight.w700 : FontWeight.w500,
-                  color: on ? color : AppColors.textSecondary,
-                ),
+              fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+              color: on ? color : AppColors.textSecondary,
+            ),
           ),
         ),
       ),
@@ -192,10 +190,10 @@ class _ContactsLedgerPageState extends State<ContactsLedgerPage> {
   }
 
   Color _gradeColor(DirectoryGrade grade) => switch (grade) {
-        DirectoryGrade.ace => AppColors.success,
-        DirectoryGrade.reserve => AppColors.info,
-        DirectoryGrade.normal => AppColors.textSecondary,
-      };
+    DirectoryGrade.ace => AppColors.success,
+    DirectoryGrade.reserve => AppColors.info,
+    DirectoryGrade.normal => AppColors.textSecondary,
+  };
 
   Widget _contactCard(BuildContext context, DirectoryContactMock c) {
     final textTheme = Theme.of(context).textTheme;
@@ -244,7 +242,9 @@ class _ContactsLedgerPageState extends State<ContactsLedgerPage> {
                         c.nickname,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleSmall!.copyWith(fontSize: AppFontSizes.body),
+                        style: textTheme.titleSmall!.copyWith(
+                          fontSize: AppFontSizes.body,
+                        ),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.xxs),

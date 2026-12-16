@@ -6,7 +6,7 @@ import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 
-/// 공정 스케줄 전체화면용 — 공간 필터 · 공정 버튼 · 폼 저장 · 확정
+/// 공종 스케줄 전체화면용 — 공간 필터 · 공종 버튼 · 폼 저장 · 확정
 class ProcessSchedulePanel extends StatelessWidget {
   const ProcessSchedulePanel({
     super.key,
@@ -28,7 +28,7 @@ class ProcessSchedulePanel extends StatelessWidget {
   final VoidCallback onSaveForm;
   final VoidCallback onConfirm;
 
-  /// 공정 버튼이 아닌 곳을 누르면 활성 공정 선택 해제(칠한 일정 확정 표시)
+  /// 공종 버튼이 아닌 곳을 누르면 활성 공종 선택 해제(칠한 일정 확정 표시)
   final VoidCallback? onDismissActive;
 
   static const _chipColumns = 4;
@@ -56,7 +56,7 @@ class ProcessSchedulePanel extends StatelessWidget {
               onTap: onDismissActive,
               behavior: HitTestBehavior.opaque,
               child: Text(
-                '공정을 고른 뒤 달력 날짜를 터치·드래그해 칠하세요. 길게 누르면 색을 바꿀 수 있습니다.',
+                '공종을 고른 뒤 달력 날짜를 터치·드래그해 칠하세요. 길게 누르면 색을 바꿀 수 있습니다.',
                 style: textTheme.bodySmall,
               ),
             ),
@@ -118,7 +118,7 @@ class ProcessSchedulePanel extends StatelessWidget {
                       onDismissActive?.call();
                       onSaveForm();
                     },
-                    child: const Text('공정 폼 저장'),
+                    child: const Text('공종 폼 저장'),
                   ),
                 ],
               ),
@@ -129,7 +129,7 @@ class ProcessSchedulePanel extends StatelessWidget {
                 final gap = AppSpacing.xs;
                 final chipW =
                     (constraints.maxWidth - gap * (_chipColumns - 1)) /
-                        _chipColumns;
+                    _chipColumns;
                 return Wrap(
                   spacing: gap,
                   runSpacing: gap,
@@ -138,8 +138,7 @@ class ProcessSchedulePanel extends StatelessWidget {
                     final orderIndex = entry.key;
                     final draft = session.drafts[name];
                     final active = session.activeProcessName == name;
-                    final hasDays =
-                        draft != null && draft.dayKeys.isNotEmpty;
+                    final hasDays = draft != null && draft.dayKeys.isNotEmpty;
                     final processColor = SiteColorPalette.forProcess(
                       name,
                       orderIndex: orderIndex,
@@ -147,9 +146,7 @@ class ProcessSchedulePanel extends StatelessWidget {
                     );
                     // 미추가: 중립 / 스케줄에 추가됨·활성: 고유색, 글자는 검정 통일
                     final filled = hasDays || active;
-                    final bg = filled
-                        ? processColor
-                        : AppColors.chipBackground;
+                    final bg = filled ? processColor : AppColors.chipBackground;
                     final fg = filled
                         ? AppColors.textOnGold
                         : AppColors.textPrimary;
@@ -182,8 +179,9 @@ class ProcessSchedulePanel extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: textTheme.labelMedium?.copyWith(
                                 color: fg,
-                                fontWeight:
-                                    active || hasDays ? FontWeight.bold : null,
+                                fontWeight: active || hasDays
+                                    ? FontWeight.bold
+                                    : null,
                               ),
                             ),
                           ),
@@ -200,7 +198,7 @@ class ProcessSchedulePanel extends StatelessWidget {
                 onDismissActive?.call();
                 onConfirm();
               },
-              child: const Text('공정 스케줄 확정'),
+              child: const Text('공종 스케줄 확정'),
             ),
           ],
         ),

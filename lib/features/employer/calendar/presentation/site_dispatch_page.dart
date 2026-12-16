@@ -17,10 +17,10 @@ import 'package:order_king/features/employer/job_register/presentation/widgets/u
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_chip.dart';
 
-/// 인력배치 전체화면 — 상단 뒤로가기만, 공정은 이 페이지에서 탭 전환.
+/// 인력배치 전체화면 — 상단 뒤로가기만, 공종은 이 페이지에서 탭 전환.
 ///
 /// 스펙 2.1.3:
-/// - 공정 하단에 **1차 구인(공고 중/마감) + 체결 리스트 → 2차 → 3차…**
+/// - 공종 하단에 **1차 구인(공고 중/마감) + 체결 리스트 → 2차 → 3차…**
 /// - `[추가 구인 올리기]`는 상시 가능
 /// - 체결된 기술자 줄을 누르면 날짜별 품수를 칩(0·0.5·1·1.5·2·2.5·3)으로 수정
 ///   (사유 5종, 일괄 적용). 수정은 `exception_log`에 남고 달력에 `*`로 표시됩니다.
@@ -103,7 +103,7 @@ class _SiteDispatchPageState extends ConsumerState<SiteDispatchPage> {
               Expanded(
                 child: Center(
                   child: Text(
-                    '등록된 공정이 없습니다. 현장 카드에서 공정추가를 먼저 해 주세요.',
+                    '등록된 공종이 없습니다. 현장 카드에서 공종추가를 먼저 해 주세요.',
                     style: textTheme.bodyMedium,
                     textAlign: TextAlign.center,
                   ),
@@ -360,7 +360,7 @@ class _ProcessDispatchPanel extends ConsumerWidget {
 
   static String _poomLabel(double value) => value.toStringAsFixed(1);
 
-  /// 저장된 공정의 등급별 일당·자재비 수정 (스펙 2.1.1 상세 설정)
+  /// 저장된 공종의 등급별 일당·자재비 수정 (스펙 2.1.1 상세 설정)
   Future<void> _openCostSheet(BuildContext context, WidgetRef ref) async {
     final result = await showModalBottomSheet<List<int>>(
       context: context,
@@ -843,7 +843,7 @@ class _PoomAdjustSheetState extends ConsumerState<_PoomAdjustSheet> {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              '우천 0품은 휴무로 정산에서 빠지고, 공정 마감일은 밀리지 않습니다.',
+              '우천 0품은 휴무로 정산에서 빠지고, 공종 마감일은 밀리지 않습니다.',
               style: textTheme.labelSmall!.copyWith(
                 color: AppColors.textTertiary,
               ),

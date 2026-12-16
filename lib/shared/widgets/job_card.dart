@@ -60,7 +60,9 @@ class JobCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
-    final muted = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
+    final muted = Theme.of(
+      context,
+    ).colorScheme.onSurface.withValues(alpha: 0.7);
 
     return Card(
       child: InkWell(
@@ -81,10 +83,7 @@ class JobCard extends ConsumerWidget {
                         Row(
                           children: [
                             if (job.isUrgent) ...[
-                              const OkChip(
-                                label: '긴급',
-                                selected: true,
-                              ),
+                              const OkChip(label: '긴급', selected: true),
                               const SizedBox(width: AppSpacing.xs),
                             ],
                             OkChip(label: job.tradeName),
@@ -168,9 +167,7 @@ class JobCard extends ConsumerWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Expanded(
-                    child: NicknameBundle(data: job.employer),
-                  ),
+                  Expanded(child: NicknameBundle(data: job.employer)),
                   const SizedBox(width: AppSpacing.xs),
                   // 업체 모드 — 누르면 지원자 관리로. (카드 높이를 늘리지 않게
                   // 오른쪽 조회·지원 수 자리에 그대로 들어갑니다)
@@ -242,19 +239,11 @@ class _VitalityCounts extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          Icons.visibility_outlined,
-          size: AppSpacing.iconSm,
-          color: color,
-        ),
+        Icon(Icons.visibility_outlined, size: AppSpacing.iconSm, color: color),
         const SizedBox(width: AppSpacing.hairline),
         Text(format.format(viewCount), style: style),
         const SizedBox(width: AppSpacing.xs),
-        Icon(
-          Icons.person_outline,
-          size: AppSpacing.iconSm,
-          color: color,
-        ),
+        Icon(Icons.person_outline, size: AppSpacing.iconSm, color: color),
         const SizedBox(width: AppSpacing.hairline),
         Text('지원 ${format.format(supportCount)}', style: style),
       ],
@@ -308,9 +297,7 @@ class _ExpandedDetail extends ConsumerWidget {
               runSpacing: AppSpacing.xs,
               children: [
                 if (job.parkingAvailable != null)
-                  OkChip(
-                    label: job.parkingAvailable! ? '주차 가능' : '주차 불가',
-                  ),
+                  OkChip(label: job.parkingAvailable! ? '주차 가능' : '주차 불가'),
                 if (job.mealProvided != null)
                   OkChip(label: job.mealProvided! ? '식사 제공' : '식사 없음'),
               ],
@@ -334,9 +321,7 @@ class _ExpandedDetail extends ConsumerWidget {
             Wrap(
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
-              children: const [
-                OkChip(label: '팀으로 구함'),
-              ],
+              children: const [OkChip(label: '팀으로 구함')],
             ),
             const SizedBox(height: AppSpacing.xxs),
           ],

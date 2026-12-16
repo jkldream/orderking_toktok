@@ -25,7 +25,14 @@ class _SiteQuickAddBarState extends State<SiteQuickAddBar> {
   }
 
   void _submit() {
-    widget.onAdd(_controller.text);
+    final name = _controller.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('현장명을 입력해 주세요.')));
+      return;
+    }
+    widget.onAdd(name);
     _controller.clear();
   }
 
