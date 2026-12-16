@@ -124,11 +124,17 @@ abstract final class AppTheme {
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
+        // 테두리도 상태를 따라갑니다. 금색으로 고정하면 누를 수 없는 단추가
+        // 누를 수 있는 것처럼 보입니다. (지원자 관리의 '제안' 등)
+        // styleFrom 의 side 는 상태와 상관없는 한 가지 테두리로 굳으므로
+        // copyWith 로 상태별 테두리를 넣습니다.
         style: OutlinedButton.styleFrom(
           foregroundColor: p.gold,
           disabledForegroundColor: p.disabledText,
-          // 테두리도 상태를 따라갑니다. 금색으로 고정하면 누를 수 없는 단추가
-          // 누를 수 있는 것처럼 보입니다. (지원자 관리의 '제안' 등)
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: AppRadii.borderSm),
+          textStyle: baseText.labelLarge,
+        ).copyWith(
           side: WidgetStateBorderSide.resolveWith(
             (states) => BorderSide(
               color: states.contains(WidgetState.disabled)
@@ -136,9 +142,6 @@ abstract final class AppTheme {
                   : p.gold,
             ),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: AppRadii.borderSm),
-          textStyle: baseText.labelLarge,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
