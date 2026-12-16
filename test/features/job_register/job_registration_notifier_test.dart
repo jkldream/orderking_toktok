@@ -47,7 +47,7 @@ void main() {
     notifier.setTrade('타일');
     notifier.setAddress(region: '경기 성남', addressDetail: '분당구 정자동');
     notifier.setRecruitAsTeam(true);
-    notifier.togglePayment('당일지급');
+    notifier.selectPayment('당일');
     notifier.setDescription('작업 상세');
 
     final job = notifier.buildJobPosting();
@@ -57,7 +57,7 @@ void main() {
     expect(job.region, '경기 성남');
     expect(job.addressDetail, '분당구 정자동');
     expect(job.recruitAsTeam, isTrue);
-    expect(job.paymentMethods, contains('당일지급'));
+    expect(job.paymentMethods, contains('당일'));
     expect(job.gradeRequirements, isNotEmpty);
     expect(job.headcount, notifier.state.totalHeadcount);
     expect(job.skillLevel, SkillLevel.senior);

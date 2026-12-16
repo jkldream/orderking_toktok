@@ -17,6 +17,7 @@ class ProcessScheduleSession {
     required this.siteName,
     required this.drafts,
     this.activeProcessName,
+    this.isNewSite = false,
   });
 
   final String siteId;
@@ -26,20 +27,60 @@ class ProcessScheduleSession {
   final Map<String, ProcessPaintDraft> drafts;
   final String? activeProcessName;
 
+  /// [현장 추가] 직후 — 아직 저장되지 않은 새 현장의 팔레트 세팅.
+  /// (페이지 이동 없이 달력 아래 영역만 팔레트로 바뀝니다 — 스펙 2.1.1)
+  final bool isNewSite;
+
   ProcessPaintDraft? get activeDraft =>
       activeProcessName == null ? null : drafts[activeProcessName!];
+
+  /// 칠한 날이 있는 공정만 (아코디언·시뮬레이션 대상)
+  List<ProcessPaintDraft> get paintedDrafts => drafts.values
+      .where((d) => d.dayKeys.isNotEmpty)
+      .toList()
+    ..sort((a, b) {
+      final first = a.dayKeys.isEmpty ? 0 : a.dayKeys.reduce((x, y) => x < y ? x : y);
+      final second =
+          b.dayKeys.isEmpty ? 0 : b.dayKeys.reduce((x, y) => x < y ? x : y);
+      return first.compareTo(second);
+    });
+
+  /// 시뮬레이션 — 인건비(등급별 인원 × 일당 × 일수)
+  int get laborCostWon => paintedDrafts.fold(
+        0,
+        (sum, d) => sum + d.laborCostWon,
+      );
+
+  /// 시뮬레이션 — 자재비 합계
+  int get materialCostWon => paintedDrafts.fold(
+        0,
+        (sum, d) => sum + d.materialCostWon,
+      );
+
+  /// 총 공사 금액 (인건비 + 자재비)
+  int get totalCostWon => laborCostWon + materialCostWon;
+
+  /// 공정 진척도 — 칠한 공정 중 인원·일당을 넣은 비율
+  int get progressPercent {
+    final painted = paintedDrafts;
+    if (painted.isEmpty) return 0;
+    final filled = painted.where((d) => d.totalHeadcount > 0).length;
+    return ((filled / painted.length) * 100).round();
+  }
 
   ProcessScheduleSession copyWith({
     Map<String, ProcessPaintDraft>? drafts,
     String? activeProcessName,
     bool clearActive = false,
+    String? siteName,
   }) {
     return ProcessScheduleSession(
       siteId: siteId,
-      siteName: siteName,
+      siteName: siteName ?? this.siteName,
       drafts: drafts ?? this.drafts,
       activeProcessName:
           clearActive ? null : (activeProcessName ?? this.activeProcessName),
+      isNewSite: isNewSite,
     );
   }
 }
@@ -49,6 +90,13 @@ class ProcessPaintDraft {
     required this.name,
     required this.dayKeys,
     this.colorOverrideArgb,
+    this.seniorHeadcount = 0,
+    this.midHeadcount = 0,
+    this.juniorHeadcount = 0,
+    this.seniorWageWon = 250000,
+    this.midWageWon = 200000,
+    this.juniorWageWon = 150000,
+    this.materialCostWon = 0,
   });
 
   final String name;
@@ -57,10 +105,40 @@ class ProcessPaintDraft {
   final int? colorOverrideArgb;
   final Set<int> dayKeys;
 
+  /// 상세 설정 — 등급별 필요 인원(정수)·예상 일당·자재비 (스펙 2.1.1)
+  final int seniorHeadcount;
+  final int midHeadcount;
+  final int juniorHeadcount;
+  final int seniorWageWon;
+  final int midWageWon;
+  final int juniorWageWon;
+  final int materialCostWon;
+
+  int get totalHeadcount =>
+      seniorHeadcount + midHeadcount + juniorHeadcount;
+
+  int get days => dayKeys.length;
+
+  int get dailyLaborWon =>
+      seniorHeadcount * seniorWageWon +
+      midHeadcount * midWageWon +
+      juniorHeadcount * juniorWageWon;
+
+  int get laborCostWon => dailyLaborWon * (days == 0 ? 1 : days);
+
+  int get totalCostWon => laborCostWon + materialCostWon;
+
   ProcessPaintDraft copyWith({
     int? colorOverrideArgb,
     bool clearColorOverride = false,
     Set<int>? dayKeys,
+    int? seniorHeadcount,
+    int? midHeadcount,
+    int? juniorHeadcount,
+    int? seniorWageWon,
+    int? midWageWon,
+    int? juniorWageWon,
+    int? materialCostWon,
   }) {
     return ProcessPaintDraft(
       name: name,
@@ -68,6 +146,13 @@ class ProcessPaintDraft {
           ? null
           : (colorOverrideArgb ?? this.colorOverrideArgb),
       dayKeys: dayKeys ?? this.dayKeys,
+      seniorHeadcount: seniorHeadcount ?? this.seniorHeadcount,
+      midHeadcount: midHeadcount ?? this.midHeadcount,
+      juniorHeadcount: juniorHeadcount ?? this.juniorHeadcount,
+      seniorWageWon: seniorWageWon ?? this.seniorWageWon,
+      midWageWon: midWageWon ?? this.midWageWon,
+      juniorWageWon: juniorWageWon ?? this.juniorWageWon,
+      materialCostWon: materialCostWon ?? this.materialCostWon,
     );
   }
 }
@@ -92,10 +177,11 @@ class EmployerSitesState {
   List<EmployerSiteMock> get sitesOnSelectedDay =>
       sites.where((s) => s.coversDay(selectedDate)).toList();
 
-  /// 공정 모드일 때는 편집 중인 현장만 제외한 타임라인 (또는 빈 목록)
+  /// 공정 모드일 때는 편집 중인 현장만 제외한 타임라인.
+  /// 새 현장 팔레트 세팅 중에는 기존 현장 막대를 그대로 두고 그 위에 칠합니다.
   List<EmployerSiteMock> get calendarSites {
     final session = processSession;
-    if (session == null) return sites;
+    if (session == null || session.isNewSite) return sites;
     return sites.where((s) => s.id != session.siteId).toList();
   }
 
@@ -285,6 +371,162 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     return id;
   }
 
+  /// [현장 추가] — 페이지를 넘기지 않고 달력 아래 영역만 공정 팔레트로 바꿉니다.
+  /// 날짜는 오늘(선택일) 하나에서 시작하고, 칠한 첫날~마지막 날이 공사 기간이 됩니다.
+  void beginNewSiteDraft(String name) {
+    if (state.isProcessScheduleMode) return;
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    state = state.copyWith(
+      processSession: ProcessScheduleSession(
+        siteId: '',
+        siteName: trimmed,
+        drafts: const {},
+        isNewSite: true,
+      ),
+      clearExpanded: true,
+    );
+  }
+
+  /// 팔레트 [완료] — 칠한 첫날~마지막 날을 공사 기간으로 현장을 만듭니다.
+  /// 아무 날도 칠하지 않았으면 선택일 하루짜리 현장이 됩니다.
+  EmployerSiteMock? finishNewSiteDraft() {
+    final session = state.processSession;
+    if (session == null || !session.isNewSite) return null;
+
+    final painted = session.paintedDrafts;
+    final allDays = <DateTime>[];
+    for (final draft in painted) {
+      allDays.addAll(draft.dayKeys.map(_fromKey));
+    }
+    allDays.sort();
+    final start = allDays.isEmpty ? _dateOnly(state.selectedDate) : allDays.first;
+    final end = allDays.isEmpty ? start : allDays.last;
+
+    final monthSites = state.sites.where(
+      (s) =>
+          s.startDate.year == start.year && s.startDate.month == start.month,
+    );
+    final processes = <SiteProcessMock>[];
+    for (final draft in painted) {
+      final days = draft.dayKeys.map(_fromKey).toList()..sort();
+      processes.add(
+        SiteProcessMock(
+          id: 'proc-${draft.name}-${start.millisecondsSinceEpoch}',
+          name: draft.name,
+          colorOverrideArgb: draft.colorOverrideArgb,
+          startDate: days.first,
+          endDate: days.last,
+          seniorHeadcount: draft.seniorHeadcount,
+          midHeadcount: draft.midHeadcount,
+          juniorHeadcount: draft.juniorHeadcount,
+          seniorWageWon: draft.seniorWageWon,
+          midWageWon: draft.midWageWon,
+          juniorWageWon: draft.juniorWageWon,
+          materialCostWon: draft.materialCostWon,
+          plannedDays: draft.days,
+        ),
+      );
+    }
+
+    final span = end.difference(start).inDays + 1;
+    final site = EmployerSiteMock(
+      id: 'site-${DateTime.now().millisecondsSinceEpoch}',
+      siteName: session.siteName,
+      startDate: start,
+      endDate: end,
+      rainbowIndex: SiteColorPalette.nextSiteColorIndex(monthSites.length),
+      processes: processes,
+      progressPercent: 0,
+      elapsedDays: 0,
+      remainingDays: span,
+      activeTrade: processes.isEmpty ? '' : processes.first.name,
+      seniorPlanned: painted.fold(0, (a, d) => a + d.seniorHeadcount),
+      midPlanned: painted.fold(0, (a, d) => a + d.midHeadcount),
+      juniorPlanned: painted.fold(0, (a, d) => a + d.juniorHeadcount),
+      seniorManDaysPlanned:
+          painted.fold(0, (a, d) => a + d.seniorHeadcount * d.days),
+      midManDaysPlanned:
+          painted.fold(0, (a, d) => a + d.midHeadcount * d.days),
+      juniorManDaysPlanned:
+          painted.fold(0, (a, d) => a + d.juniorHeadcount * d.days),
+      budgetWon: session.totalCostWon,
+      lifecycleBadge: '🚧 공정진행',
+    );
+
+    state = state.copyWith(
+      sites: [site, ...state.sites],
+      selectedDate: start,
+      focusedMonth: DateTime(start.year, start.month),
+      expandedSiteId: site.id,
+      clearProcessSession: true,
+    );
+    return site;
+  }
+
+  /// 상세 설정 — 등급별 인원(정수)·예상 일당·자재비 (스펙 2.1.1)
+  void updateDraftDetail({
+    required String processName,
+    int? senior,
+    int? mid,
+    int? junior,
+    int? seniorWageWon,
+    int? midWageWon,
+    int? juniorWageWon,
+    int? materialCostWon,
+  }) {
+    final session = state.processSession;
+    final draft = session?.drafts[processName];
+    if (session == null || draft == null) return;
+
+    final drafts = Map<String, ProcessPaintDraft>.from(session.drafts);
+    drafts[processName] = draft.copyWith(
+      seniorHeadcount: senior,
+      midHeadcount: mid,
+      juniorHeadcount: junior,
+      seniorWageWon: seniorWageWon,
+      midWageWon: midWageWon,
+      juniorWageWon: juniorWageWon,
+      materialCostWon: materialCostWon,
+    );
+    state = state.copyWith(
+      processSession: session.copyWith(drafts: drafts),
+    );
+  }
+
+  /// 공종 프리셋 불러오기 — 세션에 빈 공정으로 깔아 둡니다.
+  void applyPresetTrades(List<String> trades) {
+    final session = state.processSession;
+    if (session == null) return;
+    final drafts = Map<String, ProcessPaintDraft>.from(session.drafts);
+    for (final name in trades) {
+      drafts.putIfAbsent(
+        name,
+        () => ProcessPaintDraft(name: name, dayKeys: {}),
+      );
+    }
+    state = state.copyWith(
+      processSession: session.copyWith(
+        drafts: drafts,
+        activeProcessName: trades.isEmpty ? session.activeProcessName : trades.first,
+      ),
+    );
+  }
+
+  /// 팔레트에서 공정 빼기 (칠한 날도 함께 지웁니다)
+  void removeDraft(String processName) {
+    final session = state.processSession;
+    if (session == null || !session.drafts.containsKey(processName)) return;
+    final drafts = Map<String, ProcessPaintDraft>.from(session.drafts)
+      ..remove(processName);
+    state = state.copyWith(
+      processSession: session.copyWith(
+        drafts: drafts,
+        clearActive: session.activeProcessName == processName,
+      ),
+    );
+  }
+
   void addSite(String name) {
     if (state.isProcessScheduleMode) return;
     final trimmed = name.trim();
@@ -335,6 +577,13 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
         name: p.name,
         colorOverrideArgb: p.colorOverrideArgb,
         dayKeys: keys,
+        seniorHeadcount: p.seniorHeadcount,
+        midHeadcount: p.midHeadcount,
+        juniorHeadcount: p.juniorHeadcount,
+        seniorWageWon: p.seniorWageWon,
+        midWageWon: p.midWageWon,
+        juniorWageWon: p.juniorWageWon,
+        materialCostWon: p.materialCostWon,
       );
     }
 
@@ -480,9 +729,14 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
           colorOverrideArgb: draft.colorOverrideArgb,
           startDate: start,
           endDate: end,
-          seniorHeadcount: prev?.seniorHeadcount ?? 0,
-          midHeadcount: prev?.midHeadcount ?? 0,
-          juniorHeadcount: prev?.juniorHeadcount ?? 0,
+          seniorHeadcount: draft.seniorHeadcount,
+          midHeadcount: draft.midHeadcount,
+          juniorHeadcount: draft.juniorHeadcount,
+          seniorWageWon: draft.seniorWageWon,
+          midWageWon: draft.midWageWon,
+          juniorWageWon: draft.juniorWageWon,
+          materialCostWon: draft.materialCostWon,
+          plannedDays: draft.days,
         ),
       );
       siteStart = siteStart == null || start.isBefore(siteStart)
@@ -574,4 +828,70 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
 final employerSitesProvider =
     StateNotifierProvider<EmployerSitesNotifier, EmployerSitesState>(
   (ref) => EmployerSitesNotifier(),
+);
+
+/// 공종 프리셋 — 자주 쓰는 공정 구성을 저장·불러오기 (스펙 2.1.1, `trade_presets`)
+class TradePresetsNotifier extends StateNotifier<List<TradePreset>> {
+  TradePresetsNotifier()
+      : super(const [
+          TradePreset(
+            id: 'preset-residential',
+            name: '주거 기본',
+            trades: ['철거', '샷시', '설비', '목공', '전기', '타일', '도배', '바닥재', '싱크대', '준공청소'],
+          ),
+          TradePreset(
+            id: 'preset-commercial',
+            name: '상업 기본',
+            trades: ['철거', '금속', '설비', '전기', '에어컨', '소방', '목공', '유리', '타일', '도장', '필름', '간판', '준공청소'],
+          ),
+        ]);
+
+  TradePreset save({required String name, required List<String> trades}) {
+    final preset = TradePreset(
+      id: 'preset-${DateTime.now().millisecondsSinceEpoch}',
+      name: name.trim().isEmpty ? '내 프리셋 ${state.length + 1}' : name.trim(),
+      trades: List<String>.unmodifiable(trades),
+    );
+    state = [...state, preset];
+    return preset;
+  }
+}
+
+final tradePresetsProvider =
+    StateNotifierProvider<TradePresetsNotifier, List<TradePreset>>(
+  (ref) => TradePresetsNotifier(),
+);
+
+/// 현장 일지 — 날짜별 메모 한 줄 (스펙 2.1.1, v1은 텍스트만)
+class WorkLogsNotifier extends StateNotifier<List<WorkLogMock>> {
+  WorkLogsNotifier() : super(const []);
+
+  void add({
+    required String siteId,
+    required DateTime date,
+    required String memo,
+  }) {
+    final trimmed = memo.trim();
+    if (trimmed.isEmpty) return;
+    final day = DateTime(date.year, date.month, date.day);
+    state = [
+      WorkLogMock(
+        id: 'log-${DateTime.now().microsecondsSinceEpoch}',
+        siteId: siteId,
+        date: day,
+        memo: trimmed,
+      ),
+      ...state.where((l) => !(l.siteId == siteId && l.date == day)),
+    ];
+  }
+
+  List<WorkLogMock> forSite(String siteId) => List<WorkLogMock>.unmodifiable(
+        state.where((l) => l.siteId == siteId).toList()
+          ..sort((a, b) => b.date.compareTo(a.date)),
+      );
+}
+
+final workLogsProvider =
+    StateNotifierProvider<WorkLogsNotifier, List<WorkLogMock>>(
+  (ref) => WorkLogsNotifier(),
 );

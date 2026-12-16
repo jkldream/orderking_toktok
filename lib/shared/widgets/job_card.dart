@@ -22,6 +22,7 @@ class JobCard extends ConsumerWidget {
     this.supportCountOverride,
     this.applicantCount,
     this.onOpenApplicants,
+    this.onReport,
   });
 
   final JobPostingMock job;
@@ -42,6 +43,9 @@ class JobCard extends ConsumerWidget {
 
   /// 업체 모드 — '지원자 N명'을 눌렀을 때 (지원자 관리 화면)
   final VoidCallback? onOpenApplicants;
+
+  /// `⋯ > 신고` — 허위/스팸/금전요구 3종 (스펙 1.1). null이면 메뉴를 숨깁니다.
+  final ValueChanged<String>? onReport;
 
   /// 지원하기 — presentation/application이 처리 (카드 UI는 콜백만 호출)
   final VoidCallback? onApply;
@@ -89,6 +93,17 @@ class JobCard extends ConsumerWidget {
                               label: job.skillLevel.label,
                               color: Theme.of(context).colorScheme.tertiary,
                             ),
+                            if (job.round > 1) ...[
+                              const SizedBox(width: AppSpacing.xs),
+                              OkChip(label: '${job.round}차 구인'),
+                            ],
+                            if (job.status != JobPostStatus.open) ...[
+                              const SizedBox(width: AppSpacing.xs),
+                              OkChip(
+                                label: job.status.label,
+                                color: AppColors.error,
+                              ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: AppSpacing.xs),
@@ -114,10 +129,36 @@ class JobCard extends ConsumerWidget {
                         ),
                       ),
                       Text('일당', style: textTheme.labelSmall),
-                      const SizedBox(height: AppSpacing.xs),
-                      Icon(
-                        expanded ? Icons.expand_less : Icons.expand_more,
-                        color: muted,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (onReport != null)
+                            PopupMenuButton<String>(
+                              tooltip: '더보기',
+                              padding: EdgeInsets.zero,
+                              iconSize: 20,
+                              icon: Icon(Icons.more_horiz, color: muted),
+                              onSelected: onReport,
+                              itemBuilder: (context) => const [
+                                PopupMenuItem(
+                                  value: '허위 공고',
+                                  child: Text('허위 공고 신고'),
+                                ),
+                                PopupMenuItem(
+                                  value: '스팸 공고',
+                                  child: Text('스팸 공고 신고'),
+                                ),
+                                PopupMenuItem(
+                                  value: '금전요구',
+                                  child: Text('금전요구 신고'),
+                                ),
+                              ],
+                            ),
+                          Icon(
+                            expanded ? Icons.expand_less : Icons.expand_more,
+                            color: muted,
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -254,9 +295,27 @@ class _ExpandedDetail extends ConsumerWidget {
         children: [
           const Divider(),
           const SizedBox(height: AppSpacing.sm),
-          Text('상세 설명', style: textTheme.titleSmall),
+          Text('현장 설명 / 조건', style: textTheme.titleSmall),
           const SizedBox(height: AppSpacing.xxs),
-          Text(job.description, style: textTheme.bodyMedium),
+          Text(
+            job.description.isEmpty ? '등록된 현장 설명이 없습니다.' : job.description,
+            style: textTheme.bodyMedium,
+          ),
+          if (job.parkingAvailable != null || job.mealProvided != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                if (job.parkingAvailable != null)
+                  OkChip(
+                    label: job.parkingAvailable! ? '주차 가능' : '주차 불가',
+                  ),
+                if (job.mealProvided != null)
+                  OkChip(label: job.mealProvided! ? '식사 제공' : '식사 없음'),
+              ],
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
           Text(
             '근무기간  ${_dateFormat.format(job.workStartDate)}'

@@ -10,25 +10,21 @@ import 'package:order_king/features/common/applications/application/offer_rules.
 import 'package:order_king/features/common/applications/presentation/widgets/application_confirm_sheet.dart';
 import 'package:order_king/features/common/applications/presentation/widgets/application_status_chip.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
+import 'package:order_king/features/employer/job_manage/application/network_offer_queue.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_chip.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// 업체 — **지원자 관리**.
+/// 업체 — **지원자 관리** (스펙 2.2·1.2·1.8).
 ///
-/// 업체 모드 '구인' 탭의 공고 카드 '지원자 N명'으로 들어옵니다.
-/// 지원자 카드에는 이름·공종·등급(내 장부에 있으면 A/B/C)·함께 일한 횟수·
-/// 한 줄 소개·지원한 시각이 뜨고, **전화번호는 찍지 않습니다** — '전화' 버튼만.
-///
-/// - 제안: 그 지원이 '제안 보냄'이 되고 기술자에게 '체결 요청' 알림이 갑니다.
-///   제안에는 유효 시간이 없습니다 — 자리가 찰 때까지 몇 차수든 보낼 수 있고,
-///   자리가 남아 있는 동안 먼저 수락한 사람이 확정됩니다.
-/// - 여러 명 선택: 카드 체크박스 + 위 '선택한 N명에게 체결 제안'.
-///   정원의 1.5배수를 넘기면 한 줄 경고만 하고 막지는 않습니다.
-/// - 채용: 제안 없이 바로 확정 — 계약이 생겨 업체 스케줄의 그 현장·날짜에 배치.
-///   정원이 차면 남은 지원·제안은 '만료'(모집 마감)로 내려갑니다.
-/// - 거절: 확인 시트 한 번.
+/// - 맨 위 **인맥 제안 구역** — A/B 등급 표시와 함께. 아직 응답 없는 순번은
+///   목록 밖 '대기'로 두고 `[다음 순번에게]`로 넘깁니다.
+/// - 그 아래 일반 지원자. 인맥 장부 C(제외) 기술자가 다시 지원하면 **빨간 경고**.
+/// - 여러 명 선택 → 1.5배수(올림) 다중 제안 + **등급별 잔여 정원** 체크.
+/// - 보낸 제의는 `[제의 회수]`로 되돌릴 수 있습니다.
+/// - `[인맥에게 제안]` — 등급별 자리 확인 → 복수 체크 후 순번 1·2·3 수동 지정
+///   → `[1순번에게 보내기]`.
 class ApplicantManagementPage extends ConsumerStatefulWidget {
   const ApplicantManagementPage({super.key, required this.jobId});
 
@@ -48,7 +44,6 @@ class ApplicantManagementPage extends ConsumerStatefulWidget {
 
 class _ApplicantManagementPageState
     extends ConsumerState<ApplicantManagementPage> {
-  /// 여러 명 선택 모드 — 카드마다 체크박스가 붙습니다.
   bool _selecting = false;
   final Set<String> _selected = <String>{};
 
@@ -63,10 +58,12 @@ class _ApplicantManagementPageState
   }
 
   void _hire(JobApplication application) {
-    final outcome = ref.read(applicationsProvider.notifier).hire(application.id);
+    final outcome =
+        ref.read(applicationsProvider.notifier).hire(application.id);
     final message = switch (outcome) {
       HireOutcome.hired => '채용했습니다 · 스케줄에 이 기술자를 배치했습니다',
       HireOutcome.full => '정원이 이미 찼습니다',
+      HireOutcome.gradeFull => '${application.techTier} 자리가 이미 찼습니다',
       HireOutcome.notHireable => '이미 정리된 지원입니다',
       HireOutcome.jobMissing => '공고를 찾을 수 없습니다',
     };
@@ -92,15 +89,41 @@ class _ApplicantManagementPageState
     );
   }
 
-  /// 체결 제안 보내기 — 고른 사람 이름을 먼저 보여 주고 한 번 물어봅니다.
+  void _withdrawOffer(JobApplication application) {
+    final ok = ref.read(applicationsProvider.notifier).withdrawOffer(
+          application.id,
+        );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? '제의를 회수했습니다.' : '회수할 제의가 없습니다.')),
+    );
+  }
+
   Future<void> _sendOffers(List<JobApplication> targets) async {
     if (targets.isEmpty) return;
     final names = targets.map((a) => a.workerName).join('·');
-    final message = targets.length == 1
+    final job = _jobOf();
+    final grades = <String>{for (final t in targets) t.techTier};
+    final overGrade = job == null
+        ? null
+        : grades
+            .map((g) {
+              final left = ref
+                  .read(applicationsProvider.notifier)
+                  .seatsLeftForGrade(job, g);
+              final count = targets.where((t) => t.techTier == g).length;
+              return count > left ? '$g 자리 $left명인데 $count명' : null;
+            })
+            .whereType<String>()
+            .firstOrNull;
+
+    final base = targets.length == 1
         ? '$names 님에게 체결 제안을 보냅니다.\n'
             '자리가 남아 있는 동안 먼저 수락한 사람부터 확정됩니다.'
         : '$names ${targets.length}명에게 체결 제안을 보냅니다.\n'
             '자리가 남아 있는 동안 먼저 수락한 사람부터 확정됩니다.';
+    final message = overGrade == null
+        ? base
+        : '$base\n\n$overGrade 에게 제안합니다 · 등급별 자리를 넘기면 먼저 수락한 사람만 확정됩니다.';
 
     final ok = await showApplicationConfirmSheet(
       context,
@@ -129,17 +152,82 @@ class _ApplicantManagementPageState
     );
   }
 
+  JobPostingMock? _jobOf() {
+    for (final candidate in ref.read(jobBoardJobsProvider)) {
+      if (candidate.id == widget.jobId) return candidate;
+    }
+    return null;
+  }
+
+  /// 인맥 순차 제의 — 고른 순서대로 대기 줄에 넣고 1순번에게만 보냅니다.
+  Future<void> _openNetworkProposal() async {
+    final job = _jobOf();
+    if (job == null) return;
+    final result = await showModalBottomSheet<List<NetworkQueueEntry>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _NetworkProposalSheet(job: job),
+    );
+    if (result == null || result.isEmpty || !mounted) return;
+    _sendNetworkEntry(job, result.first, rest: result.skip(1).toList());
+  }
+
+  void _sendNetworkEntry(
+    JobPostingMock job,
+    NetworkQueueEntry entry, {
+    List<NetworkQueueEntry> rest = const [],
+  }) {
+    final created = ref.read(applicationsProvider.notifier).offerToNetwork(
+          job: job,
+          workerName: entry.workerName,
+          trade: job.tradeName,
+          techTier: entry.techTier,
+          phone: entry.phone,
+          gradeCode: entry.gradeCode,
+        );
+    if (created == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('제안할 수 없습니다 · 자리나 상태를 확인해 주세요')),
+      );
+      return;
+    }
+    final queue = ref.read(networkOfferQueueProvider.notifier);
+    // 1순번까지 포함해 줄을 세운 뒤, 방금 보낸 1순번만 줄에서 뺍니다.
+    queue.enqueue(job.id, [entry, ...rest]);
+    queue.removeFirst(job.id);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${entry.workerName} 님(${entry.gradeCode}등급)에게 인맥 제안을 보냈습니다.',
+        ),
+      ),
+    );
+  }
+
+  void _sendNextInQueue(JobPostingMock job) {
+    final queue = ref.read(networkOfferQueueProvider.notifier);
+    final entry = queue.firstFor(job.id);
+    if (entry == null) return;
+    final created = ref.read(applicationsProvider.notifier).offerToNetwork(
+          job: job,
+          workerName: entry.workerName,
+          trade: job.tradeName,
+          techTier: entry.techTier,
+          phone: entry.phone,
+          gradeCode: entry.gradeCode,
+        );
+    if (created == null) return;
+    queue.removeFirst(job.id);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${entry.workerName} 님(다음 순번)에게 제안했습니다.')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final jobs = ref.watch(jobBoardJobsProvider);
-    JobPostingMock? job;
-    for (final candidate in jobs) {
-      if (candidate.id == widget.jobId) {
-        job = candidate;
-        break;
-      }
-    }
+    final job = _jobOf();
 
     final applications = ref
         .watch(applicationsProvider)
@@ -152,19 +240,27 @@ class _ApplicantManagementPageState
         : (job.headcount - hired) < 0
             ? 0
             : job.headcount - hired;
+
+    final networkApplications =
+        applications.where((a) => a.fromNetwork).toList()
+          ..sort((a, b) => (a.offerOrder ?? 99).compareTo(b.offerOrder ?? 99));
+    final generalApplications =
+        applications.where((a) => !a.fromNetwork).toList();
+
+    final queue = job == null
+        ? const <NetworkQueueEntry>[]
+        : ref.watch(networkOfferQueueProvider)[job.id] ?? const [];
+
     final openApplications =
         applications.where((a) => a.status.isOpen).toList();
-
-    // 정리가 끝난 지원이 선택에 남아 있으면 지웁니다.
     final selectableIds = applications
         .where((a) => a.status == ApplicationStatus.applied)
         .map((a) => a.id)
         .toSet();
     _selected.removeWhere((id) => !selectableIds.contains(id));
 
-    final selectedRows = applications
-        .where((a) => _selected.contains(a.id))
-        .toList();
+    final selectedRows =
+        applications.where((a) => _selected.contains(a.id)).toList();
     final warning = job == null
         ? null
         : offerVolumeWarning(
@@ -214,6 +310,22 @@ class _ApplicantManagementPageState
                         ' · 모집 ${job.headcount}명',
                         style: textTheme.bodySmall,
                       ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      // 등급별 자리 — 초공/준공/기공을 따로 셉니다 (스펙 1.2)
+                      Wrap(
+                        spacing: AppSpacing.xxs,
+                        runSpacing: AppSpacing.xxs,
+                        children: [
+                          for (final req in job.effectiveGradeRequirements)
+                            if (req.headcount > 0)
+                              OkChip(
+                                label: '${req.skillLevel.label} '
+                                    '${ref.read(applicationsProvider.notifier).hiredCountForJobByGrade(job.id, req.skillLevel.label)}'
+                                    '/${req.headcount}',
+                                color: AppColors.info,
+                              ),
+                        ],
+                      ),
                       const SizedBox(height: AppSpacing.xs),
                       Row(
                         children: [
@@ -239,30 +351,50 @@ class _ApplicantManagementPageState
                           ),
                         ],
                       ),
-                      if (openApplications.isNotEmpty && seatsLeft > 0) ...[
-                        const SizedBox(height: AppSpacing.xxs),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: () => setState(() {
-                              _selecting = !_selecting;
-                              _selected.clear();
-                            }),
-                            style: TextButton.styleFrom(
-                              foregroundColor: AppColors.gold,
-                              minimumSize: const Size(0, 40),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      const SizedBox(height: AppSpacing.xxs),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: seatsLeft > 0
+                                  ? _openNetworkProposal
+                                  : null,
+                              icon: const Icon(Icons.people_outline, size: 18),
+                              label: const Text('인맥에게 제안'),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 38),
+                                tapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                              ),
                             ),
-                            icon: Icon(
-                              _selecting
-                                  ? Icons.close_rounded
-                                  : Icons.checklist_rounded,
-                              size: AppSpacing.iconMd,
-                            ),
-                            label: Text(_selecting ? '선택 취소' : '여러 명 선택'),
                           ),
-                        ),
-                      ],
+                          if (openApplications.isNotEmpty && seatsLeft > 0) ...[
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: TextButton.icon(
+                                onPressed: () => setState(() {
+                                  _selecting = !_selecting;
+                                  _selected.clear();
+                                }),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.gold,
+                                  minimumSize: const Size(0, 38),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                icon: Icon(
+                                  _selecting
+                                      ? Icons.close_rounded
+                                      : Icons.checklist_rounded,
+                                  size: AppSpacing.iconMd,
+                                ),
+                                label:
+                                    Text(_selecting ? '선택 취소' : '여러 명 선택'),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -274,6 +406,38 @@ class _ApplicantManagementPageState
                         ? null
                         : () => _sendOffers(selectedRows),
                   ),
+                if (queue.isNotEmpty)
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      0,
+                      AppSpacing.md,
+                      AppSpacing.xs,
+                    ),
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: AppColors.navyElevated,
+                      borderRadius: AppRadii.borderMd,
+                      border: Border.all(
+                        color: AppColors.info.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '인맥 순차 대기 ${queue.length}명 · 다음 ${queue.first.workerName}'
+                            '(${queue.first.gradeCode})',
+                            style: textTheme.labelMedium,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => _sendNextInQueue(job),
+                          child: const Text('다음 순번에게'),
+                        ),
+                      ],
+                    ),
+                  ),
                 const Divider(height: 1),
                 Expanded(
                   child: applications.isEmpty
@@ -281,50 +445,109 @@ class _ApplicantManagementPageState
                           message: '아직 지원자가 없습니다',
                           icon: Icons.people_outline_rounded,
                         )
-                      : ListView.separated(
+                      : ListView(
                           padding: const EdgeInsets.fromLTRB(
                             AppSpacing.md,
                             AppSpacing.sm,
                             AppSpacing.md,
                             AppSpacing.xxl,
                           ),
-                          itemCount: applications.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: AppSpacing.xs),
-                          itemBuilder: (context, index) {
-                            final application = applications[index];
-                            final canPick = _selecting &&
-                                application.status ==
-                                    ApplicationStatus.applied;
-                            return _ApplicantCard(
-                              application: application,
-                              seatsLeft: seatsLeft,
-                              selectable: canPick,
-                              selected: _selected.contains(application.id),
-                              onToggleSelect: canPick
-                                  ? () => setState(() {
-                                        if (!_selected.remove(application.id)) {
-                                          _selected.add(application.id);
-                                        }
-                                      })
-                                  : null,
-                              onCall: application.phone.isEmpty
-                                  ? null
-                                  : () => _dial(application.phone),
-                              onOffer: application.status ==
-                                          ApplicationStatus.applied &&
-                                      seatsLeft > 0
-                                  ? () => _sendOffers([application])
-                                  : null,
-                              onHire: application.status.isOpen &&
-                                      seatsLeft > 0
-                                  ? () => _hire(application)
-                                  : null,
-                              onReject: application.status.isOpen
-                                  ? () => _reject(application)
-                                  : null,
-                            );
-                          },
+                          children: [
+                            if (networkApplications.isNotEmpty) ...[
+                              Text('인맥 제안', style: textTheme.titleSmall),
+                              const SizedBox(height: AppSpacing.xxs),
+                              for (final application in networkApplications)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    bottom: AppSpacing.xs,
+                                  ),
+                                  child: _ApplicantCard(
+                                    application: application,
+                                    seatsLeft: seatsLeft,
+                                    gradeSeatsLeft: ref
+                                        .read(applicationsProvider.notifier)
+                                        .seatsLeftForGrade(
+                                          job,
+                                          application.techTier,
+                                        ),
+                                    selectable: false,
+                                    selected: false,
+                                    onToggleSelect: null,
+                                    onCall: application.phone.isEmpty
+                                        ? null
+                                        : () => _dial(application.phone),
+                                    onOffer: null,
+                                    onHire: application.status.isOpen &&
+                                            seatsLeft > 0
+                                        ? () => _hire(application)
+                                        : null,
+                                    onReject: application.status.isOpen
+                                        ? () => _reject(application)
+                                        : null,
+                                    onWithdraw:
+                                        application.status ==
+                                                ApplicationStatus.offered
+                                            ? () => _withdrawOffer(application)
+                                            : null,
+                                  ),
+                                ),
+                              const SizedBox(height: AppSpacing.sm),
+                            ],
+                            Text(
+                              '일반 지원자 ${generalApplications.length}명',
+                              style: textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: AppSpacing.xxs),
+                            for (final application in generalApplications)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: AppSpacing.xs,
+                                ),
+                                child: _ApplicantCard(
+                                  application: application,
+                                  seatsLeft: seatsLeft,
+                                  gradeSeatsLeft: ref
+                                      .read(applicationsProvider.notifier)
+                                      .seatsLeftForGrade(
+                                        job,
+                                        application.techTier,
+                                      ),
+                                  selectable: _selecting &&
+                                      application.status ==
+                                          ApplicationStatus.applied,
+                                  selected: _selected.contains(application.id),
+                                  onToggleSelect: _selecting &&
+                                          application.status ==
+                                              ApplicationStatus.applied
+                                      ? () => setState(() {
+                                            if (!_selected
+                                                .remove(application.id)) {
+                                              _selected.add(application.id);
+                                            }
+                                          })
+                                      : null,
+                                  onCall: application.phone.isEmpty
+                                      ? null
+                                      : () => _dial(application.phone),
+                                  onOffer: application.status ==
+                                              ApplicationStatus.applied &&
+                                          seatsLeft > 0
+                                      ? () => _sendOffers([application])
+                                      : null,
+                                  onHire: application.status.isOpen &&
+                                          seatsLeft > 0
+                                      ? () => _hire(application)
+                                      : null,
+                                  onReject: application.status.isOpen
+                                      ? () => _reject(application)
+                                      : null,
+                                  onWithdraw: application.status ==
+                                          ApplicationStatus.offered
+                                      ? () => _withdrawOffer(application)
+                                      : null,
+                                ),
+                              ),
+                          ],
                         ),
                 ),
               ],
@@ -371,7 +594,8 @@ class _SelectionBar extends StatelessWidget {
             selectedCount == 0 ? '제안할 지원자를 고르세요' : '$selectedCount명 선택',
             style: textTheme.labelMedium!.copyWith(
               fontWeight: FontWeight.w700,
-              color: selectedCount == 0 ? AppColors.textSecondary : AppColors.gold,
+              color:
+                  selectedCount == 0 ? AppColors.textSecondary : AppColors.gold,
             ),
           ),
           if (warning != null) ...[
@@ -396,6 +620,7 @@ class _ApplicantCard extends StatelessWidget {
   const _ApplicantCard({
     required this.application,
     required this.seatsLeft,
+    this.gradeSeatsLeft,
     this.selectable = false,
     this.selected = false,
     this.onToggleSelect,
@@ -403,12 +628,14 @@ class _ApplicantCard extends StatelessWidget {
     this.onOffer,
     this.onHire,
     this.onReject,
+    this.onWithdraw,
   });
 
   final JobApplication application;
-
-  /// 이 공고에 남은 자리 — 0이면 '모집이 끝났습니다'로 버튼을 닫습니다.
   final int seatsLeft;
+
+  /// 그 지원자 등급의 남은 자리 (스펙 1.2 — 등급별 정원 체크)
+  final int? gradeSeatsLeft;
 
   final bool selectable;
   final bool selected;
@@ -417,21 +644,23 @@ class _ApplicantCard extends StatelessWidget {
   final VoidCallback? onOffer;
   final VoidCallback? onHire;
   final VoidCallback? onReject;
-
-  Color _gradeColor(DirectoryGrade grade) => switch (grade) {
-        DirectoryGrade.ace => AppColors.success,
-        DirectoryGrade.reserve => AppColors.info,
-        DirectoryGrade.normal => AppColors.textSecondary,
-      };
+  final VoidCallback? onWithdraw;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    // 내 장부(업체 인맥 → 기술자 인맥)에 있으면 등급과 함께 일한 횟수를 붙입니다.
     final ledger = Mocks.contactByName(application.workerName);
-    final gradeColor = ledger == null ? null : _gradeColor(ledger.grade);
+    final gradeCode = application.gradeCode ?? ledger?.grade.code;
+    final gradeLabel = application.gradeCode != null
+        ? _gradeLabel(application.gradeCode!)
+        : ledger?.grade.label;
+    final gradeColor = gradeCode == null
+        ? null
+        : _gradeColorFromCode(gradeCode);
     final open = application.status.isOpen;
-    final seatsGone = open && seatsLeft <= 0;
+    final seatsGone = open && (seatsLeft <= 0 || (gradeSeatsLeft ?? 1) <= 0);
+    final excludedResubmit =
+        ledger?.grade == DirectoryGrade.normal && !application.fromNetwork;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
@@ -441,9 +670,11 @@ class _ApplicantCard extends StatelessWidget {
         border: Border.all(
           color: application.status.isHired
               ? AppColors.success
-              : application.status == ApplicationStatus.offered
-                  ? AppColors.info.withValues(alpha: 0.6)
-                  : AppColors.divider,
+              : excludedResubmit
+                  ? AppColors.error
+                  : application.status == ApplicationStatus.offered
+                      ? AppColors.info.withValues(alpha: 0.6)
+                      : AppColors.divider,
         ),
       ),
       child: Column(
@@ -496,10 +727,15 @@ class _ApplicantCard extends StatelessWidget {
                           application.workerName,
                           style: textTheme.titleSmall,
                         ),
-                        if (ledger != null)
+                        if (gradeCode != null)
                           OkChip(
-                            label: '${ledger.grade.label} ${ledger.grade.code}',
+                            label: '$gradeLabel $gradeCode',
                             color: gradeColor,
+                          ),
+                        if (application.fromNetwork)
+                          OkChip(
+                            label: '인맥 ${application.offerOrder ?? 1}순번',
+                            color: AppColors.info,
                           ),
                       ],
                     ),
@@ -527,6 +763,39 @@ class _ApplicantCard extends StatelessWidget {
               ),
             ],
           ),
+          if (excludedResubmit) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: AppSpacing.xxs,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.14),
+                borderRadius: AppRadii.borderSm,
+                border: Border.all(color: AppColors.error),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    size: 16,
+                    color: AppColors.error,
+                  ),
+                  const SizedBox(width: AppSpacing.xxs),
+                  Expanded(
+                    child: Text(
+                      '제외(C) 등록 기술자입니다 · 재지원 경고',
+                      style: textTheme.labelSmall!.copyWith(
+                        color: AppColors.error,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (application.intro.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(application.intro, style: textTheme.bodyMedium),
@@ -540,7 +809,6 @@ class _ApplicantCard extends StatelessWidget {
                   style: textTheme.labelSmall,
                 ),
               ),
-              // 연락처는 숫자로 찍지 않고 이 버튼 하나로만 겁니다.
               if (onCall != null)
                 IconButton(
                   tooltip: '전화',
@@ -558,12 +826,27 @@ class _ApplicantCard extends StatelessWidget {
           ),
           if (application.status == ApplicationStatus.offered) ...[
             const SizedBox(height: AppSpacing.xxs),
-            Text(
-              '제안 보냄 · 답을 기다리는 중',
-              style: textTheme.labelMedium!.copyWith(
-                color: AppColors.info,
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '제안 보냄 · 답을 기다리는 중',
+                    style: textTheme.labelMedium!.copyWith(
+                      color: AppColors.info,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (onWithdraw != null)
+                  TextButton(
+                    onPressed: onWithdraw,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('제의 회수'),
+                  ),
+              ],
             ),
           ],
           if (application.status.isHired) ...[
@@ -615,12 +898,216 @@ class _ApplicantCard extends StatelessWidget {
             if (seatsGone) ...[
               const SizedBox(height: AppSpacing.xxs),
               Text(
-                '모집이 끝났습니다 · 남은 자리가 없어 제안·채용을 할 수 없습니다',
+                seatsLeft <= 0
+                    ? '모집이 끝났습니다 · 남은 자리가 없어 제안·채용을 할 수 없습니다'
+                    : '${application.techTier} 자리가 찼습니다 · 다른 등급 자리는 남아 있을 수 있습니다',
                 style: textTheme.labelSmall!.copyWith(color: AppColors.warning),
               ),
             ],
           ],
         ],
+      ),
+    );
+  }
+
+  static Color _gradeColorFromCode(String code) => switch (code) {
+        'A' => AppColors.success,
+        'B' => AppColors.info,
+        _ => AppColors.textSecondary,
+      };
+
+  static String _gradeLabel(String code) => switch (code) {
+        'A' => '에이스',
+        'B' => '예비',
+        _ => '일반',
+      };
+}
+
+/// 인맥에게 제안 — 등급별 자리 확인 → 복수 체크 → 순번 1·2·3 수동 지정
+/// → [1순번에게 보내기] (스펙 1.8)
+class _NetworkProposalSheet extends ConsumerStatefulWidget {
+  const _NetworkProposalSheet({required this.job});
+
+  final JobPostingMock job;
+
+  @override
+  ConsumerState<_NetworkProposalSheet> createState() =>
+      _NetworkProposalSheetState();
+}
+
+class _NetworkProposalSheetState extends ConsumerState<_NetworkProposalSheet> {
+  String _grade = '기공';
+  final List<DirectoryContactMock> _ordered = [];
+
+  List<String> get _grades => widget.job
+      .effectiveGradeRequirements
+      .where((r) => r.headcount > 0)
+      .map((r) => r.skillLevel.label)
+      .toList();
+
+  int _seatsLeft(String grade) => ref
+      .read(applicationsProvider.notifier)
+      .seatsLeftForGrade(widget.job, grade);
+
+  List<DirectoryContactMock> get _contacts {
+    final list = Mocks.directory
+        .where((c) => c.techTier == _grade)
+        .toList()
+      ..sort((a, b) => a.grade.code.compareTo(b.grade.code));
+    return list;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final grades = widget.job.effectiveGradeRequirements
+        .where((r) => r.headcount > 0)
+        .map((r) => r.skillLevel.label)
+        .toList();
+    if (grades.isNotEmpty) _grade = grades.first;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final grades = _grades.isEmpty ? ['기공', '준공', '초공'] : _grades;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          MediaQuery.of(context).viewInsets.bottom + AppSpacing.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('인맥에게 제안', style: textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              '기본은 공고 먼저입니다. 등급을 고르면 그 등급의 인맥만 A→B→C 순으로 보입니다.',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.xs,
+              children: [
+                for (final grade in grades)
+                  ChoiceChip(
+                    label: Text('$grade ${_seatsLeft(grade)}자리'),
+                    selected: _grade == grade,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setState(() => _grade = grade),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            SizedBox(
+              height: 200,
+              child: _contacts.isEmpty
+                  ? Center(
+                      child: Text(
+                        '이 등급의 인맥이 없습니다.',
+                        style: textTheme.bodySmall,
+                      ),
+                    )
+                  : ListView(
+                      children: [
+                        for (final contact in _contacts)
+                          CheckboxListTile(
+                            dense: true,
+                            value:
+                                _ordered.any((c) => c.workerId == contact.workerId),
+                            onChanged: (checked) {
+                              setState(() {
+                                if (checked == true) {
+                                  if (!_ordered.any(
+                                    (c) => c.workerId == contact.workerId,
+                                  )) {
+                                    _ordered.add(contact);
+                                  }
+                                } else {
+                                  _ordered.removeWhere(
+                                    (c) => c.workerId == contact.workerId,
+                                  );
+                                }
+                              });
+                            },
+                            title: Text(
+                              '${contact.nickname} · ${contact.grade.code}',
+                            ),
+                            subtitle: Text(
+                              '${contact.tradeCode} · ${contact.techTier}'
+                              ' · 함께 ${contact.contractCount}회'
+                              '${contact.memo.isEmpty ? '' : ' · ${contact.memo}'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
+            if (_ordered.isNotEmpty) ...[
+              const Divider(),
+              Text('보낼 순번', style: textTheme.titleSmall),
+              const SizedBox(height: AppSpacing.xxs),
+              for (var i = 0; i < _ordered.length; i++)
+                Row(
+                  children: [
+                    Text('${i + 1}순번', style: textTheme.labelMedium),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(child: Text(_ordered[i].nickname)),
+                    IconButton(
+                      onPressed: i == 0
+                          ? null
+                          : () => setState(() {
+                                final item = _ordered.removeAt(i);
+                                _ordered.insert(i - 1, item);
+                              }),
+                      icon: const Icon(Icons.arrow_upward, size: 18),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    IconButton(
+                      onPressed: i == _ordered.length - 1
+                          ? null
+                          : () => setState(() {
+                                final item = _ordered.removeAt(i);
+                                _ordered.insert(i + 1, item);
+                              }),
+                      icon: const Icon(Icons.arrow_downward, size: 18),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                ),
+            ],
+            const SizedBox(height: AppSpacing.sm),
+            ElevatedButton(
+              onPressed: _ordered.isEmpty
+                  ? null
+                  : () {
+                      final entries = [
+                        for (var i = 0; i < _ordered.length; i++)
+                          NetworkQueueEntry(
+                            workerName: _ordered[i].nickname,
+                            trade: widget.job.tradeName,
+                            techTier: _ordered[i].techTier,
+                            phone: _ordered[i].phone,
+                            gradeCode: _ordered[i].grade.code,
+                            order: i + 1,
+                          ),
+                      ];
+                      Navigator.of(context).pop(entries);
+                    },
+              child: Text(
+                _ordered.isEmpty
+                    ? '1순번에게 보내기'
+                    : '[1순번 ${_ordered.first.nickname}]에게 보내기',
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

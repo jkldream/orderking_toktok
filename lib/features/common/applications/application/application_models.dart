@@ -76,6 +76,9 @@ class JobApplication {
     this.intro = '',
     this.offerSentAt,
     this.expireReason,
+    this.fromNetwork = false,
+    this.gradeCode,
+    this.offerOrder,
   });
 
   /// 지원 ID (스키마 후보: job_applications.id)
@@ -111,6 +114,15 @@ class JobApplication {
   /// [ApplicationStatus.expired]로 내려간 까닭.
   final ApplicationExpireReason? expireReason;
 
+  /// 인맥 순차 제의로 들어온 건인가 (스펙 1.8 — 지원자 목록 최상단 '인맥 제안' 구역)
+  final bool fromNetwork;
+
+  /// 인맥 장부 등급 A/B/C — 인맥 제안일 때만 있습니다.
+  final String? gradeCode;
+
+  /// 인맥 순차 제의의 순번 (1·2·3…)
+  final int? offerOrder;
+
   /// 제안이 아직 답을 기다리는 중인가.
   bool get isOfferPending => status == ApplicationStatus.offered;
 
@@ -118,6 +130,8 @@ class JobApplication {
     ApplicationStatus? status,
     DateTime? offerSentAt,
     ApplicationExpireReason? expireReason,
+    bool clearOfferSentAt = false,
+    int? offerOrder,
   }) =>
       JobApplication(
         id: id,
@@ -129,8 +143,12 @@ class JobApplication {
         intro: intro,
         appliedAt: appliedAt,
         status: status ?? this.status,
-        offerSentAt: offerSentAt ?? this.offerSentAt,
+        offerSentAt:
+            clearOfferSentAt ? null : (offerSentAt ?? this.offerSentAt),
         expireReason: expireReason ?? this.expireReason,
+        fromNetwork: fromNetwork,
+        gradeCode: gradeCode,
+        offerOrder: offerOrder ?? this.offerOrder,
       );
 }
 
@@ -160,6 +178,9 @@ class ContractMock {
     this.workDays = const <DateTime, double>{},
     this.paidConfirmedAt = const <DateTime, DateTime>{},
     this.paymentRequestedAt,
+    this.noShow = false,
+    this.paymentSentMethod = '',
+    this.paymentSentAt,
   });
 
   final String id;
@@ -195,6 +216,17 @@ class ContractMock {
 
   /// 업체가 '입금 확인 요청'을 보낸 시각. 아직 요청 전이면 null.
   final DateTime? paymentRequestedAt;
+
+  /// 업체가 누른 [미출역] 기록 (스펙 1.3) — [미출역 정정]으로 되돌립니다.
+  final bool noShow;
+
+  /// 업체가 누른 [입금 완료]의 지급 방식 (스펙 1.4 — 당일/익일/마감 후/주급/월말).
+  /// 최종 완료는 기술자의 [입금 확인]입니다.
+  final String paymentSentMethod;
+  final DateTime? paymentSentAt;
+
+  bool get paymentSent => paymentSentAt != null;
+
 
   bool coversDay(DateTime day) {
     final d = _dateOnly(day);
@@ -234,6 +266,11 @@ class ContractMock {
   ContractMock copyWith({
     Map<DateTime, DateTime>? paidConfirmedAt,
     DateTime? paymentRequestedAt,
+    double? poom,
+    Map<DateTime, double>? workDays,
+    bool? noShow,
+    String? paymentSentMethod,
+    DateTime? paymentSentAt,
   }) =>
       ContractMock(
         id: id,
@@ -247,10 +284,13 @@ class ContractMock {
         dailyWage: dailyWage,
         employerName: employerName,
         employerPhone: employerPhone,
-        poom: poom,
-        workDays: workDays,
+        poom: poom ?? this.poom,
+        workDays: workDays ?? this.workDays,
         paidConfirmedAt: paidConfirmedAt ?? this.paidConfirmedAt,
         paymentRequestedAt: paymentRequestedAt ?? this.paymentRequestedAt,
+        noShow: noShow ?? this.noShow,
+        paymentSentMethod: paymentSentMethod ?? this.paymentSentMethod,
+        paymentSentAt: paymentSentAt ?? this.paymentSentAt,
       );
 }
 
@@ -258,7 +298,18 @@ class ContractMock {
 enum ApplyOutcome { applied, alreadyApplied, full }
 
 /// 채용 결과
-enum HireOutcome { hired, notHireable, full, jobMissing }
+enum HireOutcome {
+  hired,
+  notHireable,
+
+  /// 전체 정원이 찼다
+  full,
+
+  /// 그 지원자의 등급 자리가 찼다 (스펙 1.2 — 등급별 정원 체크)
+  gradeFull,
+
+  jobMissing,
+}
 
 /// 기술자가 '체결하기'(YES)를 눌렀을 때의 판정 결과.
 ///

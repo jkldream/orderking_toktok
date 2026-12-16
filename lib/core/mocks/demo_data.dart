@@ -369,7 +369,27 @@ abstract final class Mocks {
   /// 구인공고 보드용 더미 데이터 (.cursorrules 규칙 7).
   /// UI·providers에 직접 선언하지 않고 이 파일만 수정합니다.
 
-  static const tradeOptions = ['목공', '타일', '도배', '전기', '설비', '도장', '샷시'];
+  /// 공종 18종 (스펙 0.5 확정) — 구인 필터·팔레트·등록 폼이 모두 이 목록을 씁니다.
+  static const tradeOptions = [
+    '철거',
+    '샷시',
+    '설비',
+    '금속',
+    '유리',
+    '목공',
+    '전기',
+    '에어컨',
+    '소방',
+    '타일',
+    '필름',
+    '도장',
+    '도배',
+    '바닥재',
+    '싱크대',
+    '간판',
+    '준공청소',
+    '기타',
+  ];
 
   static const regionOptions = ['서울 마포', '서울 강남', '서울 송파', '경기 성남', '인천 연수'];
 
@@ -597,6 +617,7 @@ abstract final class Mocks {
     '싱크대',
     '간판',
     '준공청소',
+    '기타',
   ];
 
   /// 주거 공간 공정 순서 (공사 흐름)
@@ -655,33 +676,46 @@ abstract final class Mocks {
     '장비일체(장비비 별도지급)',
   ];
 
+  /// 지급 방식 5종 — 단일 선택 (스펙 1.1.1)
   static const registerPaymentOptions = [
-    '당일지급',
-    '완료일 지급',
-    '1주내',
-    '월 지급',
+    '당일',
+    '익일',
+    '마감 후',
+    '주급',
+    '월말',
   ];
 
+  /// 주소 목업 — 주소를 고르면 좌표(위경도)도 함께 저장됩니다 (스펙 2.1.4)
   static const addressOptions = [
     MockAddressOption(
       region: '서울 강남',
       fullAddress: '서울특별시 강남구 역삼동 123-45',
+      latitude: 37.5006,
+      longitude: 127.0366,
     ),
     MockAddressOption(
       region: '서울 마포',
       fullAddress: '서울특별시 마포구 망원동 67-8',
+      latitude: 37.5560,
+      longitude: 126.9010,
     ),
     MockAddressOption(
       region: '서울 송파',
       fullAddress: '서울특별시 송파구 잠실동 101-2',
+      latitude: 37.5133,
+      longitude: 127.1000,
     ),
     MockAddressOption(
       region: '경기 성남',
       fullAddress: '경기도 성남시 분당구 정자동 55-1',
+      latitude: 37.3670,
+      longitude: 127.1080,
     ),
     MockAddressOption(
       region: '인천 연수',
       fullAddress: '인천광역시 연수구 송도동 88-9',
+      latitude: 37.3820,
+      longitude: 126.6570,
     ),
   ];
 
@@ -2405,8 +2439,14 @@ class MockAddressOption {
   const MockAddressOption({
     required this.region,
     required this.fullAddress,
+    this.latitude,
+    this.longitude,
   });
 
   final String region;
   final String fullAddress;
+
+  /// 주소 입력 시 함께 저장하는 좌표 (스펙 2.1.4 — 지금은 목업)
+  final double? latitude;
+  final double? longitude;
 }

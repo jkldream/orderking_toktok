@@ -3,14 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/employer/calendar/application/poom_ledger_notifier.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/employer_month_calendar.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/employer_site_card.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/first_run_guide_card.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_add_sheet.dart';
+import 'package:order_king/features/employer/calendar/presentation/widgets/process_palette_panel.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_delete_confirm_sheet.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_quick_add_bar.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
+import 'package:order_king/features/employer/job_register/application/job_registration_notifier.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
@@ -103,12 +106,73 @@ class EmployerCalendarPage extends ConsumerWidget {
   static String _dayParam(DateTime day) =>
       '${day.year}-${day.month.toString().padLeft(2, '0')}-'
       '${day.day.toString().padLeft(2, '0')}';
+  /// 팔레트 [완료] — 새 현장은 첫날~마지막 날로 확정, 기존 현장은 공정 스케줄 저장.
+  void _completePalette(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(employerSitesProvider.notifier);
+    final session = ref.read(employerSitesProvider).processSession;
+    if (session == null) return;
+
+    if (session.isNewSite) {
+      final site = notifier.finishNewSiteDraft();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            site == null
+                ? '현장을 만들지 못했습니다.'
+                : '${site.siteName} · ${site.startDate.month}/${site.startDate.day}'
+                    '~${site.endDate.month}/${site.endDate.day} 공사 기간으로 확정했습니다.',
+          ),
+        ),
+      );
+    } else {
+      notifier.saveProcessSchedule();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('공정 스케줄이 확정되었습니다.')),
+      );
+    }
+  }
+
+  /// 시뮬레이션 → [구인공고] — 인원·일당을 그대로 넘겨 등록 폼을 엽니다.
+  void _openJobPost(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(employerSitesProvider.notifier);
+    final session = ref.read(employerSitesProvider).processSession;
+    if (session == null) return;
+
+    EmployerSiteMock? site;
+    if (session.isNewSite) {
+      site = notifier.finishNewSiteDraft();
+    } else {
+      notifier.saveProcessSchedule();
+      site = ref.read(employerSitesProvider).siteById(session.siteId);
+    }
+    if (site == null) return;
+
+    final process = site.processes.isEmpty ? null : site.processes.first;
+    ref.read(jobRegistrationPrefillProvider.notifier).state = JobPrefillData(
+      siteId: site.id,
+      siteName: site.siteName,
+      trade: process?.name ?? site.activeTrade,
+      startDate: site.startDate,
+      endDate: site.endDate,
+      senior: process?.seniorHeadcount ?? 0,
+      mid: process?.midHeadcount ?? 0,
+      junior: process?.juniorHeadcount ?? 0,
+      seniorWageWon: process?.seniorWageWon ?? 250000,
+      midWageWon: process?.midWageWon ?? 200000,
+      juniorWageWon: process?.juniorWageWon ?? 150000,
+    );
+    context.push('/jobs/register');
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(employerSitesProvider);
     final notifier = ref.read(employerSitesProvider.notifier);
     final textTheme = Theme.of(context).textTheme;
+    final session = state.processSession;
+    final exceptionDays = ref.watch(
+      poomLedgerProvider.select((s) => s.changedDayKeys),
+    );
 
     final weekday = const ['월', '화', '수', '목', '금', '토', '일']
         [state.selectedDate.weekday - 1];
@@ -134,82 +198,133 @@ class EmployerCalendarPage extends ConsumerWidget {
                 child: EmployerMonthCalendar(
                   focusedMonth: state.focusedMonth,
                   selectedDate: state.selectedDate,
-                  sites: state.sites,
+                  sites: state.calendarSites,
+                  exceptionDays: exceptionDays,
+                  processPaint: session == null
+                      ? null
+                      : ProcessPaintOverlay(
+                          drafts: session.drafts,
+                          activeProcessName: session.activeProcessName,
+                        ),
                   onSelectDate: notifier.selectDate,
                   onShiftMonth: notifier.shiftMonth,
+                  onPaintDrag:
+                      session == null ? null : notifier.paintDayAdd,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              if (!readOnly) SiteQuickAddBar(onAdd: notifier.addSite),
-              const SizedBox(height: AppSpacing.md),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Text(
-                  '$dayLabel 현장',
-                  style: textTheme.titleSmall,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              // 현장이 하나도 없을 때 — 빈 화면 대신 안내 + [현장 등록]
-              if (state.sites.isEmpty)
-                OkEmptyState(
-                  message: '등록된 현장이 없습니다.',
-                  hint: '현장을 등록하면 달력에 막대로 서고,\n'
-                      '공정별 인력과 노임이 그 위에서 계산됩니다.',
-                  icon: Icons.apartment_rounded,
-                  actionLabel: readOnly ? null : '현장 등록',
-                  onAction: readOnly ? null : () => _addSite(context, ref),
-                )
-              else if (state.sitesOnSelectedDay.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Text(
-                    '이 날짜에 등록된 현장이 없습니다.',
-                    style: textTheme.bodySmall,
-                    textAlign: TextAlign.center,
+              // 현장 추가 직후에는 **아래 영역만** 공정 팔레트로 바뀝니다.
+              if (session != null)
+                ProcessPalettePanel(
+                  session: session,
+                  onSelectTrade: notifier.selectProcessToPaint,
+                  onDetailChanged: ({
+                    required processName,
+                    senior,
+                    mid,
+                    junior,
+                    seniorWageWon,
+                    midWageWon,
+                    juniorWageWon,
+                    materialCostWon,
+                  }) =>
+                      notifier.updateDraftDetail(
+                    processName: processName,
+                    senior: senior,
+                    mid: mid,
+                    junior: junior,
+                    seniorWageWon: seniorWageWon,
+                    midWageWon: midWageWon,
+                    juniorWageWon: juniorWageWon,
+                    materialCostWon: materialCostWon,
                   ),
+                  onApplyPreset: notifier.applyPresetTrades,
+                  onSavePreset: (name) {
+                    final trades =
+                        session.paintedDrafts.map((d) => d.name).toList();
+                    ref.read(tradePresetsProvider.notifier).save(
+                          name: name,
+                          trades: trades,
+                        );
+                  },
+                  onComplete: () => _completePalette(context, ref),
+                  onCancel: notifier.exitProcessSchedule,
+                  onOpenJobPost: () => _openJobPost(context, ref),
                 )
-              else
-                ...state.sitesOnSelectedDay.map(
-                  (site) => EmployerSiteCard(
-                    site: site,
-                    readOnly: readOnly,
-                    expanded: state.expandedSiteId == site.id,
-                    onToggle: () => notifier.toggleExpanded(site.id),
-                    onAddProcess: () =>
-                        context.push('/order/schedule/process/${site.id}'),
-                    onDispatch: () =>
-                        context.push('/order/schedule/dispatch/${site.id}'),
-                    onRequestPayment: readOnly
-                        ? null
-                        : () => _requestPayment(context, ref, site),
-                    onUpdate: ({
-                      required siteName,
-                      required address,
-                      required clientName,
-                      required clientPhone,
-                    }) {
-                      notifier.updateSiteDetails(
-                        siteId: site.id,
-                        siteName: siteName,
-                        address: address,
-                        clientName: clientName,
-                        clientPhone: clientPhone,
-                      );
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('현장 정보가 수정되었습니다.')),
-                      );
-                    },
-                    onColorChange: (index) =>
-                        notifier.setSiteColor(site.id, index),
-                    onDelete: () => _confirmDelete(
-                      context,
-                      ref,
-                      site.id,
-                      site.siteName,
+              else ...[
+                if (!readOnly)
+                  SiteQuickAddBar(onAdd: notifier.beginNewSiteDraft),
+                const SizedBox(height: AppSpacing.md),
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  child: Text(
+                    '$dayLabel 현장',
+                    style: textTheme.titleSmall,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                // 현장이 하나도 없을 때 — 빈 화면 대신 안내 + [현장 등록]
+                if (state.sites.isEmpty)
+                  OkEmptyState(
+                    message: '등록된 현장이 없습니다.',
+                    hint: '현장을 등록하면 달력에 막대로 서고,\n'
+                        '공정별 인력과 노임이 그 위에서 계산됩니다.',
+                    icon: Icons.apartment_rounded,
+                    actionLabel: readOnly ? null : '현장 등록',
+                    onAction: readOnly ? null : () => _addSite(context, ref),
+                  )
+                else if (state.sitesOnSelectedDay.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Text(
+                      '이 날짜에 등록된 현장이 없습니다.',
+                      style: textTheme.bodySmall,
+                      textAlign: TextAlign.center,
+                    ),
+                  )
+                else
+                  ...state.sitesOnSelectedDay.map(
+                    (site) => EmployerSiteCard(
+                      site: site,
+                      readOnly: readOnly,
+                      expanded: state.expandedSiteId == site.id,
+                      onToggle: () => notifier.toggleExpanded(site.id),
+                      onAddProcess: () =>
+                          context.push('/order/schedule/process/${site.id}'),
+                      onDispatch: () =>
+                          context.push('/order/schedule/dispatch/${site.id}'),
+                      onRequestPayment: readOnly
+                          ? null
+                          : () => _requestPayment(context, ref, site),
+                      onUpdate: ({
+                        required siteName,
+                        required address,
+                        required clientName,
+                        required clientPhone,
+                      }) {
+                        notifier.updateSiteDetails(
+                          siteId: site.id,
+                          siteName: siteName,
+                          address: address,
+                          clientName: clientName,
+                          clientPhone: clientPhone,
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('현장 정보가 수정되었습니다.')),
+                        );
+                      },
+                      onColorChange: (index) =>
+                          notifier.setSiteColor(site.id, index),
+                      onDelete: () => _confirmDelete(
+                        context,
+                        ref,
+                        site.id,
+                        site.siteName,
+                      ),
                     ),
                   ),
-                ),
+              ],
             ],
           ),
         ),

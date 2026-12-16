@@ -3,6 +3,43 @@ import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/phone_guard.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
+/// 시뮬레이션(팔레트)에서 넘어온 값 — 인원·일당을 등록 폼에 미리 채웁니다.
+/// (스펙 2.1.1 ⑥: 버튼 하나로 구인공고 등록, 단가 수정 가능)
+class JobPrefillData {
+  const JobPrefillData({
+    required this.siteName,
+    required this.trade,
+    required this.startDate,
+    required this.endDate,
+    this.siteId = '',
+    this.senior = 0,
+    this.mid = 0,
+    this.junior = 0,
+    this.seniorWageWon = 250000,
+    this.midWageWon = 200000,
+    this.juniorWageWon = 150000,
+    this.recruitAsTeam = false,
+  });
+
+  final String siteId;
+  final String siteName;
+  final String trade;
+  final DateTime startDate;
+  final DateTime endDate;
+  final int senior;
+  final int mid;
+  final int junior;
+  final int seniorWageWon;
+  final int midWageWon;
+  final int juniorWageWon;
+  final bool recruitAsTeam;
+}
+
+/// 등록 폼을 열기 전에 채워 둘 값 (팔레트·인력배치에서 넘김)
+final jobRegistrationPrefillProvider = StateProvider<JobPrefillData?>(
+  (ref) => null,
+);
+
 /// 등급별 슬롯 (초공 / 준공 / 기공)
 class GradeSlotState {
   const GradeSlotState({
@@ -46,6 +83,11 @@ class JobRegistrationState {
     this.paymentMethods = const {},
     this.employerName = '',
     this.employerPhone = '',
+    this.parkingAvailable,
+    this.mealProvided,
+    this.latitude,
+    this.longitude,
+    this.siteId = '',
   });
 
   final String siteName;
@@ -65,6 +107,17 @@ class JobRegistrationState {
   final Set<String> paymentMethods;
   final String employerName;
   final String employerPhone;
+
+  /// 현장 안내 (스펙 1.1 — 선택 입력, 별도 집합 장소 칸 없음)
+  final bool? parkingAvailable;
+  final bool? mealProvided;
+
+  /// 주소와 함께 저장하는 좌표 (스펙 2.1.4)
+  final double? latitude;
+  final double? longitude;
+
+  /// 현장 id — 팔레트에서 넘어오면 그 현장의 공고가 됩니다.
+  final String siteId;
 
   static JobRegistrationState initial() {
     final now = DateTime.now();
@@ -155,6 +208,11 @@ class JobRegistrationState {
     Set<String>? paymentMethods,
     String? employerName,
     String? employerPhone,
+    bool? parkingAvailable,
+    bool? mealProvided,
+    double? latitude,
+    double? longitude,
+    String? siteId,
     bool clearTrade = false,
   }) {
     return JobRegistrationState(
@@ -175,6 +233,11 @@ class JobRegistrationState {
       paymentMethods: paymentMethods ?? this.paymentMethods,
       employerName: employerName ?? this.employerName,
       employerPhone: employerPhone ?? this.employerPhone,
+      parkingAvailable: parkingAvailable ?? this.parkingAvailable,
+      mealProvided: mealProvided ?? this.mealProvided,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      siteId: siteId ?? this.siteId,
     );
   }
 }
@@ -184,9 +247,53 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
 
   void setSiteName(String value) => state = state.copyWith(siteName: value);
 
-  void setAddress({required String region, required String addressDetail}) {
-    state = state.copyWith(region: region, addressDetail: addressDetail);
+  void setAddress({
+    required String region,
+    required String addressDetail,
+    double? latitude,
+    double? longitude,
+  }) {
+    state = state.copyWith(
+      region: region,
+      addressDetail: addressDetail,
+      latitude: latitude,
+      longitude: longitude,
+    );
   }
+
+  /// 팔레트 시뮬레이션에서 넘어온 인원·일당·기간을 채웁니다 (단가는 이후 수정 가능).
+  void applyPrefill(JobPrefillData prefill) {
+    state = state.copyWith(
+      siteName: prefill.siteName,
+      siteId: prefill.siteId,
+      tradeName: prefill.trade,
+      workStartDate: prefill.startDate,
+      workEndDate: prefill.endDate,
+      recruitAsTeam: prefill.recruitAsTeam,
+      gradeSlots: [
+        GradeSlotState(
+          skillLevel: SkillLevel.junior,
+          headcount: prefill.junior,
+          dailyWageManwon: (prefill.juniorWageWon / 10000).round(),
+        ),
+        GradeSlotState(
+          skillLevel: SkillLevel.mid,
+          headcount: prefill.mid,
+          dailyWageManwon: (prefill.midWageWon / 10000).round(),
+        ),
+        GradeSlotState(
+          skillLevel: SkillLevel.senior,
+          headcount: prefill.senior,
+          dailyWageManwon: (prefill.seniorWageWon / 10000).round(),
+        ),
+      ],
+    );
+  }
+
+  void setParking(bool? value) =>
+      state = state.copyWith(parkingAvailable: value);
+
+  void setMeal(bool? value) => state = state.copyWith(mealProvided: value);
 
   void setTrade(String trade) => state = state.copyWith(tradeName: trade);
 
@@ -241,14 +348,9 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
     );
   }
 
-  void togglePayment(String method) {
-    final next = Set<String>.from(state.paymentMethods);
-    if (next.contains(method)) {
-      next.remove(method);
-    } else {
-      next.add(method);
-    }
-    state = state.copyWith(paymentMethods: next);
+  /// 지급 방식은 **단일 선택** (스펙 1.1.1 — 당일/익일/마감 후/주급/월말)
+  void selectPayment(String method) {
+    state = state.copyWith(paymentMethods: {method});
   }
 
   void setEmployerName(String value) =>
@@ -306,6 +408,11 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
       employer: Mocks.employers.first,
       viewCount: 0,
       supportCount: 0,
+      siteId: state.siteId,
+      parkingAvailable: state.parkingAvailable,
+      mealProvided: state.mealProvided,
+      latitude: state.latitude,
+      longitude: state.longitude,
     );
   }
 

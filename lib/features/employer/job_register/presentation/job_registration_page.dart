@@ -33,7 +33,13 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
   @override
   void initState() {
     super.initState();
-    final form = JobRegistrationState.initial();
+    // 팔레트·인력배치 시뮬레이션에서 넘어온 값이 있으면 먼저 채웁니다.
+    final prefill = ref.read(jobRegistrationPrefillProvider);
+    if (prefill != null) {
+      ref.read(jobRegistrationProvider.notifier).applyPrefill(prefill);
+      ref.read(jobRegistrationPrefillProvider.notifier).state = null;
+    }
+    final form = ref.read(jobRegistrationProvider);
     _siteController.text = form.siteName;
     _addressDetailController.text = form.addressDetail;
     _descriptionController.text = form.description;
@@ -76,6 +82,8 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
     ref.read(jobRegistrationProvider.notifier).setAddress(
           region: picked.region,
           addressDetail: picked.fullAddress,
+          latitude: picked.latitude,
+          longitude: picked.longitude,
         );
     _addressDetailController.text = picked.fullAddress;
   }
@@ -236,6 +244,25 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                           '※ 구인공고에는 구/동까지만 표기되며, 상세주소는 체결 후 공개됩니다.',
                           style: textTheme.bodySmall,
                         ),
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final coords = ref.watch(
+                              jobRegistrationProvider.select(
+                                (s) => (s.latitude, s.longitude),
+                              ),
+                            );
+                            if (coords.$1 == null || coords.$2 == null) {
+                              return const SizedBox.shrink();
+                            }
+                            return Text(
+                              '좌표 저장됨 (${coords.$1!.toStringAsFixed(4)}, '
+                              '${coords.$2!.toStringAsFixed(4)})',
+                              style: textTheme.labelSmall!.copyWith(
+                                color: AppColors.textTertiary,
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ),
@@ -292,6 +319,18 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                 ),
                               ],
                             ),
+                            if (slice.$2)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.xxs,
+                                ),
+                                child: Text(
+                                  '팀으로 구해도 등록 팀원 수는 공고에 표시되지 않습니다.',
+                                  style: textTheme.labelSmall!.copyWith(
+                                    color: AppColors.textTertiary,
+                                  ),
+                                ),
+                              ),
                             const SizedBox(height: AppSpacing.sm),
                             ...slice.$3.map(
                               (slot) => GradeCounterRow(
@@ -401,12 +440,42 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                           },
                         ),
                         const SizedBox(height: AppSpacing.sm),
+                        Text('현장 안내', style: textTheme.titleSmall),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final flags = ref.watch(
+                              jobRegistrationProvider.select(
+                                (s) => (s.parkingAvailable, s.mealProvided),
+                              ),
+                            );
+                            final notifier =
+                                ref.read(jobRegistrationProvider.notifier);
+                            return Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
+                              children: [
+                                RegisterSelectChip(
+                                  label: '주차 가능',
+                                  selected: flags.$1 == true,
+                                  onSelected: (v) => notifier.setParking(v ? true : null),
+                                ),
+                                RegisterSelectChip(
+                                  label: '식사 제공',
+                                  selected: flags.$2 == true,
+                                  onSelected: (v) => notifier.setMeal(v ? true : null),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
                         TextField(
                           controller: _descriptionController,
                           maxLines: 3,
                           decoration: const InputDecoration(
-                            labelText: '상세 설명',
-                            hintText: '작업 내용 및 특이사항을 입력해 주세요.',
+                            labelText: '현장 설명 / 조건',
+                            hintText: '예) 엘리베이터 없음, 3층 자재 운반 필요. 집합 장소는 현장 입구.',
                           ),
                           onChanged: (v) => ref
                               .read(jobRegistrationProvider.notifier)
@@ -462,7 +531,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                   label: p,
                                   selected: selected.contains(p),
                                   onSelected: (_) =>
-                                      notifier.togglePayment(p),
+                                      notifier.selectPayment(p),
                                 ),
                               )
                               .toList(),

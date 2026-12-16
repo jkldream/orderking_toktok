@@ -60,10 +60,25 @@ void main() {
     }
   });
 
-  test('기본 정렬은 근무 시작일 내림차순(최신)', () {
+  test('기본 정렬은 근무 시작일 가까운 순(오름차순)', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
+    final jobs = container.read(filteredJobsProvider);
+    for (var i = 0; i < jobs.length - 1; i++) {
+      expect(
+        jobs[i].workStartDate.isBefore(jobs[i + 1].workStartDate) ||
+            jobs[i].workStartDate.isAtSameMomentAs(jobs[i + 1].workStartDate),
+        isTrue,
+      );
+    }
+  });
+
+  test('최신순 옵션을 고르면 내림차순으로 바뀐다', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    container.read(jobSortOrderProvider.notifier).select(JobSortOrder.latest);
     final jobs = container.read(filteredJobsProvider);
     for (var i = 0; i < jobs.length - 1; i++) {
       expect(

@@ -31,6 +31,7 @@ class EmployerMonthCalendar extends StatelessWidget {
     this.onOutsidePaintTap,
     this.processPaint,
     this.titleOverride,
+    this.exceptionDays = const {},
   });
 
   final DateTime focusedMonth;
@@ -44,6 +45,9 @@ class EmployerMonthCalendar extends StatelessWidget {
   final VoidCallback? onOutsidePaintTap;
   final ProcessPaintOverlay? processPaint;
   final String? titleOverride;
+
+  /// 품수를 고친 날 (`*` + 아이콘 표시 — 스펙 1.4). dayKey = y*10000+m*100+d
+  final Set<int> exceptionDays;
 
   static const _weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -132,6 +136,7 @@ class EmployerMonthCalendar extends StatelessWidget {
                 onPaintDrag: onPaintDrag,
                 processPaint: processPaint,
                 painting: painting,
+                exceptionDays: exceptionDays,
               ),
             ),
           ],
@@ -163,6 +168,7 @@ class _WeekRow extends StatelessWidget {
     required this.painting,
     this.onPaintDrag,
     this.processPaint,
+    this.exceptionDays = const {},
   });
 
   final DateTime weekStart;
@@ -176,6 +182,7 @@ class _WeekRow extends StatelessWidget {
   final ValueChanged<DateTime>? onPaintDrag;
   final ProcessPaintOverlay? processPaint;
   final bool painting;
+  final Set<int> exceptionDays;
 
   @override
   Widget build(BuildContext context) {
@@ -211,9 +218,33 @@ class _WeekRow extends StatelessWidget {
         ? AppSpacing.xs
         : laneCount * (barHeight + barGap) + AppSpacing.xxs;
 
+    // 날짜 숫자 **아래로** 막대가 붙습니다 (막대가 숫자를 가리지 않게).
     return Column(
       children: [
         SizedBox(
+          height: dayNumberHeight,
+          child: Row(
+            children: List.generate(7, (col) {
+              final day = weekStart.add(Duration(days: col));
+              return Expanded(
+                child: _DayCell(
+                  day: day,
+                  focusedMonth: focusedMonth,
+                  selectedDate: selectedDate,
+                  textTheme: textTheme,
+                  weekdayIndex: col,
+                  onTap: () => onSelectDate(day),
+                  exceptionMarked: exceptionDays.contains(
+                    day.year * 10000 + day.month * 100 + day.day,
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+        const SizedBox(height: EmployerMonthCalendar.dayToBarGap),
+        SizedBox(
+          key: const ValueKey('week-bars'),
           height: barsHeight,
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -237,25 +268,6 @@ class _WeekRow extends StatelessWidget {
                 ],
               );
             },
-          ),
-        ),
-        const SizedBox(height: EmployerMonthCalendar.dayToBarGap),
-        SizedBox(
-          height: dayNumberHeight,
-          child: Row(
-            children: List.generate(7, (col) {
-              final day = weekStart.add(Duration(days: col));
-              return Expanded(
-                child: _DayCell(
-                  day: day,
-                  focusedMonth: focusedMonth,
-                  selectedDate: selectedDate,
-                  textTheme: textTheme,
-                  weekdayIndex: col,
-                  onTap: () => onSelectDate(day),
-                ),
-              );
-            }),
           ),
         ),
         const SizedBox(height: EmployerMonthCalendar.weekBottomGap),
@@ -464,6 +476,7 @@ class _DayCell extends StatelessWidget {
     required this.textTheme,
     required this.weekdayIndex,
     required this.onTap,
+    this.exceptionMarked = false,
   });
 
   final DateTime day;
@@ -472,6 +485,9 @@ class _DayCell extends StatelessWidget {
   final TextTheme textTheme;
   final int weekdayIndex;
   final VoidCallback onTap;
+
+  /// 품수를 고친 날 — `*` + 작은 수정 아이콘 (스펙 1.4)
+  final bool exceptionMarked;
 
   @override
   Widget build(BuildContext context) {
@@ -502,14 +518,43 @@ class _DayCell extends StatelessWidget {
                     border: Border.all(color: AppColors.divider),
                   )
                 : null),
-        child: Text(
-          '${day.day}',
-          style: textTheme.labelMedium!.copyWith(
-            color: inMonth
-                ? (selected ? AppColors.gold : weekdayColor)
-                : AppColors.textTertiary.withValues(alpha: 0.4),
-            fontWeight: selected ? FontWeight.bold : null,
-          ),
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            Text(
+              '${day.day}',
+              style: textTheme.labelMedium!.copyWith(
+                color: inMonth
+                    ? (selected ? AppColors.gold : weekdayColor)
+                    : AppColors.textTertiary.withValues(alpha: 0.4),
+                fontWeight: selected ? FontWeight.bold : null,
+              ),
+            ),
+            if (exceptionMarked)
+              Positioned(
+                right: 0,
+                top: 0,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '*',
+                      style: textTheme.labelSmall!.copyWith(
+                        height: 1,
+                        color: AppColors.warning,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Icon(
+                      Icons.edit_note,
+                      size: 10,
+                      color: AppColors.warning.withValues(alpha: 0.9),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
       ),
     );

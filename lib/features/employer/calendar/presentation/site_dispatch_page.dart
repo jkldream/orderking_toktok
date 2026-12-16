@@ -1,13 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:order_king/core/constants/app_colors.dart';
+import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
+import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
+import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/employer/calendar/application/poom_ledger_notifier.dart';
+import 'package:order_king/features/employer/job_register/presentation/widgets/register_select_chip.dart';
+import 'package:order_king/features/employer/job_register/presentation/widgets/urgent_job_sheet.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_chip.dart';
 
-/// 인력배치 전체화면 — 상단 뒤로가기만, 공정은 이 페이지에서 탭 전환
+/// 인력배치 전체화면 — 상단 뒤로가기만, 공정은 이 페이지에서 탭 전환.
+///
+/// 스펙 2.1.3:
+/// - 공정 하단에 **1차 구인(공고 중/마감) + 체결 리스트 → 2차 → 3차…**
+/// - `[추가 구인 올리기]`는 상시 가능
+/// - 체결된 기술자 줄을 누르면 날짜별 품수를 칩(0·0.5·1·1.5·2·2.5·3)으로 수정
+///   (사유 5종, 일괄 적용). 수정은 `exception_log`에 남고 달력에 `*`로 표시됩니다.
+/// - 업체 `[미출역]`/`[미출역 정정]`, `[입금 완료]`(지급 방식 5종)
 class SiteDispatchPage extends ConsumerStatefulWidget {
   const SiteDispatchPage({super.key, required this.siteId});
 
@@ -123,7 +140,7 @@ class _SiteDispatchPageState extends ConsumerState<SiteDispatchPage> {
                 child: selected == null
                     ? const SizedBox.shrink()
                     : _ProcessDispatchPanel(
-                        siteId: site.id,
+                        site: site,
                         process: selected,
                       ),
               ),
@@ -137,11 +154,11 @@ class _SiteDispatchPageState extends ConsumerState<SiteDispatchPage> {
 
 class _ProcessDispatchPanel extends ConsumerWidget {
   const _ProcessDispatchPanel({
-    required this.siteId,
+    required this.site,
     required this.process,
   });
 
-  final String siteId;
+  final EmployerSiteMock site;
   final SiteProcessMock process;
 
   @override
@@ -152,6 +169,21 @@ class _ProcessDispatchPanel extends ConsumerWidget {
       process.name,
       process.colorOverrideArgb,
     );
+    final jobs = ref.watch(jobBoardJobsProvider.notifier).forSiteTrade(
+          site.id,
+          process.name,
+        );
+    final contracts = ref
+        .watch(contractsProvider)
+        .where((c) => c.siteId == site.id && c.trade == process.name)
+        .toList();
+    final logs = ref
+        .watch(poomLedgerProvider)
+        .logs
+        .where((l) => l.siteId == site.id)
+        .take(6)
+        .toList();
+    final poom = ref.watch(poomLedgerProvider.notifier);
 
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -163,11 +195,25 @@ class _ProcessDispatchPanel extends ConsumerWidget {
             borderRadius: BorderRadius.circular(AppSpacing.xs),
             border: Border.all(color: color),
           ),
-          child: Text(
-            '${process.name} · '
-            '${process.startDate.month}/${process.startDate.day}'
-            ' ~ ${process.endDate.month}/${process.endDate.day}',
-            style: textTheme.titleSmall,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${process.name} · '
+                '${process.startDate.month}/${process.startDate.day}'
+                ' ~ ${process.endDate.month}/${process.endDate.day}'
+                ' · ${process.days}일',
+                style: textTheme.titleSmall,
+              ),
+              const SizedBox(height: AppSpacing.hairline),
+              Text(
+                '인건비 ${MoneyFormat.won(process.laborCostWon)}원'
+                ' · 자재비 ${MoneyFormat.won(process.materialCostWon)}원',
+                style: textTheme.labelSmall!.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -177,7 +223,7 @@ class _ProcessDispatchPanel extends ConsumerWidget {
           label: '기공',
           value: process.seniorHeadcount,
           onChanged: (v) => notifier.updateProcessHeadcount(
-            siteId: siteId,
+            siteId: site.id,
             processId: process.id,
             senior: v,
           ),
@@ -186,7 +232,7 @@ class _ProcessDispatchPanel extends ConsumerWidget {
           label: '준공',
           value: process.midHeadcount,
           onChanged: (v) => notifier.updateProcessHeadcount(
-            siteId: siteId,
+            siteId: site.id,
             processId: process.id,
             mid: v,
           ),
@@ -195,77 +241,574 @@ class _ProcessDispatchPanel extends ConsumerWidget {
           label: '초공',
           value: process.juniorHeadcount,
           onChanged: (v) => notifier.updateProcessHeadcount(
-            siteId: siteId,
+            siteId: site.id,
             processId: process.id,
             junior: v,
           ),
         ),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.sm),
+
+        // ── 구인 차수 — 1차 → 2차 → 3차…
+        Row(
+          children: [
+            Expanded(
+              child: Text('구인 차수', style: textTheme.titleSmall),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _openExtraRound(context, ref, site, process),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('추가 구인 올리기'),
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        if (jobs.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: AppColors.navyElevated,
+              borderRadius: AppRadii.borderMd,
+              border: Border.all(color: AppColors.divider),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '아직 구인 공고가 없습니다.',
+                  style: textTheme.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                ElevatedButton(
+                  onPressed: () =>
+                      _openExtraRound(context, ref, site, process, round: 1),
+                  child: const Text('구인공고 올리기'),
+                ),
+              ],
+            ),
+          )
+        else
+          for (final job in jobs)
+            _RoundCard(
+              job: job,
+              contracts:
+                  contracts.where((c) => c.jobId == job.id).toList(),
+              onOpenApplicants: () =>
+                  context.push('/jobs/${job.id}/applicants'),
+            ),
+
+        const SizedBox(height: AppSpacing.md),
         Text('배치된 인력', style: textTheme.titleSmall),
         const SizedBox(height: AppSpacing.xs),
-        _PlacementList(siteId: siteId, trade: process.name),
+        if (contracts.isEmpty)
+          Text(
+            '아직 배치된 인력이 없습니다.\n구인 탭에서 지원자를 채용하면 여기에 들어옵니다.',
+            style: textTheme.bodySmall,
+          )
+        else
+          for (final contract in contracts)
+            _PlacementRow(
+              contract: contract,
+              poom: poom,
+            ),
+        const SizedBox(height: AppSpacing.md),
+        Text('품수 조정 기록', style: textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.xs),
+        if (logs.isEmpty)
+          Text(
+            '수정된 품수가 없습니다. 체결된 전 기간은 1.0품으로 자동 채워집니다.',
+            style: textTheme.bodySmall,
+          )
+        else
+          for (final log in logs)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+              child: Text(
+                '${log.workerName} · '
+                '${log.day.month}/${log.day.day} · '
+                '${log.reason.label} · '
+                '${_poomLabel(log.before)}→${_poomLabel(log.after)}',
+                style: textTheme.labelSmall,
+              ),
+            ),
       ],
+    );
+  }
+
+  static String _poomLabel(double value) => value.toStringAsFixed(1);
+
+  Future<void> _openExtraRound(
+    BuildContext context,
+    WidgetRef ref,
+    EmployerSiteMock site,
+    SiteProcessMock process, {
+    int? round,
+  }) async {
+    final job = await showModalBottomSheet<JobPostingMock>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _RoundPostSheet(
+        site: site,
+        process: process,
+        round: round ??
+            ref
+                .read(jobBoardJobsProvider.notifier)
+                .nextRound(site.id, process.name),
+      ),
+    );
+    if (job == null || !context.mounted) return;
+    ref.read(jobBoardJobsProvider.notifier).addJob(job);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${job.round}차 구인 공고를 올렸습니다.')),
     );
   }
 }
 
-/// 이 공정에 배치된 인력 — 채용([ApplicationsNotifier.hire])이 만든 계약 목록.
-class _PlacementList extends ConsumerWidget {
-  const _PlacementList({required this.siteId, required this.trade});
+/// 구인 1차·2차·3차 카드 — 상태(공고 중/마감) + 체결 리스트
+class _RoundCard extends StatelessWidget {
+  const _RoundCard({
+    required this.job,
+    required this.contracts,
+    required this.onOpenApplicants,
+  });
 
-  final String siteId;
-  final String trade;
+  final JobPostingMock job;
+  final List<ContractMock> contracts;
+  final VoidCallback onOpenApplicants;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final open = job.status == JobPostStatus.open;
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppColors.navySurface,
+        borderRadius: AppRadii.borderMd,
+        border: Border.all(
+          color: open ? AppColors.info.withValues(alpha: 0.5) : AppColors.divider,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('${job.round}차 구인', style: textTheme.titleSmall),
+              ),
+              OkChip(
+                label: job.status.label,
+                color: open ? AppColors.info : AppColors.textSecondary,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            '${job.skillLevel.label} ${job.headcount}명 · '
+            '일당 ${MoneyFormat.won(job.dailyWage)}원 · '
+            '${job.paymentMethods.isEmpty ? '지급 방식 미정' : job.paymentMethods.first}',
+            style: textTheme.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '체결 ${contracts.length}명',
+                  style: textTheme.labelSmall!.copyWith(
+                    color: contracts.isEmpty
+                        ? AppColors.textTertiary
+                        : AppColors.success,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: onOpenApplicants,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                  ),
+                ),
+                child: const Text('지원자 보기'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 체결된 기술자 한 줄 — 누르면 날짜별 품수 조정 시트.
+class _PlacementRow extends ConsumerWidget {
+  const _PlacementRow({required this.contract, required this.poom});
+
+  final ContractMock contract;
+  final PoomLedgerNotifier poom;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
-    final placements = ref
-        .watch(contractsProvider)
-        .where((c) => c.siteId == siteId && c.trade == trade)
-        .toList();
+    final total = poom.totalPoom(contract);
+    final wage = poom.totalWage(contract);
 
-    if (placements.isEmpty) {
-      return Text(
-        '아직 배치된 인력이 없습니다.\n구인 탭에서 지원자를 채용하면 여기에 들어옵니다.',
-        style: textTheme.bodySmall,
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final contract in placements)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-            child: Container(
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      decoration: BoxDecoration(
+        color: AppColors.navyElevated,
+        borderRadius: BorderRadius.circular(AppSpacing.xs),
+        border: Border.all(
+          color: contract.noShow ? AppColors.error : AppColors.divider,
+        ),
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () => _openPoomSheet(context, ref),
+            child: Padding(
               padding: const EdgeInsets.all(AppSpacing.xs),
-              decoration: BoxDecoration(
-                color: AppColors.navyElevated,
-                borderRadius: BorderRadius.circular(AppSpacing.xs),
-                border: Border.all(color: AppColors.divider),
-              ),
               child: Row(
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(contract.workerName, style: textTheme.titleSmall),
                         Text(
-                          '${contract.trade} · '
-                          '${contract.startDate.month}/${contract.startDate.day}'
-                          ' ~ ${contract.endDate.month}/${contract.endDate.day}',
+                          '${contract.workerName}'
+                          '${contract.noShow ? ' · 미출역' : ''}',
+                          style: textTheme.titleSmall,
+                        ),
+                        Text(
+                          '${DateFormat('M/d').format(contract.startDate)}'
+                          ' ~ ${DateFormat('M/d').format(contract.endDate)}'
+                          ' · ${total.toStringAsFixed(1)}품'
+                          ' · ${MoneyFormat.won(wage)}원',
                           style: textTheme.bodySmall,
                         ),
                       ],
                     ),
                   ),
-                  const OkChip(label: '채용 확정'),
+                  if (contract.paymentSent)
+                    const OkChip(label: '입금 완료 전송'),
+                  Icon(
+                    Icons.edit_note,
+                    size: 20,
+                    color: AppColors.textSecondary,
+                  ),
                 ],
               ),
             ),
           ),
-      ],
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () {
+                      final next = !contract.noShow;
+                      ref
+                          .read(contractsProvider.notifier)
+                          .setNoShow(contract.id, next);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            next
+                                ? '${contract.workerName} 님을 미출역으로 기록했습니다.'
+                                : '미출역을 정정했습니다.',
+                          ),
+                        ),
+                      );
+                    },
+                    child: Text(contract.noShow ? '미출역 정정' : '미출역'),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xxs),
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => _openPaymentSheet(context, ref),
+                    child: const Text('입금 완료'),
+                  ),
+                ),
+                if (contract.noShow) ...[
+                  const SizedBox(width: AppSpacing.xxs),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () async {
+                        final job = await UrgentJobSheet.show(context);
+                        if (job == null || !context.mounted) return;
+                        ref.read(jobBoardJobsProvider.notifier).addJob(job);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('30초 급구 공고를 올렸습니다.'),
+                          ),
+                        );
+                      },
+                      child: const Text('급구 연결'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openPoomSheet(BuildContext context, WidgetRef ref) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _PoomAdjustSheet(contract: contract),
+    );
+  }
+
+  Future<void> _openPaymentSheet(BuildContext context, WidgetRef ref) async {
+    final method = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '입금 완료 · ${contract.workerName}',
+                style: Theme.of(sheetContext).textTheme.titleMedium,
+              ),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                '지급 방식을 고르면 데이터와 알림이 쌓입니다. '
+                '최종 완료는 기술자의 [입금 확인]입니다.',
+                style: Theme.of(sheetContext).textTheme.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  for (final m in Mocks.registerPaymentOptions)
+                    RegisterSelectChip(
+                      label: m,
+                      selected: false,
+                      onSelected: (_) => Navigator.pop(sheetContext, m),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (method == null || !context.mounted) return;
+    ref
+        .read(contractsProvider.notifier)
+        .markPaymentSent(contract.id, method);
+    ref.read(notificationCenterProvider.notifier).emit(
+          kind: AlertKind.paymentConfirm,
+          title: '${contract.workerName} 님 입금 완료',
+          body: '${contract.trade} · $method 지급으로 표시했습니다',
+          targetRoute: 'jobs',
+          actionLabel: '확인',
+        );
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('입금 완료로 표시했습니다 · 기술자 확인을 기다립니다')),
+    );
+  }
+}
+
+/// 날짜별 품수 조정 — 칩 7개 + 사유 5종 + 일괄 적용 (스펙 1.4)
+class _PoomAdjustSheet extends ConsumerStatefulWidget {
+  const _PoomAdjustSheet({required this.contract});
+
+  final ContractMock contract;
+
+  @override
+  ConsumerState<_PoomAdjustSheet> createState() => _PoomAdjustSheetState();
+}
+
+class _PoomAdjustSheetState extends ConsumerState<_PoomAdjustSheet> {
+  late DateTime _selectedDay = widget.contract.startDate;
+  bool _allDays = false;
+  PoomReason _reason = PoomReason.other;
+
+  List<DateTime> get _days {
+    final days = <DateTime>[];
+    final c = widget.contract;
+    final start = DateTime(c.startDate.year, c.startDate.month, c.startDate.day);
+    final end = DateTime(c.endDate.year, c.endDate.month, c.endDate.day);
+    for (var d = start; !d.isAfter(end); d = d.add(const Duration(days: 1))) {
+      days.add(d);
+    }
+    return days;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final ledger = ref.watch(poomLedgerProvider.notifier);
+    final current =
+        _allDays ? null : ledger.poomFor(widget.contract, _selectedDay);
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          MediaQuery.of(context).viewInsets.bottom + AppSpacing.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '품수 조정 · ${widget.contract.workerName}',
+              style: textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              '기술자는 조회만 하고, 업체·팀장만 고칩니다. '
+              '0.5품 단위 · 야간 연장 포함 최대 3.0품.',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                ChoiceChip(
+                  label: const Text('날짜 선택'),
+                  selected: !_allDays,
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (_) => setState(() => _allDays = false),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                ChoiceChip(
+                  label: const Text('전 기간 일괄'),
+                  selected: _allDays,
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (_) => setState(() => _allDays = true),
+                ),
+              ],
+            ),
+            if (!_allDays) ...[
+              const SizedBox(height: AppSpacing.xs),
+              SizedBox(
+                height: 36,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _days.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(width: AppSpacing.xxs),
+                  itemBuilder: (context, index) {
+                    final day = _days[index];
+                    final key = poomDayKey(day);
+                    final changed = ledger.changedDaysOf(widget.contract.id).contains(key);
+                    final selected = day == _selectedDay;
+                    return ChoiceChip(
+                      label: Text(
+                        '${day.month}/${day.day}'
+                        '${changed ? ' *' : ''}',
+                      ),
+                      selected: selected,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => setState(() => _selectedDay = day),
+                    );
+                  },
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              _allDays
+                  ? '전 기간에 적용할 품수를 고르세요'
+                  : '${_selectedDay.month}/${_selectedDay.day} 품수: '
+                      '${current?.toStringAsFixed(1)}품',
+              style: textTheme.labelMedium,
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Wrap(
+              spacing: AppSpacing.xxs,
+              runSpacing: AppSpacing.xxs,
+              children: [
+                for (final value in kPoomChips)
+                  ChoiceChip(
+                    label: Text(value.toStringAsFixed(value % 1 == 0 ? 0 : 1)),
+                    selected: current == value,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => _apply(value),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text('사유', style: textTheme.titleSmall),
+            const SizedBox(height: AppSpacing.xxs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xxs,
+              children: [
+                for (final reason in PoomReason.values)
+                  ChoiceChip(
+                    label: Text(reason.label),
+                    selected: _reason == reason,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setState(() => _reason = reason),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              '우천 0품은 휴무로 정산에서 빠지고, 공정 마감일은 밀리지 않습니다.',
+              style: textTheme.labelSmall!.copyWith(
+                color: AppColors.textTertiary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _apply(double value) {
+    final ledger = ref.read(poomLedgerProvider.notifier);
+    if (_allDays) {
+      ledger.setAll(
+        contract: widget.contract,
+        value: value,
+        reason: _reason,
+      );
+    } else {
+      ledger.setDay(
+        contract: widget.contract,
+        day: _selectedDay,
+        value: value,
+        reason: _reason,
+      );
+    }
+    final latest = ref.read(poomLedgerProvider).logs;
+    if (latest.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${latest.first.workerName} · '
+          '${latest.first.day.month}/${latest.first.day.day} · '
+          '${latest.first.reason.label} · '
+          '${latest.first.before.toStringAsFixed(1)}→'
+          '${latest.first.after.toStringAsFixed(1)}품',
+        ),
+      ),
     );
   }
 }
@@ -303,6 +846,167 @@ class _HeadcountRow extends StatelessWidget {
             icon: const Icon(Icons.add),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 추가 구인 차수 공고 — 1차·2차·3차… (인원·일당·지급 방식·개별/팀)
+class _RoundPostSheet extends StatefulWidget {
+  const _RoundPostSheet({
+    required this.site,
+    required this.process,
+    required this.round,
+  });
+
+  final EmployerSiteMock site;
+  final SiteProcessMock process;
+  final int round;
+
+  @override
+  State<_RoundPostSheet> createState() => _RoundPostSheetState();
+}
+
+class _RoundPostSheetState extends State<_RoundPostSheet> {
+  int _headcount = 1;
+  int _wageManwon = 25;
+  String _payment = Mocks.registerPaymentOptions.first;
+  bool _team = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final process = widget.process;
+    final total = process.totalHeadcount;
+    _headcount = total > 0 ? total : 1;
+    final wage = process.seniorWageWon > 0
+        ? process.seniorWageWon
+        : process.midWageWon;
+    _wageManwon = (wage / 10000).round();
+  }
+
+  void _submit() {
+    final p = widget.process;
+    final now = DateTime.now();
+    Navigator.of(context).pop(
+      JobPostingMock(
+        id: 'job-${now.millisecondsSinceEpoch}',
+        siteId: widget.site.id,
+        siteName: widget.site.siteName,
+        tradeName: p.name,
+        region: widget.site.address.isEmpty
+            ? Mocks.regionOptions.first
+            : widget.site.address,
+        skillLevel: SkillLevel.senior,
+        headcount: _headcount,
+        dailyWage: _wageManwon * 10000,
+        workStartDate: p.startDate,
+        workEndDate: p.endDate,
+        description: '${p.name} ${_headcount}명 · ${widget.round}차 구인',
+        equipmentNeeded: const [],
+        employer: Mocks.employers.first,
+        gradeRequirements: [
+          GradeRequirement(
+            skillLevel: SkillLevel.senior,
+            headcount: _headcount,
+            dailyWageWon: _wageManwon * 10000,
+          ),
+        ],
+        recruitAsTeam: _team,
+        paymentMethods: [_payment],
+        employerName: Mocks.registerEmployerPrefill.name,
+        employerPhone: Mocks.registerEmployerPrefill.phone,
+        round: widget.round,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          MediaQuery.of(context).viewInsets.bottom + AppSpacing.md,
+        ),
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Text(
+              '${widget.process.name} · ${widget.round}차 구인',
+              style: textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              '${widget.site.siteName} · '
+              '${widget.process.startDate.month}/${widget.process.startDate.day}'
+              '~${widget.process.endDate.month}/${widget.process.endDate.day}',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Text('인원', style: textTheme.titleSmall),
+                IconButton(
+                  onPressed: _headcount > 1
+                      ? () => setState(() => _headcount -= 1)
+                      : null,
+                  icon: const Icon(Icons.remove_circle_outline),
+                ),
+                Text('$_headcount명', style: textTheme.titleSmall),
+                IconButton(
+                  onPressed: () => setState(() => _headcount += 1),
+                  icon: const Icon(Icons.add_circle_outline),
+                ),
+                const Spacer(),
+                Text('일당', style: textTheme.titleSmall),
+                IconButton(
+                  onPressed:
+                      _wageManwon > 10 ? () => setState(() => _wageManwon -= 1) : null,
+                  icon: const Icon(Icons.remove_circle_outline),
+                ),
+                Text('$_wageManwon만', style: textTheme.titleSmall),
+                IconButton(
+                  onPressed: () => setState(() => _wageManwon += 1),
+                  icon: const Icon(Icons.add_circle_outline),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text('지급 방식', style: textTheme.titleSmall),
+            const SizedBox(height: AppSpacing.xxs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                for (final p in Mocks.registerPaymentOptions)
+                  RegisterSelectChip(
+                    label: p,
+                    selected: _payment == p,
+                    onSelected: (_) => setState(() => _payment = p),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              children: [
+                RegisterSelectChip(
+                  label: '팀으로 구함',
+                  selected: _team,
+                  onSelected: (v) => setState(() => _team = v),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            ElevatedButton(
+              onPressed: _submit,
+              child: Text('${widget.round}차 구인 공고 올리기'),
+            ),
+          ],
+        ),
       ),
     );
   }

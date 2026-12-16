@@ -101,6 +101,18 @@ class GradeRequirement {
   final int dailyWageWon;
 }
 
+/// 공고 상태 — 정원이 차면 자동 마감(`filled`), 근무일이 지나면 마감(`closed`).
+/// (스키마 후보: job_posts.status)
+enum JobPostStatus {
+  open('공고 중'),
+  closed('마감'),
+  filled('정원 충족');
+
+  const JobPostStatus(this.label);
+
+  final String label;
+}
+
 /// 구인공고 카드에 쓰는 목업
 class JobPostingMock {
   const JobPostingMock({
@@ -129,6 +141,13 @@ class JobPostingMock {
     this.paymentMethods = const [],
     this.employerName = '',
     this.employerPhone = '',
+    this.siteId = '',
+    this.round = 1,
+    this.status = JobPostStatus.open,
+    this.parkingAvailable,
+    this.mealProvided,
+    this.latitude,
+    this.longitude,
   });
 
   /// 공고 ID (스키마 후보: job_postings.id)
@@ -183,6 +202,94 @@ class JobPostingMock {
   /// 구인자 — 펼침 안내용 (연락처는 정책상 미노출)
   final String employerName;
   final String employerPhone;
+
+  /// 어느 현장의 공고인가 (급구 공고는 비어 있을 수 있습니다 — 스펙 1.1)
+  final String siteId;
+
+  /// 구인 차수 — 1차·2차·3차… (스펙 2.1.3)
+  final int round;
+
+  /// 공고 상태 (스펙 1.1: 정원 충족 시 자동 마감)
+  final JobPostStatus status;
+
+  /// 주차 가능 여부 — 선택 입력 (null = 안 고름)
+  final bool? parkingAvailable;
+
+  /// 식사 제공 여부 — 선택 입력 (null = 안 고름)
+  final bool? mealProvided;
+
+  /// 주소 입력 시 함께 저장하는 좌표 (스펙 2.1.4, 지금은 목업)
+  final double? latitude;
+  final double? longitude;
+
+  bool get isOpen => status == JobPostStatus.open;
+
+  JobPostingMock copyWith({
+    String? id,
+    String? siteName,
+    String? tradeName,
+    String? region,
+    String? addressDetail,
+    SkillLevel? skillLevel,
+    int? headcount,
+    int? dailyWage,
+    List<GradeRequirement>? gradeRequirements,
+    bool? recruitAsTeam,
+    DateTime? workStartDate,
+    DateTime? workEndDate,
+    String? workStartTime,
+    String? workEndTime,
+    String? description,
+    List<String>? equipmentNeeded,
+    List<String>? paymentMethods,
+    String? employerName,
+    String? employerPhone,
+    String? siteId,
+    int? round,
+    JobPostStatus? status,
+    bool? parkingAvailable,
+    bool? mealProvided,
+    bool clearParking = false,
+    bool clearMeal = false,
+    double? latitude,
+    double? longitude,
+  }) {
+    return JobPostingMock(
+      id: id ?? this.id,
+      siteName: siteName ?? this.siteName,
+      tradeName: tradeName ?? this.tradeName,
+      region: region ?? this.region,
+      addressDetail: addressDetail ?? this.addressDetail,
+      skillLevel: skillLevel ?? this.skillLevel,
+      headcount: headcount ?? this.headcount,
+      dailyWage: dailyWage ?? this.dailyWage,
+      gradeRequirements: gradeRequirements ?? this.gradeRequirements,
+      recruitAsTeam: recruitAsTeam ?? this.recruitAsTeam,
+      offerDailyWage: offerDailyWage,
+      workStartDate: workStartDate ?? this.workStartDate,
+      workEndDate: workEndDate ?? this.workEndDate,
+      workStartTime: workStartTime ?? this.workStartTime,
+      workEndTime: workEndTime ?? this.workEndTime,
+      description: description ?? this.description,
+      equipmentNeeded: equipmentNeeded ?? this.equipmentNeeded,
+      paymentMethods: paymentMethods ?? this.paymentMethods,
+      employerName: employerName ?? this.employerName,
+      employerPhone: employerPhone ?? this.employerPhone,
+      employer: employer,
+      isUrgent: isUrgent,
+      viewCount: viewCount,
+      supportCount: supportCount,
+      comments: comments,
+      siteId: siteId ?? this.siteId,
+      round: round ?? this.round,
+      status: status ?? this.status,
+      parkingAvailable:
+          clearParking ? null : (parkingAvailable ?? this.parkingAvailable),
+      mealProvided: clearMeal ? null : (mealProvided ?? this.mealProvided),
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+    );
+  }
 
   /// 등록 업체 닉네임 덩어리
   final NicknameBundleData employer;
@@ -314,6 +421,11 @@ class SiteProcessMock {
     this.seniorHeadcount = 0,
     this.midHeadcount = 0,
     this.juniorHeadcount = 0,
+    this.seniorWageWon = 250000,
+    this.midWageWon = 200000,
+    this.juniorWageWon = 150000,
+    this.materialCostWon = 0,
+    this.plannedDays = 0,
   });
 
   final String id;
@@ -327,8 +439,42 @@ class SiteProcessMock {
   final int midHeadcount;
   final int juniorHeadcount;
 
+  /// 등급별 예상 일당 (스펙 2.1.1 — 상세 설정에서 입력)
+  final int seniorWageWon;
+  final int midWageWon;
+  final int juniorWageWon;
+
+  /// 자재비 (스펙 2.1.1 — 총 공사 금액 시뮬레이션에 더함)
+  final int materialCostWon;
+
+  /// 팔레트에서 실제로 칠한 날수. 0이면 달력 기간(첫날~마지막 날)을 씁니다.
+  final int plannedDays;
+
   int get totalHeadcount =>
       seniorHeadcount + midHeadcount + juniorHeadcount;
+
+  /// 이 공정의 일수 — 칠한 날수가 있으면 그 값, 없으면 첫날~마지막 날.
+  int get days {
+    if (plannedDays > 0) return plannedDays;
+    return DateTime(endDate.year, endDate.month, endDate.day)
+            .difference(
+              DateTime(startDate.year, startDate.month, startDate.day),
+            )
+            .inDays +
+        1;
+  }
+
+  /// 일당 합계 (기공·준공·초공 인원 × 일당)
+  int get dailyLaborWon =>
+      seniorHeadcount * seniorWageWon +
+      midHeadcount * midWageWon +
+      juniorHeadcount * juniorWageWon;
+
+  /// 이 공정 인건비 = 일당 합계 × 일수
+  int get laborCostWon => dailyLaborWon * (days < 1 ? 1 : days);
+
+  /// 인건비 + 자재비
+  int get totalCostWon => laborCostWon + materialCostWon;
 
   SiteProcessMock copyWith({
     DateTime? startDate,
@@ -338,6 +484,11 @@ class SiteProcessMock {
     int? seniorHeadcount,
     int? midHeadcount,
     int? juniorHeadcount,
+    int? seniorWageWon,
+    int? midWageWon,
+    int? juniorWageWon,
+    int? materialCostWon,
+    int? plannedDays,
   }) {
     return SiteProcessMock(
       id: id,
@@ -350,8 +501,41 @@ class SiteProcessMock {
       seniorHeadcount: seniorHeadcount ?? this.seniorHeadcount,
       midHeadcount: midHeadcount ?? this.midHeadcount,
       juniorHeadcount: juniorHeadcount ?? this.juniorHeadcount,
+      seniorWageWon: seniorWageWon ?? this.seniorWageWon,
+      midWageWon: midWageWon ?? this.midWageWon,
+      juniorWageWon: juniorWageWon ?? this.juniorWageWon,
+      materialCostWon: materialCostWon ?? this.materialCostWon,
+      plannedDays: plannedDays ?? this.plannedDays,
     );
   }
+}
+
+/// 현장 일지 한 줄 (스펙 2.1.1 — `project_work_logs`, v1은 텍스트만)
+class WorkLogMock {
+  const WorkLogMock({
+    required this.id,
+    required this.siteId,
+    required this.date,
+    required this.memo,
+  });
+
+  final String id;
+  final String siteId;
+  final DateTime date;
+  final String memo;
+}
+
+/// 공종 프리셋 — 자주 쓰는 공정 구성을 저장·불러오기 (스펙 2.1.1, `trade_presets`)
+class TradePreset {
+  const TradePreset({
+    required this.id,
+    required this.name,
+    required this.trades,
+  });
+
+  final String id;
+  final String name;
+  final List<String> trades;
 }
 
 /// 업체 스케줄 현장 카드·무지개 타임라인 목업 (스키마 후보: order_projects)

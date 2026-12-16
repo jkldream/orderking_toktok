@@ -69,6 +69,111 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     return left < 0 ? 0 : left;
   }
 
+  /// 등급별 확정 인원 — 초공/준공/기공 자리를 따로 셉니다 (스펙 1.2)
+  int hiredCountForJobByGrade(String jobId, String gradeLabel) => state
+      .where((a) =>
+          a.jobId == jobId && a.status.isHired && a.techTier == gradeLabel)
+      .length;
+
+  /// 이 공고가 그 등급을 모집하고 있나. 모집하지 않는 등급이면 등급 잠금을
+  /// 걸지 않고 전체 정원으로만 봅니다 (스펙 1.2 — 등급별 체크는 모집 등급에만).
+  bool isGradeRecruited(JobPostingMock job, String gradeLabel) {
+    if (job.gradeRequirements.isEmpty) {
+      return job.skillLevel.label == gradeLabel;
+    }
+    return job.gradeRequirements
+        .any((r) => r.skillLevel.label == gradeLabel && r.headcount > 0);
+  }
+
+  /// 등급별 잔여 정원. 모집하지 않는 등급이면 전체 잔여 자리를 돌려줍니다.
+  int seatsLeftForGrade(JobPostingMock job, String gradeLabel) {
+    // 등급별 모집표가 없는 공고는 전체 정원만 봅니다.
+    if (job.gradeRequirements.isEmpty || !isGradeRecruited(job, gradeLabel)) {
+      return seatsLeftForJob(job.id);
+    }
+    final target = job.gradeRequirements
+        .where((r) => r.skillLevel.label == gradeLabel)
+        .fold<int>(0, (sum, r) => sum + r.headcount);
+    final left = target - hiredCountForJobByGrade(job.id, gradeLabel);
+    return left < 0 ? 0 : left;
+  }
+
+  /// 등급별 자리 표시 줄 — '기공 1/2 · 준공 0/1'
+  String gradeSeatSummary(JobPostingMock job) {
+    final parts = <String>[];
+    for (final r in job.effectiveGradeRequirements) {
+      if (r.headcount <= 0) continue;
+      final hired = hiredCountForJobByGrade(job.id, r.skillLevel.label);
+      parts.add('${r.skillLevel.label} $hired/${r.headcount}');
+    }
+    return parts.join(' · ');
+  }
+
+  /// 업체 — 보낸 제의 회수 (스펙 1.2). 지원 상태로 되돌리고 다시 고를 수 있게 합니다.
+  bool withdrawOffer(String applicationId) {
+    final application = byId(applicationId);
+    if (application == null || application.status != ApplicationStatus.offered) {
+      return false;
+    }
+    state = [
+      for (final a in state)
+        a.id == applicationId
+            ? a.copyWith(
+                status: ApplicationStatus.applied,
+                clearOfferSentAt: true,
+              )
+            : a,
+    ];
+    return true;
+  }
+
+  /// 인맥에게 순차 제의 — 한 명에게만 보냅니다 (스펙 1.8).
+  /// 자동 이월·만료는 없고, 업체가 [다음 순번에게]를 눌러 넘깁니다.
+  JobApplication? offerToNetwork({
+    required JobPostingMock job,
+    required String workerName,
+    required String trade,
+    required String techTier,
+    required String phone,
+    required String gradeCode,
+    int offerOrder = 1,
+  }) {
+    if (seatsLeftForJob(job.id) <= 0) return null;
+    if (state.any((a) =>
+        a.jobId == job.id &&
+        a.workerName == workerName &&
+        a.status.isOpen)) {
+      return null;
+    }
+
+    final now = _clock();
+    final application = JobApplication(
+      id: 'app-net-${now.microsecondsSinceEpoch}',
+      jobId: job.id,
+      workerName: workerName,
+      trade: trade,
+      techTier: techTier,
+      phone: phone,
+      appliedAt: now,
+      status: ApplicationStatus.offered,
+      offerSentAt: now,
+      fromNetwork: true,
+      gradeCode: gradeCode,
+      offerOrder: offerOrder,
+    );
+    state = [application, ...state];
+
+    _ref.read(notificationCenterProvider).emit(
+          kind: AlertKind.offerReceived,
+          title: '체결 요청 · ${job.siteName}',
+          body: '인맥 제안 · ${job.tradeName} · 먼저 수락하면 확정됩니다',
+          targetRoute: 'jobs',
+          targetPath: '/jobs/my-applications?jobId=${job.id}',
+          actionLabel: '체결하기',
+        );
+    return application;
+  }
+
   ApplicationStatus? statusForJob(String jobId) {
     for (final a in state) {
       if (a.jobId == jobId) return a.status;
@@ -199,7 +304,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     }
 
     // 판정은 오직 '누른 순간의 남은 자리' — 시간 조건은 없습니다.
-    if (hiredCountForJob(job.id) >= job.headcount) {
+    if (hiredCountForJob(job.id) >= job.headcount ||
+        (isGradeRecruited(job, application.techTier) &&
+            seatsLeftForGrade(job, application.techTier) <= 0)) {
       _close(application.id, ApplicationExpireReason.alreadyFilled);
 
       // 기술자에게 — 먼저 찼다는 한 줄.
@@ -266,6 +373,10 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     final job = _jobOf(application.jobId);
     if (job == null) return HireOutcome.jobMissing;
     if (hiredCountForJob(job.id) >= job.headcount) return HireOutcome.full;
+    if (isGradeRecruited(job, application.techTier) &&
+        seatsLeftForGrade(job, application.techTier) <= 0) {
+      return HireOutcome.gradeFull;
+    }
 
     _confirm(application, job, byWorker: false);
     return HireOutcome.hired;
@@ -347,6 +458,13 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
           ),
         );
 
+    // 정원이 찼으면 공고는 자동 마감 (스펙 1.1)
+    if (hiredCountForJob(job.id) >= job.headcount) {
+      _ref
+          .read(jobBoardJobsProvider.notifier)
+          .update(job.copyWith(status: JobPostStatus.filled));
+    }
+
     // 기술자에게 — 채용 확정 한 줄.
     _ref.read(notificationCenterProvider).emit(
           kind: AlertKind.applicationHired,
@@ -420,6 +538,29 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
       if (contract.id == contractId) return contract;
     }
     return null;
+  }
+
+  void update(ContractMock contract) {
+    state = [for (final c in state) c.id == contract.id ? contract : c];
+  }
+
+  /// 업체 [미출역] / [미출역 정정] (스펙 1.3)
+  void setNoShow(String contractId, bool value) {
+    final contract = byId(contractId);
+    if (contract == null) return;
+    update(contract.copyWith(noShow: value));
+  }
+
+  /// 업체 [입금 완료] — 데이터·알림만 쌓고 최종 완료는 기술자 확인 (스펙 1.4)
+  void markPaymentSent(String contractId, String method) {
+    final contract = byId(contractId);
+    if (contract == null) return;
+    update(
+      contract.copyWith(
+        paymentSentMethod: method,
+        paymentSentAt: DateTime.now(),
+      ),
+    );
   }
 
   void add(ContractMock contract) {

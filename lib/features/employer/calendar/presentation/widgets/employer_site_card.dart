@@ -8,6 +8,7 @@ import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
+import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_edit_bottom_sheet.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
@@ -606,8 +607,118 @@ class _MiniDashboard extends StatelessWidget {
               ],
             ),
           ],
+          const SizedBox(height: AppSpacing.xl),
+          // 7. 현장 일지 — 날짜별 메모 한 줄 (스펙 2.1.1)
+          _WorkLogSection(site: site, readOnly: readOnly),
         ],
       ),
+    );
+  }
+}
+
+/// 현장 일지 — 날짜별 메모 한 줄, v1은 텍스트만 (`project_work_logs`)
+class _WorkLogSection extends ConsumerStatefulWidget {
+  const _WorkLogSection({required this.site, required this.readOnly});
+
+  final EmployerSiteMock site;
+  final bool readOnly;
+
+  @override
+  ConsumerState<_WorkLogSection> createState() => _WorkLogSectionState();
+}
+
+class _WorkLogSectionState extends ConsumerState<_WorkLogSection> {
+  final _controller = TextEditingController();
+  DateTime _date = DateTime.now();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    ref.read(workLogsProvider.notifier).add(
+          siteId: widget.site.id,
+          date: _date,
+          memo: _controller.text,
+        );
+    _controller.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final logs = ref.watch(workLogsProvider);
+    final rows = logs.where((l) => l.siteId == widget.site.id).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('현장 일지', style: textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.xs),
+        if (rows.isEmpty)
+          Text(
+            '아직 적어 둔 메모가 없습니다.',
+            style: textTheme.labelSmall!.copyWith(
+              color: AppColors.textTertiary,
+            ),
+          )
+        else
+          for (final log in rows.take(5))
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+              child: Text(
+                '${DateFormat('M/d').format(log.date)} · ${log.memo}',
+                style: textTheme.labelSmall,
+              ),
+            ),
+        if (!widget.readOnly) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Row(
+            children: [
+              OutlinedButton(
+                onPressed: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: _date,
+                    firstDate: widget.site.startDate
+                        .subtract(const Duration(days: 30)),
+                    lastDate: widget.site.endDate
+                        .add(const Duration(days: 90)),
+                  );
+                  if (picked != null) setState(() => _date = picked);
+                },
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                  ),
+                ),
+                child: Text(DateFormat('M/d').format(_date)),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: TextField(
+                  controller: _controller,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: '한 줄 메모',
+                  ),
+                  onSubmitted: (_) => _add(),
+                ),
+              ),
+              IconButton(
+                onPressed: _add,
+                icon: const Icon(Icons.add_circle_outline),
+                color: AppColors.gold,
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

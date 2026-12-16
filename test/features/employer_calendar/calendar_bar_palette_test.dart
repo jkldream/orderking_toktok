@@ -1,0 +1,88 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:order_king/core/theme/app_theme.dart';
+import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/employer/calendar/presentation/employer_calendar_page.dart';
+import 'package:order_king/features/employer/calendar/presentation/widgets/employer_month_calendar.dart';
+import 'package:order_king/shared/models/ui_models.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+EmployerSiteMock site() => EmployerSiteMock(
+      id: 's-1',
+      siteName: '막대 위치 확인',
+      startDate: DateTime(2026, 12, 1),
+      endDate: DateTime(2026, 12, 31),
+      rainbowIndex: 0,
+    );
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('달력 막대는 날짜 숫자 아래에 붙는다', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          body: EmployerMonthCalendar(
+            focusedMonth: DateTime(2026, 12),
+            selectedDate: DateTime(2026, 12, 1),
+            sites: [site()],
+            onSelectDate: (_) {},
+            onShiftMonth: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final dayText = tester.getRect(find.text('1').first);
+    final bars = tester.getRect(find.byKey(const ValueKey('week-bars')).first);
+    // 막대 상자가 날짜 숫자 아래에서 시작해야 합니다 (위로 붙지 않게).
+    expect(bars.top, greaterThanOrEqualTo(dayText.bottom - 1));
+  });
+
+  testWidgets('[현장 추가] → 팔레트 칠하기 → [완료]로 현장이 만들어진다', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          home: const Scaffold(body: EmployerCalendarPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, '테스트 현장');
+    await tester.tap(find.text('추가'));
+    await tester.pumpAndSettle();
+
+    // 페이지 이동 없이 아래 영역이 팔레트로 바뀐다.
+    expect(find.textContaining('공정 팔레트'), findsOneWidget);
+    expect(find.text('완료'), findsOneWidget);
+
+    await tester.tap(find.text('목공'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('완료'));
+    await tester.pumpAndSettle();
+
+    final state = container.read(employerSitesProvider);
+    expect(state.processSession, isNull);
+    final created = state.sites.firstWhere((s) => s.siteName == '테스트 현장');
+    expect(created.processes.single.name, '목공');
+    expect(find.text('테스트 현장'), findsWidgets);
+  });
+}

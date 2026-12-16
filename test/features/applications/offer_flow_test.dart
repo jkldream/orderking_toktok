@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:order_king/app.dart';
-import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/applications/application/offer_rules.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';

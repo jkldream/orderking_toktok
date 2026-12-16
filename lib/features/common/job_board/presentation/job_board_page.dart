@@ -6,8 +6,10 @@ import 'package:order_king/core/constants/app_mode.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
+import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_providers.dart';
 import 'package:order_king/features/common/job_board/presentation/widgets/site_comment_section.dart';
+import 'package:order_king/features/employer/job_register/presentation/widgets/urgent_job_sheet.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
 import 'package:order_king/shared/widgets/job_card.dart';
@@ -26,6 +28,17 @@ class JobBoardPage extends ConsumerWidget {
 
   /// 관리자 열람용 — 필터바·지원하기·지원자 버튼을 숨깁니다.
   final bool readOnly;
+
+  /// 30초 급구 — 현장 등록 없이 바로 공고를 올립니다 (스펙 1.1)
+  Future<void> _openUrgent(BuildContext context, WidgetRef ref) async {
+    final job = await UrgentJobSheet.show(context);
+    if (job == null || !context.mounted) return;
+    ref.read(jobBoardJobsProvider.notifier).addJob(job);
+    ref.read(expandedJobIdProvider.notifier).state = job.id;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('급구 공고를 올렸습니다: ${job.siteName}')),
+    );
+  }
 
   void _apply(BuildContext context, WidgetRef ref, JobPostingMock job) {
     final outcome = ref.read(applicationsProvider.notifier).apply(job);
@@ -55,6 +68,11 @@ class JobBoardPage extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // 업체 — 30초 급구 진입 (스펙 1.1·2.2: 구인 탭 상단)
+        if (isEmployer)
+          _UrgentEntry(
+            onTap: () => _openUrgent(context, ref),
+          ),
         // 기술자 — 내가 낸 지원으로 가는 줄 (탭 구성은 그대로, 진입점만 더합니다)
         if (canApply) _MyApplicationsBar(applications: applications),
         if (!readOnly)
@@ -64,6 +82,12 @@ class JobBoardPage extends ConsumerWidget {
             regionOptions: Mocks.regionOptions,
             onChanged: (next) =>
                 ref.read(jobBoardFilterProvider.notifier).update(next),
+          ),
+        if (!readOnly)
+          _SortBar(
+            order: ref.watch(jobSortOrderProvider),
+            onChanged: (order) =>
+                ref.read(jobSortOrderProvider.notifier).select(order),
           ),
         OkSectionHeader(
           title: '구인공고 ${jobs.length}건',
@@ -113,6 +137,23 @@ class JobBoardPage extends ConsumerWidget {
                       onOpenApplicants: isEmployer
                           ? () => context.push('/jobs/${job.id}/applicants')
                           : null,
+                      onReport: readOnly
+                          ? null
+                          : (reason) {
+                              ref.read(jobReportsProvider.notifier).add(
+                                    JobReport(
+                                      jobId: job.id,
+                                      jobTitle: job.siteName,
+                                      reason: reason,
+                                      reportedAt: DateTime.now(),
+                                    ),
+                                  );
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('신고가 접수되었습니다 · $reason'),
+                                ),
+                              );
+                            },
                       // 관리자 읽기 전용에서는 '현장 한마디' 입력도 숨긴다.
                       afterApply: expanded && !readOnly
                           ? SiteCommentSection(jobId: job.id)
@@ -164,6 +205,99 @@ class JobBoardPage extends ConsumerWidget {
       icon: Icons.post_add_rounded,
       actionLabel: '구인글 쓰기',
       onAction: () => context.push('/jobs/register'),
+    );
+  }
+}
+
+/// 업체 구인 탭 맨 위 — 30초 급구 진입.
+class _UrgentEntry extends StatelessWidget {
+  const _UrgentEntry({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        0,
+      ),
+      child: Material(
+        color: AppColors.gold.withValues(alpha: 0.14),
+        borderRadius: AppRadii.borderMd,
+        child: InkWell(
+          borderRadius: AppRadii.borderMd,
+          onTap: onTap,
+          child: Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            decoration: BoxDecoration(
+              borderRadius: AppRadii.borderMd,
+              border: Border.all(color: AppColors.gold.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.bolt_rounded, color: AppColors.gold, size: 22),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('30초 급구', style: textTheme.titleSmall),
+                      Text(
+                        '현장 세팅 없이 바로 사람 부르기',
+                        style: textTheme.labelSmall,
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textSecondary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 정렬 — 기본은 근무 시작일 가까운 순, 최신순은 옵션 (스펙 1.1)
+class _SortBar extends StatelessWidget {
+  const _SortBar({required this.order, required this.onChanged});
+
+  final JobSortOrder order;
+  final ValueChanged<JobSortOrder> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xxs,
+        AppSpacing.md,
+        0,
+      ),
+      child: Row(
+        children: [
+          for (final value in JobSortOrder.values)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.xs),
+              child: ChoiceChip(
+                label: Text(value.label),
+                selected: order == value,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => onChanged(value),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
