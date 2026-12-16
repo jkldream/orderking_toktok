@@ -76,6 +76,34 @@ void main() {
     expect(updated.paymentSentMethod, '당일');
   });
 
+  test('저장된 공정의 일당·자재비를 고치면 인건비가 다시 계산된다', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final notifier = container.read(employerSitesProvider.notifier);
+    final site = container
+        .read(employerSitesProvider)
+        .sites
+        .firstWhere((s) => s.processes.isNotEmpty);
+    final process = site.processes.first;
+    final before = process.laborCostWon;
+
+    notifier.updateProcessCosts(
+      siteId: site.id,
+      processId: process.id,
+      seniorWageWon: 300000,
+      materialCostWon: 1000000,
+    );
+
+    final after = container
+        .read(employerSitesProvider)
+        .siteById(site.id)!
+        .processes
+        .firstWhere((p) => p.id == process.id);
+    expect(after.seniorWageWon, 300000);
+    expect(after.materialCostWon, 1000000);
+    expect(after.laborCostWon, isNot(before));
+  });
+
   test('지급 방식 5종 — 당일/익일/마감 후/주급/월말', () {
     expect(
       Mocks.registerPaymentOptions,

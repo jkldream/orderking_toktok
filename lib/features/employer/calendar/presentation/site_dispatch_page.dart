@@ -206,12 +206,29 @@ class _ProcessDispatchPanel extends ConsumerWidget {
                 style: textTheme.titleSmall,
               ),
               const SizedBox(height: AppSpacing.hairline),
-              Text(
-                '인건비 ${MoneyFormat.won(process.laborCostWon)}원'
-                ' · 자재비 ${MoneyFormat.won(process.materialCostWon)}원',
-                style: textTheme.labelSmall!.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '인건비 ${MoneyFormat.won(process.laborCostWon)}원'
+                      ' · 자재비 ${MoneyFormat.won(process.materialCostWon)}원',
+                      style: textTheme.labelSmall!.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => _openCostSheet(context, ref),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                      ),
+                    ),
+                    child: const Text('일당·자재비'),
+                  ),
+                ],
               ),
             ],
           ),
@@ -339,6 +356,28 @@ class _ProcessDispatchPanel extends ConsumerWidget {
   }
 
   static String _poomLabel(double value) => value.toStringAsFixed(1);
+
+  /// 저장된 공정의 등급별 일당·자재비 수정 (스펙 2.1.1 상세 설정)
+  Future<void> _openCostSheet(BuildContext context, WidgetRef ref) async {
+    final result = await showModalBottomSheet<List<int>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _ProcessCostSheet(process: process),
+    );
+    if (result == null || !context.mounted) return;
+    ref.read(employerSitesProvider.notifier).updateProcessCosts(
+          siteId: site.id,
+          processId: process.id,
+          seniorWageWon: result[0],
+          midWageWon: result[1],
+          juniorWageWon: result[2],
+          materialCostWon: result[3],
+        );
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('일당·자재비를 저장했습니다.')),
+    );
+  }
 
   Future<void> _openExtraRound(
     BuildContext context,
@@ -807,6 +846,111 @@ class _PoomAdjustSheetState extends ConsumerState<_PoomAdjustSheet> {
           '${latest.first.reason.label} · '
           '${latest.first.before.toStringAsFixed(1)}→'
           '${latest.first.after.toStringAsFixed(1)}품',
+        ),
+      ),
+    );
+  }
+}
+
+class _ProcessCostSheet extends StatefulWidget {
+  const _ProcessCostSheet({required this.process});
+
+  final SiteProcessMock process;
+
+  @override
+  State<_ProcessCostSheet> createState() => _ProcessCostSheetState();
+}
+
+class _ProcessCostSheetState extends State<_ProcessCostSheet> {
+  late final _senior = TextEditingController(
+    text: '${(widget.process.seniorWageWon / 10000).round()}',
+  );
+  late final _mid = TextEditingController(
+    text: '${(widget.process.midWageWon / 10000).round()}',
+  );
+  late final _junior = TextEditingController(
+    text: '${(widget.process.juniorWageWon / 10000).round()}',
+  );
+  late final _material = TextEditingController(
+    text: '${(widget.process.materialCostWon / 10000).round()}',
+  );
+
+  @override
+  void dispose() {
+    _senior.dispose();
+    _mid.dispose();
+    _junior.dispose();
+    _material.dispose();
+    super.dispose();
+  }
+
+  int _won(TextEditingController c) =>
+      (int.tryParse(c.text.trim()) ?? 0) * 10000;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          MediaQuery.of(context).viewInsets.bottom + AppSpacing.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${widget.process.name} · 일당·자재비',
+              style: textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              '예상 일당은 만원 단위입니다. 여기 숫자로 인건비·총 공사 금액이 다시 계산됩니다.',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            _CostField(label: '기공 일당', controller: _senior),
+            _CostField(label: '준공 일당', controller: _mid),
+            _CostField(label: '초공 일당', controller: _junior),
+            _CostField(label: '자재비', controller: _material),
+            const SizedBox(height: AppSpacing.md),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, [
+                _won(_senior),
+                _won(_mid),
+                _won(_junior),
+                _won(_material),
+              ]),
+              child: const Text('저장'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CostField extends StatelessWidget {
+  const _CostField({required this.label, required this.controller});
+
+  final String label;
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: TextField(
+        controller: controller,
+        keyboardType: TextInputType.number,
+        textAlign: TextAlign.end,
+        decoration: InputDecoration(
+          isDense: true,
+          labelText: label,
+          suffixText: '만원',
         ),
       ),
     );

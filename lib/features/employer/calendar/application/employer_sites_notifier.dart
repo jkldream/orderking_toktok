@@ -800,6 +800,33 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     );
   }
 
+  /// 저장된 공정의 등급별 일당·자재비 수정 — 시뮬레이션 숫자를 나중에 고칩니다.
+  void updateProcessCosts({
+    required String siteId,
+    required String processId,
+    int? seniorWageWon,
+    int? midWageWon,
+    int? juniorWageWon,
+    int? materialCostWon,
+  }) {
+    state = state.copyWith(
+      sites: state.sites.map((site) {
+        if (site.id != siteId) return site;
+        return site.copyWith(
+          processes: site.processes.map((p) {
+            if (p.id != processId) return p;
+            return p.copyWith(
+              seniorWageWon: seniorWageWon,
+              midWageWon: midWageWon,
+              juniorWageWon: juniorWageWon,
+              materialCostWon: materialCostWon,
+            );
+          }).toList(),
+        );
+      }).toList(),
+    );
+  }
+
   void updateProcessHeadcount({
     required String siteId,
     required String processId,
