@@ -507,6 +507,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                       s.estimatedTotalWon,
                       s.workDays,
                       s.canSubmit,
+                      s.missingLabels,
                     ),
                   ),
                 );
@@ -529,6 +530,17 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: AppSpacing.sm),
+                      if (summary.$5.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+                          child: Text(
+                            '등록하려면: ${summary.$5.join(' · ')}',
+                            textAlign: TextAlign.center,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: AppColors.warning,
+                            ),
+                          ),
+                        ),
                       ElevatedButton(
                         onPressed: summary.$4 ? _submit : null,
                         child: const Text('구인 공고 등록하기'),

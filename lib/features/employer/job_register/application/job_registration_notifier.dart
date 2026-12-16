@@ -109,15 +109,23 @@ class JobRegistrationState {
     return total;
   }
 
-  bool get canSubmit {
-    if (siteName.trim().isEmpty) return false;
-    if (tradeName == null || tradeName!.isEmpty) return false;
-    if (region.isEmpty) return false;
-    if (totalHeadcount <= 0) return false;
-    if (workStartDate == null || workEndDate == null) return false;
-    if (workEndDate!.isBefore(workStartDate!)) return false;
-    if (descriptionHasPhone) return false;
-    return true;
+  bool get canSubmit => missingLabels.isEmpty;
+
+  /// 등록을 막고 있는 필수 항목 — 화면 아래 단추 옆에 그대로 보여 줍니다.
+  /// (단추만 회색으로 두면 무엇을 채워야 하는지 알 수 없습니다)
+  List<String> get missingLabels {
+    final missing = <String>[];
+    if (siteName.trim().isEmpty) missing.add('현장명');
+    if (tradeName == null || tradeName!.isEmpty) missing.add('공종');
+    if (region.isEmpty) missing.add('현장 위치');
+    if (totalHeadcount <= 0) missing.add('모집 인원');
+    if (workStartDate == null || workEndDate == null) {
+      missing.add('근무 일정');
+    } else if (workEndDate!.isBefore(workStartDate!)) {
+      missing.add('근무 일정(끝나는 날이 시작일보다 빠릅니다)');
+    }
+    if (descriptionHasPhone) missing.add('상세 설명의 전화번호');
+    return missing;
   }
 
   String get summaryRecruitLabel {
