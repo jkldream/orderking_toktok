@@ -127,7 +127,15 @@ abstract final class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: p.gold,
           disabledForegroundColor: p.disabledText,
-          side: BorderSide(color: p.gold),
+          // 테두리도 상태를 따라갑니다. 금색으로 고정하면 누를 수 없는 단추가
+          // 누를 수 있는 것처럼 보입니다. (지원자 관리의 '제안' 등)
+          side: WidgetStateBorderSide.resolveWith(
+            (states) => BorderSide(
+              color: states.contains(WidgetState.disabled)
+                  ? p.disabled
+                  : p.gold,
+            ),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: AppRadii.borderSm),
           textStyle: baseText.labelLarge,

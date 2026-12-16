@@ -191,7 +191,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                         TextField(
                           controller: _siteController,
                           decoration: const InputDecoration(
-                            labelText: '현장명(공고 타이틀)',
+                            labelText: '현장명(공고 제목)',
                             hintText: '예) 강남구 역삼동 아파트 인테리어 목공 공사',
                           ),
                           onChanged: (v) => ref
