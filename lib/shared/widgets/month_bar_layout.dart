@@ -11,6 +11,9 @@ abstract final class MonthCalendarMetrics {
   /// 현장 타임라인 막대 높이 — 7월 8px의 절반
   static const barHeight = 4.0;
 
+  /// 타 공정 얇은 바 높이
+  static const thinBarHeight = 2.0;
+
   /// 레인 사이 틈
   static const barGap = AppSpacing.hairline;
 

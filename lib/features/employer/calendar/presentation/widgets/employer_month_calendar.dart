@@ -222,6 +222,40 @@ class _WeekRow extends StatelessWidget {
         ? AppSpacing.xs
         : laneCount * (barHeight + barGap) + AppSpacing.xxs;
 
+    // 타 공정 일정 — 현장 막대 아래에 얇은 바로 겹쳐 보여 줍니다 (스펙 2.1.1).
+    final processRuns = <MonthBarRun>[];
+    final processColors = <String, Color>{};
+    for (final site in sites) {
+      for (var i = 0; i < site.processes.length; i++) {
+        final process = site.processes[i];
+        final id = '${site.id}-${process.id}';
+        processColors[id] = SiteColorPalette.forProcess(
+          process.name,
+          orderIndex: i,
+          colorOverrideArgb: process.colorOverrideArgb,
+        );
+        processRuns.add(
+          MonthBarRun(
+            id: id,
+            start: process.startDate,
+            end: process.endDate,
+            color: processColors[id]!,
+          ),
+        );
+      }
+    }
+    final processSegments = layoutWeekBarSegments(
+      weekStart: weekStart,
+      runs: processRuns,
+    );
+    final processLanes = processSegments.isEmpty
+        ? 0
+        : processSegments
+                .map((e) => e.lane)
+                .reduce((a, b) => a > b ? a : b) +
+            1;
+    final processBarsHeight = processLanes * (MonthCalendarMetrics.thinBarHeight + barGap);
+
     // 날짜 숫자 **아래로** 막대가 붙습니다 (막대가 숫자를 가리지 않게).
     return Column(
       children: [
@@ -274,6 +308,34 @@ class _WeekRow extends StatelessWidget {
             },
           ),
         ),
+        if (processSegments.isNotEmpty)
+          SizedBox(
+            height: processBarsHeight,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final cellW = constraints.maxWidth / 7;
+                return Stack(
+                  children: [
+                    for (final seg in processSegments)
+                      Positioned(
+                        left: seg.startCol * cellW + AppSpacing.hairline,
+                        width: (seg.endCol - seg.startCol + 1) * cellW -
+                            AppSpacing.hairline * 2,
+                        top: seg.lane *
+                            (MonthCalendarMetrics.thinBarHeight + barGap),
+                        height: MonthCalendarMetrics.thinBarHeight,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: seg.color,
+                            borderRadius: BorderRadius.zero,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
         const SizedBox(height: EmployerMonthCalendar.weekBottomGap),
       ],
     );
