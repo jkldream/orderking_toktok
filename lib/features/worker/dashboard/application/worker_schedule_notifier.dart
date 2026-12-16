@@ -34,18 +34,19 @@ class WorkerScheduleState {
 
   /// 보고 있는 달의 출역 — 날짜 순으로 정렬
   List<WorkerShiftMock> get monthShifts {
-    final list = shifts
-        .where(
-          (s) =>
-              s.date.year == focusedMonth.year &&
-              s.date.month == focusedMonth.month,
-        )
-        .toList()
-      ..sort((a, b) {
-        final byDay = a.date.compareTo(b.date);
-        if (byDay != 0) return byDay;
-        return a.id.compareTo(b.id);
-      });
+    final list =
+        shifts
+            .where(
+              (s) =>
+                  s.date.year == focusedMonth.year &&
+                  s.date.month == focusedMonth.month,
+            )
+            .toList()
+          ..sort((a, b) {
+            final byDay = a.date.compareTo(b.date);
+            if (byDay != 0) return byDay;
+            return a.id.compareTo(b.id);
+          });
     return list;
   }
 
@@ -75,12 +76,10 @@ class WorkerScheduleState {
   int get monthDayCount => monthDays.length;
 
   /// 이번 달 품수 합계
-  double get monthPoom =>
-      monthShifts.fold<double>(0, (sum, s) => sum + s.poom);
+  double get monthPoom => monthShifts.fold<double>(0, (sum, s) => sum + s.poom);
 
   /// 이번 달 노임 합계
-  int get monthAmount =>
-      monthShifts.fold<int>(0, (sum, s) => sum + s.amount);
+  int get monthAmount => monthShifts.fold<int>(0, (sum, s) => sum + s.amount);
 
   /// 입금 확인 완료 — 날짜 수와 금액
   int get paidDayCount {
@@ -93,9 +92,8 @@ class WorkerScheduleState {
     return keys.length;
   }
 
-  int get paidAmount => monthShifts
-      .where((s) => s.paid)
-      .fold<int>(0, (sum, s) => sum + s.amount);
+  int get paidAmount =>
+      monthShifts.where((s) => s.paid).fold<int>(0, (sum, s) => sum + s.amount);
 
   /// 체결 예정 — 날짜 수와 금액
   int get upcomingDayCount => monthDayCount - paidDayCount;
@@ -123,15 +121,15 @@ class WorkerScheduleState {
 
 class WorkerScheduleNotifier extends StateNotifier<WorkerScheduleState> {
   WorkerScheduleNotifier(this._ref, {List<WorkerShiftMock>? initialShifts})
-      : super(
-          WorkerScheduleState(
-            shifts: List<WorkerShiftMock>.unmodifiable(
-              initialShifts ?? const <WorkerShiftMock>[],
-            ),
-            focusedMonth: DateTime(DateTime.now().year, DateTime.now().month),
-            selectedDate: _dateOnly(DateTime.now()),
+    : super(
+        WorkerScheduleState(
+          shifts: List<WorkerShiftMock>.unmodifiable(
+            initialShifts ?? const <WorkerShiftMock>[],
           ),
-        ) {
+          focusedMonth: DateTime(DateTime.now().year, DateTime.now().month),
+          selectedDate: _dateOnly(DateTime.now()),
+        ),
+      ) {
     if (initialShifts == null) rebuild();
   }
 
@@ -140,8 +138,13 @@ class WorkerScheduleNotifier extends StateNotifier<WorkerScheduleState> {
   /// 계약이 바뀌면(채용·입금 확인) 출역을 다시 만듭니다.
   /// 현장 이름·색과 공고(업체명)도 함께 봅니다.
   void rebuild() {
+    // 업체 현장 배치 목업(다른 기술자들)은 내 출역이 아닙니다.
+    final myContracts = _ref
+        .read(contractsProvider)
+        .where((c) => !c.isMockPlacement)
+        .toList();
     final shifts = buildWorkerShifts(
-      contracts: _ref.read(contractsProvider),
+      contracts: myContracts,
       sites: _ref.read(employerSitesProvider).sites,
       jobs: _ref.read(jobBoardJobsProvider),
     );
@@ -183,13 +186,13 @@ class WorkerScheduleNotifier extends StateNotifier<WorkerScheduleState> {
 
 final workerScheduleProvider =
     StateNotifierProvider<WorkerScheduleNotifier, WorkerScheduleState>((ref) {
-  final notifier = WorkerScheduleNotifier(ref);
+      final notifier = WorkerScheduleNotifier(ref);
 
-  // 계약·현장·공고가 바뀌면 출역을 다시 만듭니다.
-  // (채용 → 달력에 막대, 현장 색 변경 → 막대 색, 입금 확인 → 점이 체크로)
-  ref.listen(contractsProvider, (_, _) => notifier.rebuild());
-  ref.listen(employerSitesProvider, (_, _) => notifier.rebuild());
-  ref.listen(jobBoardJobsProvider, (_, _) => notifier.rebuild());
+      // 계약·현장·공고가 바뀌면 출역을 다시 만듭니다.
+      // (채용 → 달력에 막대, 현장 색 변경 → 막대 색, 입금 확인 → 점이 체크로)
+      ref.listen(contractsProvider, (_, _) => notifier.rebuild());
+      ref.listen(employerSitesProvider, (_, _) => notifier.rebuild());
+      ref.listen(jobBoardJobsProvider, (_, _) => notifier.rebuild());
 
-  return notifier;
-});
+      return notifier;
+    });

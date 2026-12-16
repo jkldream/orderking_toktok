@@ -47,7 +47,8 @@ class EmployerSiteCard extends ConsumerWidget {
     required String address,
     required String clientName,
     required String clientPhone,
-  }) onUpdate;
+  })
+  onUpdate;
   final ValueChanged<int> onColorChange;
   final VoidCallback onDelete;
 
@@ -67,19 +68,20 @@ class EmployerSiteCard extends ConsumerWidget {
       builder: (sheetContext) {
         return SiteEditBottomSheet(
           site: site,
-          onSave: ({
-            required siteName,
-            required address,
-            required clientName,
-            required clientPhone,
-          }) {
-            onUpdate(
-              siteName: siteName,
-              address: address,
-              clientName: clientName,
-              clientPhone: clientPhone,
-            );
-          },
+          onSave:
+              ({
+                required siteName,
+                required address,
+                required clientName,
+                required clientPhone,
+              }) {
+                onUpdate(
+                  siteName: siteName,
+                  address: address,
+                  clientName: clientName,
+                  clientPhone: clientPhone,
+                );
+              },
           onColorChange: onColorChange,
           onRequestDelete: () {
             Navigator.of(sheetContext).pop();
@@ -115,8 +117,26 @@ class EmployerSiteCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
-    final placements =
-        ref.watch(contractsProvider).where((c) => c.siteId == site.id).toList();
+    final placements = ref
+        .watch(contractsProvider)
+        .where((c) => c.siteId == site.id)
+        .toList();
+
+    // '오늘 투입'도 인력배치 화면과 **같은 계약**(contractsProvider)에서 셉니다.
+    // — 현장의 정적 목업 숫자가 아니라 실제 배치된 인력 중 오늘 나오는 사람.
+    final today = DateTime.now();
+    final todayPlacements = placements
+        .where(
+          (c) =>
+              !c.noShow &&
+              c.days.any(
+                (d) =>
+                    d.year == today.year &&
+                    d.month == today.month &&
+                    d.day == today.day,
+              ),
+        )
+        .toList();
 
     // 구인 — 누를 곳이 있는 칩만 그립니다.
     // '지원자 N명 대기'는 그 현장 공고의 **아직 정리되지 않은 지원**(지원·제안 보냄) 수입니다.
@@ -124,9 +144,9 @@ class EmployerSiteCard extends ConsumerWidget {
     final waiting = job == null
         ? 0
         : ref
-            .watch(applicationsProvider)
-            .where((a) => a.jobId == job.id && a.status.isOpen)
-            .length;
+              .watch(applicationsProvider)
+              .where((a) => a.jobId == job.id && a.status.isOpen)
+              .length;
     final onOpenApplicants = readOnly || job == null || waiting <= 0
         ? null
         : () => context.push('/jobs/${job.id}/applicants');
@@ -157,10 +177,7 @@ class EmployerSiteCard extends ConsumerWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        site.siteName,
-                        style: textTheme.titleSmall,
-                      ),
+                      child: Text(site.siteName, style: textTheme.titleSmall),
                     ),
                     GestureDetector(
                       onTap: readOnly ? null : () => _openEditSheet(context),
@@ -220,6 +237,7 @@ class EmployerSiteCard extends ConsumerWidget {
                           onOpenApplicants: onOpenApplicants,
                           onOpenContacts: onOpenContacts,
                           waitingApplicants: waiting,
+                          todayPlacements: todayPlacements,
                           wonFormat: _won,
                         )
                       : const SizedBox.shrink(),
@@ -267,6 +285,7 @@ class _MiniDashboard extends StatelessWidget {
     required this.onDispatch,
     required this.wonFormat,
     required this.waitingApplicants,
+    this.todayPlacements = const [],
     this.onRequestPayment,
     this.onOpenApplicants,
     this.onOpenContacts,
@@ -282,6 +301,9 @@ class _MiniDashboard extends StatelessWidget {
   /// 그 현장 공고의 대기 지원자 수 — 0이면 칩을 그리지 않습니다.
   final int waitingApplicants;
 
+  /// 오늘 이 현장에 배치된 계약(인력) — '오늘 투입' 숫자의 유일한 재료.
+  final List<ContractMock> todayPlacements;
+
   /// '지원자 N명 대기' → 지원자 관리 · '인맥 N명 수락' → 인맥 탭 (없으면 칩 숨김)
   final VoidCallback? onOpenApplicants;
   final VoidCallback? onOpenContacts;
@@ -294,13 +316,23 @@ class _MiniDashboard extends StatelessWidget {
         ? 0.0
         : (site.spentWon / site.budgetWon).clamp(0.0, 1.0);
     final todayLabel = DateFormat('MM.dd').format(DateTime.now());
-    final inProgress = site.headcountToday > 0;
-    final trade = site.activeTrade.isEmpty ? '-' : site.activeTrade;
-    final headLine = [
-      '기공 ${site.seniorActual}',
-      '준공 ${site.midActual}',
-      if (site.juniorActual > 0) '초공 ${site.juniorActual}',
-    ].join(' · ');
+    final inProgress = todayPlacements.isNotEmpty;
+    final trade = todayPlacements.isNotEmpty
+        ? todayPlacements.first.trade
+        : (site.activeTrade.isEmpty ? '-' : site.activeTrade);
+    final seniorToday = todayPlacements.where((c) => c.techTier == '기공').length;
+    final midToday = todayPlacements.where((c) => c.techTier == '준공').length;
+    final juniorToday = todayPlacements.where((c) => c.techTier == '초공').length;
+    final unknownToday = todayPlacements
+        .where((c) => !const {'기공', '준공', '초공'}.contains(c.techTier))
+        .length;
+    final headParts = [
+      if (seniorToday > 0) '기공 $seniorToday',
+      if (midToday > 0) '준공 $midToday',
+      if (juniorToday > 0) '초공 $juniorToday',
+      if (unknownToday > 0) '기술자 $unknownToday',
+    ];
+    final headLine = headParts.isEmpty ? '투입 없음' : headParts.join(' · ');
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -310,25 +342,28 @@ class _MiniDashboard extends StatelessWidget {
           const Divider(),
           const SizedBox(height: AppSpacing.sm),
           // 1. 액션 — 관리자 열람에서는 버튼을 숨긴다.
-          if (!readOnly) Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: onAddProcess,
-                  child: const Text('+ 공정 스케줄'),
+          if (!readOnly)
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: onAddProcess,
+                    child: const Text('+ 공정 스케줄'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: site.hasProcesses ? onDispatch : null,
-                  child: const Text('인력배치'),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: site.hasProcesses ? onDispatch : null,
+                    child: const Text('인력배치'),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           // 입금 확인을 기다리는 현장 — 기술자에게 확인을 요청하는 자리.
-          if (!readOnly && site.awaitingPayment && onRequestPayment != null) ...[
+          if (!readOnly &&
+              site.awaitingPayment &&
+              onRequestPayment != null) ...[
             const SizedBox(height: AppSpacing.xs),
             OutlinedButton.icon(
               onPressed: onRequestPayment,
@@ -478,8 +513,10 @@ class _MiniDashboard extends StatelessWidget {
                           '${s.trade} ${s.percent}%',
                           style: textTheme.labelSmall,
                         ),
-                      if (site.topTradeShares
-                              .fold<int>(0, (a, e) => a + e.percent) <
+                      if (site.topTradeShares.fold<int>(
+                            0,
+                            (a, e) => a + e.percent,
+                          ) <
                           100)
                         Text(
                           '기타 ${100 - site.topTradeShares.fold<int>(0, (a, e) => a + e.percent)}%',
@@ -496,10 +533,7 @@ class _MiniDashboard extends StatelessWidget {
           if (site.hasProcesses) ...[
             const SizedBox(height: AppSpacing.xl),
             // 4. 공정 일정표
-            Text(
-              '공정 일정표 · ${site.totalDays}일',
-              style: textTheme.titleSmall,
-            ),
+            Text('공정 일정표 · ${site.totalDays}일', style: textTheme.titleSmall),
             const SizedBox(height: AppSpacing.xs),
             _ProcessGantt(site: site),
             const SizedBox(height: AppSpacing.xs),
@@ -566,8 +600,9 @@ class _MiniDashboard extends StatelessWidget {
                       'process-confirm-${site.processes[i].name}',
                     ),
                     name: site.processes[i].name,
-                    confirmed: site.confirmedProcessNames
-                        .contains(site.processes[i].name),
+                    confirmed: site.confirmedProcessNames.contains(
+                      site.processes[i].name,
+                    ),
                     color: SiteColorPalette.forProcess(
                       site.processes[i].name,
                       orderIndex: i,
@@ -638,11 +673,9 @@ class _WorkLogSectionState extends ConsumerState<_WorkLogSection> {
   }
 
   void _add() {
-    ref.read(workLogsProvider.notifier).add(
-          siteId: widget.site.id,
-          date: _date,
-          memo: _controller.text,
-        );
+    ref
+        .read(workLogsProvider.notifier)
+        .add(siteId: widget.site.id, date: _date, memo: _controller.text);
     _controller.clear();
   }
 
@@ -683,10 +716,10 @@ class _WorkLogSectionState extends ConsumerState<_WorkLogSection> {
                   final picked = await showDatePicker(
                     context: context,
                     initialDate: _date,
-                    firstDate: widget.site.startDate
-                        .subtract(const Duration(days: 30)),
-                    lastDate: widget.site.endDate
-                        .add(const Duration(days: 90)),
+                    firstDate: widget.site.startDate.subtract(
+                      const Duration(days: 30),
+                    ),
+                    lastDate: widget.site.endDate.add(const Duration(days: 90)),
                   );
                   if (picked != null) setState(() => _date = picked);
                 },
@@ -909,9 +942,7 @@ class _ProcessConfirmChip extends StatelessWidget {
             ? color.withValues(alpha: 0.25)
             : AppColors.chipBackground,
         borderRadius: AppRadii.borderSm,
-        border: Border.all(
-          color: confirmed ? color : AppColors.divider,
-        ),
+        border: Border.all(color: confirmed ? color : AppColors.divider),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -964,9 +995,7 @@ class _ShareStackBar extends StatelessWidget {
               if (s.percent > 0)
                 Expanded(
                   flex: s.percent,
-                  child: ColoredBox(
-                    color: AppColors.colorForProcess(s.trade),
-                  ),
+                  child: ColoredBox(color: AppColors.colorForProcess(s.trade)),
                 ),
             if (other > 0)
               Expanded(

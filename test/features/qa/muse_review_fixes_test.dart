@@ -1,0 +1,710 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:order_king/app.dart';
+import 'package:order_king/core/theme/app_theme.dart';
+import 'package:order_king/features/common/applications/application/applications_notifier.dart';
+import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
+import 'package:order_king/features/common/job_board/application/job_board_providers.dart';
+import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/employer/calendar/presentation/site_dispatch_page.dart';
+import 'package:order_king/features/employer/calendar/presentation/widgets/employer_site_card.dart';
+import 'package:order_king/features/employer/job_manage/presentation/applicant_management_page.dart';
+import 'package:order_king/features/employer/job_register/application/job_registration_notifier.dart';
+import 'package:order_king/features/employer/job_register/presentation/job_registration_page.dart';
+import 'package:order_king/features/worker/dashboard/application/worker_schedule_notifier.dart';
+import 'package:order_king/shared/models/ui_models.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 구름이(Muse) 모바일 검수에서 나온 중요 버그 5건의 회귀 테스트.
+///
+/// 1. 차수 상태 불일치 — 공고를 올리면 인력배치 구인 차수가 즉시 갱신
+/// 2. 품수 조정 — 칩·사유를 누르면 시트 안 선택 표시·미리보기가 즉시 변경
+/// 3. 시뮬레이션 숫자 — 팔레트 합계 = 공정별 합 = 저장된 현장 예산/인력배치 금액
+/// 4. 인맥 제안 — 기술자 수락 전에는 채용 불가, [제의 회수]만
+/// 5. 신고 — 사유 선택만으로 바로 접수되지 않고 확인 다이얼로그를 거침
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({
+      'ok_start_passed': true,
+      'ok_first_run_guide_seen': true,
+    });
+  });
+
+  Future<ProviderContainer> pumpPage(
+    WidgetTester tester,
+    Widget page, {
+    Size size = const Size(800, 1400),
+    ProviderContainer? container,
+  }) async {
+    final scope = container ?? ProviderContainer();
+    if (container == null) addTearDown(scope.dispose);
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: scope,
+        child: MaterialApp(theme: AppTheme.dark, home: page),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return scope;
+  }
+
+  // ── 1. 차수 상태 불일치 ─────────────────────────────────────────────
+  group('1. 구인 차수 상태 동기화', () {
+    testWidgets('인력배치에서 공고를 올리면 곧바로 1차 구인 · 공고 중으로 바뀐다', (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final site = container
+          .read(employerSitesProvider)
+          .sites
+          .firstWhere((s) => s.processes.isNotEmpty);
+      final process = site.processes.first;
+
+      await pumpPage(
+        tester,
+        SiteDispatchPage(siteId: site.id),
+        container: container,
+      );
+
+      expect(find.text('아직 구인 공고가 없습니다.'), findsOneWidget);
+
+      await tester.tap(find.text('구인공고 올리기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1차 구인 공고 올리기'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('아직 구인 공고가 없습니다.'), findsNothing);
+      expect(find.text('1차 구인'), findsOneWidget);
+      expect(find.text('공고 중'), findsOneWidget);
+      expect(find.text('1차 구인 공고를 올렸습니다.'), findsOneWidget);
+
+      final added = container
+          .read(jobBoardJobsProvider)
+          .where((j) => j.siteId == site.id && j.tradeName == process.name);
+      expect(added, hasLength(1));
+      expect(added.single.round, 1);
+    });
+
+    testWidgets('팔레트에서 구인공고로 넘어가 등록하면 현장·공정·차수에 연결된다', (tester) async {
+      final notifier = EmployerSitesNotifier();
+      notifier.beginNewSiteDraft('연결테스트현장');
+      notifier.selectProcessToPaint('목공');
+      notifier.paintDay(DateTime(2026, 12, 20));
+      notifier.paintDay(DateTime(2026, 12, 21));
+      notifier.updateDraftDetail(
+        processName: '목공',
+        senior: 1,
+        seniorWageWon: 250000,
+      );
+      final site = notifier.finishNewSiteDraft()!;
+      final process = site.processes.single;
+
+      await tester.binding.setSurfaceSize(const Size(800, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [employerSitesProvider.overrideWith((ref) => notifier)],
+          child: MaterialApp(
+            theme: AppTheme.dark,
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      ProviderScope.containerOf(context, listen: false)
+                          .read(jobRegistrationPrefillProvider.notifier)
+                          .state = JobPrefillData(
+                        siteId: site.id,
+                        siteName: site.siteName,
+                        trade: process.name,
+                        startDate: process.startDate,
+                        endDate: process.endDate,
+                        senior: process.seniorHeadcount,
+                        seniorWageWon: process.seniorWageWon,
+                      );
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const JobRegistrationPage(),
+                        ),
+                      );
+                    },
+                    child: const Text('등록 열기'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('등록 열기'));
+      await tester.pumpAndSettle();
+
+      final scopeContainer = ProviderScope.containerOf(
+        tester.element(find.byType(JobRegistrationPage)),
+      );
+
+      // 필수 항목(현장 위치)을 채웁니다.
+      await tester.tap(find.text('우편번호 찾기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('서울 강남').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('구인 공고 등록하기'));
+      await tester.pumpAndSettle();
+
+      final job = scopeContainer
+          .read(jobBoardJobsProvider)
+          .firstWhere((j) => j.siteName == '연결테스트현장');
+      expect(job.siteId, site.id);
+      expect(job.tradeName, '목공');
+      expect(job.round, 1);
+
+      // 같은 현장·공정에 한 번 더 올리면 다음 차수(2차)가 된다.
+      final next = scopeContainer
+          .read(jobBoardJobsProvider.notifier)
+          .nextRound(site.id, '목공');
+      expect(next, 2);
+    });
+  });
+
+  // ── 2. 품수 조정 선택 표시·저장 ────────────────────────────────────
+  group('2. 품수 조정 시트 즉시 갱신', () {
+    testWidgets('품수 칩과 사유를 누르면 선택 표시·미리보기가 즉시 바뀐다', (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final site = container
+          .read(employerSitesProvider)
+          .sites
+          .firstWhere((s) => s.processes.isNotEmpty);
+      final process = site.processes.first;
+
+      container
+          .read(contractsProvider.notifier)
+          .add(
+            ContractMock(
+              id: 'contract-poom-test',
+              jobId: 'job-poom-test',
+              siteId: site.id,
+              workerName: '품수테스트',
+              workerPhone: '010-0000-0000',
+              trade: process.name,
+              startDate: DateTime(2026, 12, 14),
+              endDate: DateTime(2026, 12, 16),
+              dailyWage: 250000,
+            ),
+          );
+
+      await pumpPage(
+        tester,
+        SiteDispatchPage(siteId: site.id),
+        container: container,
+      );
+
+      // 배치된 인력 줄을 눌러 품수 조정 시트를 엽니다.
+      await tester.scrollUntilVisible(
+        find.text('품수테스트'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('품수테스트'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('품수 조정 · 품수테스트'), findsOneWidget);
+      expect(find.text('12/14 품수: 1.0품'), findsOneWidget);
+
+      // 0.5품 칩 — 누르는 즉시 선택되고 미리보기도 바뀐다.
+      final chip05 = find.widgetWithText(ChoiceChip, '0.5');
+      await tester.tap(chip05);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChoiceChip>(chip05).selected, isTrue);
+      expect(find.text('12/14 품수: 0.5품'), findsOneWidget);
+      expect(find.textContaining('합계 2.5품'), findsOneWidget);
+
+      // 사유를 누르면 사유 칩도 즉시 선택된다.
+      final rainChip = find.widgetWithText(ChoiceChip, '우천');
+      await tester.tap(rainChip);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChoiceChip>(rainChip).selected, isTrue);
+      expect(tester.widget<ChoiceChip>(chip05).selected, isTrue);
+
+      // 전 기간 일괄 — 같은 값이면 칩이 선택 상태로 보인다.
+      await tester.tap(find.widgetWithText(ChoiceChip, '전 기간 일괄'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, '1.5'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '1.5'))
+            .selected,
+        isTrue,
+      );
+      expect(find.text('전 기간 품수: 1.5품'), findsOneWidget);
+      expect(find.textContaining('합계 4.5품'), findsOneWidget);
+    });
+  });
+
+  // ── 3. 시뮬레이션 숫자 일치 ─────────────────────────────────────────
+  group('3. 시뮬레이션 계산식 통일', () {
+    test('팔레트 합계 = 아코디언 공정별 합 = 저장된 현장 예산 = 인력배치 금액', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(employerSitesProvider.notifier);
+
+      notifier.beginNewSiteDraft('계산테스트현장');
+      notifier.selectProcessToPaint('목공');
+      notifier.paintDay(DateTime(2026, 12, 14));
+      notifier.paintDay(DateTime(2026, 12, 16)); // 비연속 두 날 = 2일
+      notifier.updateDraftDetail(
+        processName: '목공',
+        senior: 1,
+        mid: 2,
+        seniorWageWon: 250000,
+        midWageWon: 200000,
+        materialCostWon: 1500000,
+      );
+      notifier.selectProcessToPaint('전기');
+      notifier.paintDay(DateTime(2026, 12, 17));
+      notifier.updateDraftDetail(
+        processName: '전기',
+        senior: 1,
+        seniorWageWon: 300000,
+        materialCostWon: 500000,
+      );
+
+      final session = container.read(employerSitesProvider).processSession!;
+      const expectedMokgong =
+          (1 * 250000 + 2 * 200000) * 2 + 1500000; // 2,800,000
+      const expectedJeongi = 1 * 300000 * 1 + 500000; // 800,000
+      expect(session.paintedDrafts[0].totalCostWon, expectedMokgong);
+      expect(session.paintedDrafts[1].totalCostWon, expectedJeongi);
+      expect(
+        session.paintedDrafts.fold<int>(0, (s, d) => s + d.totalCostWon),
+        session.totalCostWon,
+      );
+      expect(
+        session.laborCostWon + session.materialCostWon,
+        session.totalCostWon,
+      );
+      expect(session.totalCostWon, expectedMokgong + expectedJeongi);
+
+      final site = notifier.finishNewSiteDraft()!;
+      expect(site.budgetWon, session.totalCostWon);
+      expect(
+        site.processes.fold<int>(0, (s, p) => s + p.totalCostWon),
+        site.budgetWon,
+      );
+      for (final p in site.processes) {
+        final draft = session.drafts.values.firstWhere((d) => d.name == p.name);
+        expect(p.laborCostWon, draft.laborCostWon);
+        expect(p.materialCostWon, draft.materialCostWon);
+        expect(p.days, draft.days);
+      }
+
+      // 인력배치에서 인원·일당을 고쳐도 합계(예산)와 품수가 같이 다시 맞는다.
+      final mokgong = site.processes.firstWhere((p) => p.name == '목공');
+      notifier.updateProcessHeadcount(
+        siteId: site.id,
+        processId: mokgong.id,
+        senior: 2,
+      );
+      var updated = container.read(employerSitesProvider).siteById(site.id)!;
+      expect(
+        updated.budgetWon,
+        updated.processes.fold<int>(0, (s, p) => s + p.totalCostWon),
+      );
+      expect(
+        updated.seniorManDaysPlanned,
+        updated.processes.fold<int>(
+          0,
+          (s, p) => s + p.seniorHeadcount * p.days,
+        ),
+      );
+
+      notifier.updateProcessCosts(
+        siteId: site.id,
+        processId: mokgong.id,
+        seniorWageWon: 400000,
+        materialCostWon: 2500000,
+      );
+      updated = container.read(employerSitesProvider).siteById(site.id)!;
+      expect(
+        updated.budgetWon,
+        updated.processes.fold<int>(0, (s, p) => s + p.totalCostWon),
+      );
+    });
+
+    test('공정 스케줄을 다시 열어 저장해도 칠한 날수(비연속)와 금액이 그대로다', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(employerSitesProvider.notifier);
+
+      notifier.beginNewSiteDraft('재저장현장');
+      notifier.selectProcessToPaint('목공');
+      notifier.paintDay(DateTime(2026, 12, 14));
+      notifier.paintDay(DateTime(2026, 12, 16)); // 기간은 14~16(3일)이나 칠한 날은 2일
+      notifier.updateDraftDetail(
+        processName: '목공',
+        senior: 1,
+        seniorWageWon: 250000,
+        materialCostWon: 1000000,
+      );
+      final site = notifier.finishNewSiteDraft()!;
+      final before = site.processes.single;
+      expect(before.days, 2);
+      expect(before.totalCostWon, 250000 * 2 + 1000000);
+
+      notifier.enterProcessSchedule(site.id);
+      notifier.saveProcessSchedule();
+      final after = container
+          .read(employerSitesProvider)
+          .siteById(site.id)!
+          .processes
+          .single;
+      expect(after.days, 2);
+      expect(after.totalCostWon, before.totalCostWon);
+      expect(
+        container.read(employerSitesProvider).siteById(site.id)!.budgetWon,
+        before.totalCostWon,
+      );
+    });
+
+    testWidgets('인력배치 화면이 공정별 금액과 총 공사 금액을 같은 식으로 보여 준다', (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(employerSitesProvider.notifier);
+      notifier.beginNewSiteDraft('화면금액현장');
+      notifier.selectProcessToPaint('목공');
+      notifier.paintDay(DateTime(2026, 12, 14));
+      notifier.paintDay(DateTime(2026, 12, 16));
+      notifier.updateDraftDetail(
+        processName: '목공',
+        senior: 1,
+        mid: 2,
+        seniorWageWon: 250000,
+        midWageWon: 200000,
+        materialCostWon: 1500000,
+      );
+      final site = notifier.finishNewSiteDraft()!;
+
+      await pumpPage(
+        tester,
+        SiteDispatchPage(siteId: site.id),
+        container: container,
+      );
+
+      expect(
+        find.textContaining('인건비 1,300,000원 · 자재비 1,500,000원'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('총 공사 금액 2,800,000원 (2일 기준)'), findsOneWidget);
+    });
+  });
+
+  // ── 4. 인맥 제안 수락 전 채용 차단 ──────────────────────────────────
+  group('4. 인맥 제안은 수락 전 채용 불가', () {
+    test('제안 보냄 상태의 인맥은 hire가 거부되고 [제의 회수]로 거둔다', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final applications = container.read(applicationsProvider.notifier);
+      final job = container
+          .read(jobBoardJobsProvider)
+          .firstWhere((j) => j.id == 'job-5');
+
+      final created = applications.offerToNetwork(
+        job: job,
+        workerName: '성실한목수',
+        trade: job.tradeName,
+        techTier: '기공',
+        phone: '010-4412-7788',
+        gradeCode: 'A',
+      )!;
+      expect(created.status, ApplicationStatus.offered);
+
+      final contractsBefore = container.read(contractsProvider).length;
+      expect(applications.hire(created.id), HireOutcome.offerPending);
+      expect(applications.byId(created.id)!.status, ApplicationStatus.offered);
+      expect(container.read(contractsProvider).length, contractsBefore);
+
+      expect(applications.withdrawOffer(created.id), isTrue);
+      expect(applications.byId(created.id), isNull);
+    });
+
+    testWidgets('인맥 제안 카드는 수락 대기 중 배지와 [제의 회수]만 보여 준다', (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final applications = container.read(applicationsProvider.notifier);
+      final job = container
+          .read(jobBoardJobsProvider)
+          .firstWhere((j) => j.id == 'job-5');
+      applications.offerToNetwork(
+        job: job,
+        workerName: '성실한목수',
+        trade: job.tradeName,
+        techTier: '기공',
+        phone: '010-4412-7788',
+        gradeCode: 'A',
+      );
+
+      await pumpPage(
+        tester,
+        const ApplicantManagementPage(jobId: 'job-5'),
+        container: container,
+      );
+
+      expect(find.text('성실한목수'), findsOneWidget);
+      expect(find.text('수락 대기 중'), findsOneWidget);
+      expect(find.text('제의 회수'), findsOneWidget);
+      expect(find.text('채용'), findsNothing);
+      expect(find.text('제안'), findsNothing);
+      expect(find.text('거절'), findsNothing);
+
+      await tester.tap(find.text('제의 회수'));
+      await tester.pumpAndSettle();
+      expect(find.text('성실한목수'), findsNothing);
+    });
+  });
+
+  // ── 5. 신고 확인 단계 ──────────────────────────────────────────────
+  group('5. 신고는 확인 다이얼로그를 거쳐 접수', () {
+    testWidgets('사유 선택만으로는 접수되지 않고 [신고 접수]를 눌러야 접수된다', (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      await tester.binding.setSurfaceSize(const Size(900, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const OrderKingApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('구인'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.more_horiz).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('허위 공고 신고'));
+      await tester.pumpAndSettle();
+
+      // 다이얼로그가 뜨고, 아직 접수 전입니다.
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.textContaining('허위 공고'), findsWidgets);
+      expect(container.read(jobReportsProvider), isEmpty);
+
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+      expect(container.read(jobReportsProvider), isEmpty);
+
+      // 다시 골라 [신고 접수]를 누르면 그때 접수됩니다.
+      await tester.tap(find.byIcon(Icons.more_horiz).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('허위 공고 신고'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, '신고 접수'));
+      await tester.pumpAndSettle();
+
+      expect(container.read(jobReportsProvider), hasLength(1));
+      expect(container.read(jobReportsProvider).single.reason, '허위 공고');
+      expect(find.textContaining('신고가 접수되었습니다'), findsOneWidget);
+    });
+  });
+
+  // ── 6. 홈 오늘 투입 ↔ 인력배치 데이터 일치 ─────────────────────────
+  group('6. 오늘 투입과 배치된 인력이 같은 계약에서 나온다', () {
+    test('배치 목업 계약은 업체 화면에만 쓰이고 기술자 내 스케줄은 그대로다', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final site1Contracts = container
+          .read(contractsProvider)
+          .where((c) => c.siteId == 'site-1')
+          .toList();
+      expect(site1Contracts, hasLength(3));
+      expect(site1Contracts.where((c) => c.techTier == '기공').length, 2);
+      expect(site1Contracts.where((c) => c.techTier == '준공').length, 1);
+      final today = DateTime.now();
+      expect(
+        site1Contracts.every(
+          (c) => c.days.any(
+            (d) =>
+                d.year == today.year &&
+                d.month == today.month &&
+                d.day == today.day,
+          ),
+        ),
+        isTrue,
+      );
+
+      // 기술자 '내 스케줄'은 내 계약 3건만 — 배치 목업은 빠진다.
+      final schedule = container.read(workerScheduleProvider);
+      expect(schedule.shifts, hasLength(14));
+      expect(schedule.monthAmount, 3120000);
+      expect(
+        container.read(contractsProvider).where((c) => c.isMockPlacement),
+        hasLength(5),
+      );
+    });
+
+    testWidgets('홈 오늘 투입(기공 2 · 준공 1)과 인력배치의 배치된 인력 3명이 일치한다', (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final site = container
+          .read(employerSitesProvider)
+          .sites
+          .firstWhere((s) => s.id == 'site-1');
+
+      await pumpPage(
+        tester,
+        Scaffold(
+          body: ListView(
+            children: [
+              EmployerSiteCard(
+                site: site,
+                expanded: true,
+                onToggle: () {},
+                onAddProcess: () {},
+                onDispatch: () {},
+                onUpdate:
+                    ({
+                      required siteName,
+                      required address,
+                      required clientName,
+                      required clientPhone,
+                    }) {},
+                onColorChange: (_) {},
+                onDelete: () {},
+              ),
+            ],
+          ),
+        ),
+        container: container,
+      );
+
+      expect(find.text('오늘 투입'), findsOneWidget);
+      expect(find.text('목공'), findsWidgets);
+      expect(find.text('기공 2 · 준공 1'), findsOneWidget);
+
+      await pumpPage(
+        tester,
+        const SiteDispatchPage(siteId: 'site-1'),
+        container: container,
+      );
+
+      expect(find.text('아직 배치된 인력이 없습니다.'), findsNothing);
+      expect(find.textContaining('김성호'), findsOneWidget);
+      expect(find.textContaining('성실한목수'), findsOneWidget);
+      expect(find.textContaining('이현우'), findsOneWidget);
+      expect(find.textContaining('기공'), findsWidgets);
+      expect(find.textContaining('준공'), findsWidgets);
+    });
+  });
+
+  // ── 7. 1차 구인 등급별 인원·일당 분리 보존 ─────────────────────────
+  group('7. 등급별 인원·일당을 합치지 않고 보존한다', () {
+    testWidgets('1차 구인 시트·카드·공고 데이터에 등급별 인원과 일당이 그대로 남는다', (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(employerSitesProvider.notifier);
+      notifier.beginNewSiteDraft('등급보존현장');
+      notifier.selectProcessToPaint('목공');
+      notifier.paintDay(DateTime(2026, 12, 20));
+      notifier.paintDay(DateTime(2026, 12, 21));
+      notifier.updateDraftDetail(
+        processName: '목공',
+        senior: 2,
+        mid: 1,
+        seniorWageWon: 250000,
+        midWageWon: 200000,
+      );
+      final site = notifier.finishNewSiteDraft()!;
+
+      await pumpPage(
+        tester,
+        SiteDispatchPage(siteId: site.id),
+        container: container,
+      );
+
+      await tester.tap(find.text('구인공고 올리기'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('등급별 인원·일당 — 등급마다 따로 정산합니다'), findsOneWidget);
+      expect(find.text('25만원'), findsOneWidget);
+      expect(find.text('20만원'), findsOneWidget);
+
+      await tester.tap(find.text('1차 구인 공고 올리기'));
+      await tester.pumpAndSettle();
+
+      final job = container
+          .read(jobBoardJobsProvider)
+          .firstWhere((j) => j.siteId == site.id);
+      expect(job.headcount, 3);
+      expect(job.dailyWage, 250000);
+      expect(job.gradeRequirements, hasLength(2));
+      final seniorReq = job.gradeRequirements.firstWhere(
+        (r) => r.skillLevel == SkillLevel.senior,
+      );
+      final midReq = job.gradeRequirements.firstWhere(
+        (r) => r.skillLevel == SkillLevel.mid,
+      );
+      expect(seniorReq.headcount, 2);
+      expect(seniorReq.dailyWageWon, 250000);
+      expect(midReq.headcount, 1);
+      expect(midReq.dailyWageWon, 200000);
+
+      // 1차 구인 카드 표시 — 기공 3명으로 합쳐지지 않는다.
+      expect(find.text('1차 구인'), findsOneWidget);
+      expect(find.text('기공 2명 · 일당 250,000원'), findsOneWidget);
+      expect(find.text('준공 1명 · 일당 200,000원'), findsOneWidget);
+      expect(find.textContaining('기공 3명'), findsNothing);
+    });
+
+    test('체결 계약에는 지원자 등급과 그 등급의 일당이 남는다', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final job = container
+          .read(jobBoardJobsProvider)
+          .firstWhere((j) => j.id == 'job-4');
+      container
+          .read(jobBoardJobsProvider.notifier)
+          .update(
+            job.copyWith(
+              gradeRequirements: const [
+                GradeRequirement(
+                  skillLevel: SkillLevel.senior,
+                  headcount: 1,
+                  dailyWageWon: 250000,
+                ),
+                GradeRequirement(
+                  skillLevel: SkillLevel.mid,
+                  headcount: 1,
+                  dailyWageWon: 200000,
+                ),
+              ],
+            ),
+          );
+
+      // app-7 문태수 · 준공 지원자
+      expect(
+        container.read(applicationsProvider.notifier).hire('app-7'),
+        HireOutcome.hired,
+      );
+      final contract = container
+          .read(contractsProvider)
+          .firstWhere((c) => c.jobId == 'job-4');
+      expect(contract.techTier, '준공');
+      expect(contract.dailyWage, 200000);
+    });
+  });
+}

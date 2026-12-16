@@ -58,25 +58,28 @@ class _ApplicantManagementPageState
   }
 
   void _hire(JobApplication application) {
-    final outcome =
-        ref.read(applicationsProvider.notifier).hire(application.id);
+    final outcome = ref
+        .read(applicationsProvider.notifier)
+        .hire(application.id);
     final message = switch (outcome) {
       HireOutcome.hired => '채용했습니다 · 스케줄에 이 기술자를 배치했습니다',
       HireOutcome.full => '정원이 이미 찼습니다',
       HireOutcome.gradeFull => '${application.techTier} 자리가 이미 찼습니다',
+      HireOutcome.offerPending => '수락 대기 중인 제안입니다 · 기술자가 수락해야 확정됩니다',
       HireOutcome.notHireable => '이미 정리된 지원입니다',
       HireOutcome.jobMissing => '공고를 찾을 수 없습니다',
     };
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _reject(JobApplication application) async {
     final ok = await showApplicationConfirmSheet(
       context,
       title: '지원 거절',
-      message: '${application.workerName} 님의 지원을 거절할까요?\n'
+      message:
+          '${application.workerName} 님의 지원을 거절할까요?\n'
           '지원자에게 거절 알림이 남습니다.',
       confirmLabel: '거절',
       confirmColor: AppColors.error,
@@ -84,15 +87,15 @@ class _ApplicantManagementPageState
     if (!ok || !mounted) return;
 
     ref.read(applicationsProvider.notifier).reject(application.id);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('지원을 거절했습니다.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('지원을 거절했습니다.')));
   }
 
   void _withdrawOffer(JobApplication application) {
-    final ok = ref.read(applicationsProvider.notifier).withdrawOffer(
-          application.id,
-        );
+    final ok = ref
+        .read(applicationsProvider.notifier)
+        .withdrawOffer(application.id);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(ok ? '제의를 회수했습니다.' : '회수할 제의가 없습니다.')),
     );
@@ -106,21 +109,21 @@ class _ApplicantManagementPageState
     final overGrade = job == null
         ? null
         : grades
-            .map((g) {
-              final left = ref
-                  .read(applicationsProvider.notifier)
-                  .seatsLeftForGrade(job, g);
-              final count = targets.where((t) => t.techTier == g).length;
-              return count > left ? '$g 자리 $left명인데 $count명' : null;
-            })
-            .whereType<String>()
-            .firstOrNull;
+              .map((g) {
+                final left = ref
+                    .read(applicationsProvider.notifier)
+                    .seatsLeftForGrade(job, g);
+                final count = targets.where((t) => t.techTier == g).length;
+                return count > left ? '$g 자리 $left명인데 $count명' : null;
+              })
+              .whereType<String>()
+              .firstOrNull;
 
     final base = targets.length == 1
         ? '$names 님에게 체결 제안을 보냅니다.\n'
-            '자리가 남아 있는 동안 먼저 수락한 사람부터 확정됩니다.'
+              '자리가 남아 있는 동안 먼저 수락한 사람부터 확정됩니다.'
         : '$names ${targets.length}명에게 체결 제안을 보냅니다.\n'
-            '자리가 남아 있는 동안 먼저 수락한 사람부터 확정됩니다.';
+              '자리가 남아 있는 동안 먼저 수락한 사람부터 확정됩니다.';
     final message = overGrade == null
         ? base
         : '$base\n\n$overGrade 에게 제안합니다 · 등급별 자리를 넘기면 먼저 수락한 사람만 확정됩니다.';
@@ -133,10 +136,9 @@ class _ApplicantManagementPageState
     );
     if (!ok || !mounted) return;
 
-    final sent = ref.read(applicationsProvider.notifier).sendOffers(
-          widget.jobId,
-          targets.map((a) => a.id),
-        );
+    final sent = ref
+        .read(applicationsProvider.notifier)
+        .sendOffers(widget.jobId, targets.map((a) => a.id));
     if (!mounted) return;
 
     setState(() {
@@ -145,9 +147,11 @@ class _ApplicantManagementPageState
     });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(sent.isEmpty
-            ? '제안을 보낼 수 있는 지원이 없습니다'
-            : '${sent.length}명에게 체결 제안을 보냈습니다 · 먼저 수락한 사람이 확정됩니다'),
+        content: Text(
+          sent.isEmpty
+              ? '제안을 보낼 수 있는 지원이 없습니다'
+              : '${sent.length}명에게 체결 제안을 보냈습니다 · 먼저 수락한 사람이 확정됩니다',
+        ),
       ),
     );
   }
@@ -178,7 +182,9 @@ class _ApplicantManagementPageState
     NetworkQueueEntry entry, {
     List<NetworkQueueEntry> rest = const [],
   }) {
-    final created = ref.read(applicationsProvider.notifier).offerToNetwork(
+    final created = ref
+        .read(applicationsProvider.notifier)
+        .offerToNetwork(
           job: job,
           workerName: entry.workerName,
           trade: job.tradeName,
@@ -209,7 +215,9 @@ class _ApplicantManagementPageState
     final queue = ref.read(networkOfferQueueProvider.notifier);
     final entry = queue.firstFor(job.id);
     if (entry == null) return;
-    final created = ref.read(applicationsProvider.notifier).offerToNetwork(
+    final created = ref
+        .read(applicationsProvider.notifier)
+        .offerToNetwork(
           job: job,
           workerName: entry.workerName,
           trade: job.tradeName,
@@ -229,38 +237,42 @@ class _ApplicantManagementPageState
     final textTheme = Theme.of(context).textTheme;
     final job = _jobOf();
 
-    final applications = ref
-        .watch(applicationsProvider)
-        .where((a) => a.jobId == widget.jobId)
-        .toList()
-      ..sort((a, b) => b.appliedAt.compareTo(a.appliedAt));
+    final applications =
+        ref
+            .watch(applicationsProvider)
+            .where((a) => a.jobId == widget.jobId)
+            .toList()
+          ..sort((a, b) => b.appliedAt.compareTo(a.appliedAt));
     final hired = applications.where((a) => a.status.isHired).length;
     final seatsLeft = job == null
         ? 0
         : (job.headcount - hired) < 0
-            ? 0
-            : job.headcount - hired;
+        ? 0
+        : job.headcount - hired;
 
     final networkApplications =
         applications.where((a) => a.fromNetwork).toList()
           ..sort((a, b) => (a.offerOrder ?? 99).compareTo(b.offerOrder ?? 99));
-    final generalApplications =
-        applications.where((a) => !a.fromNetwork).toList();
+    final generalApplications = applications
+        .where((a) => !a.fromNetwork)
+        .toList();
 
     final queue = job == null
         ? const <NetworkQueueEntry>[]
         : ref.watch(networkOfferQueueProvider)[job.id] ?? const [];
 
-    final openApplications =
-        applications.where((a) => a.status.isOpen).toList();
+    final openApplications = applications
+        .where((a) => a.status.isOpen)
+        .toList();
     final selectableIds = applications
         .where((a) => a.status == ApplicationStatus.applied)
         .map((a) => a.id)
         .toSet();
     _selected.removeWhere((id) => !selectableIds.contains(id));
 
-    final selectedRows =
-        applications.where((a) => _selected.contains(a.id)).toList();
+    final selectedRows = applications
+        .where((a) => _selected.contains(a.id))
+        .toList();
     final warning = job == null
         ? null
         : offerVolumeWarning(
@@ -319,7 +331,8 @@ class _ApplicantManagementPageState
                           for (final req in job.effectiveGradeRequirements)
                             if (req.headcount > 0)
                               OkChip(
-                                label: '${req.skillLevel.label} '
+                                label:
+                                    '${req.skillLevel.label} '
                                     '${ref.read(applicationsProvider.notifier).hiredCountForJobByGrade(job.id, req.skillLevel.label)}'
                                     '/${req.headcount}',
                                 color: AppColors.info,
@@ -363,8 +376,7 @@ class _ApplicantManagementPageState
                               label: const Text('인맥에게 제안'),
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(0, 38),
-                                tapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
                             ),
                           ),
@@ -388,8 +400,7 @@ class _ApplicantManagementPageState
                                       : Icons.checklist_rounded,
                                   size: AppSpacing.iconMd,
                                 ),
-                                label:
-                                    Text(_selecting ? '선택 취소' : '여러 명 선택'),
+                                label: Text(_selecting ? '선택 취소' : '여러 명 선택'),
                               ),
                             ),
                           ],
@@ -477,8 +488,13 @@ class _ApplicantManagementPageState
                                         ? null
                                         : () => _dial(application.phone),
                                     onOffer: null,
-                                    onHire: application.status.isOpen &&
-                                            seatsLeft > 0
+                                    // 인맥 제안은 기술자 수락(=확정) 전에는 채용 불가
+                                    onHire:
+                                        application.status ==
+                                            ApplicationStatus.offered
+                                        ? null
+                                        : application.status.isOpen &&
+                                              seatsLeft > 0
                                         ? () => _hire(application)
                                         : null,
                                     onReject: application.status.isOpen
@@ -486,9 +502,9 @@ class _ApplicantManagementPageState
                                         : null,
                                     onWithdraw:
                                         application.status ==
-                                                ApplicationStatus.offered
-                                            ? () => _withdrawOffer(application)
-                                            : null,
+                                            ApplicationStatus.offered
+                                        ? () => _withdrawOffer(application)
+                                        : null,
                                   ),
                                 ),
                               const SizedBox(height: AppSpacing.sm),
@@ -512,36 +528,41 @@ class _ApplicantManagementPageState
                                         job,
                                         application.techTier,
                                       ),
-                                  selectable: _selecting &&
+                                  selectable:
+                                      _selecting &&
                                       application.status ==
                                           ApplicationStatus.applied,
                                   selected: _selected.contains(application.id),
-                                  onToggleSelect: _selecting &&
+                                  onToggleSelect:
+                                      _selecting &&
                                           application.status ==
                                               ApplicationStatus.applied
                                       ? () => setState(() {
-                                            if (!_selected
-                                                .remove(application.id)) {
-                                              _selected.add(application.id);
-                                            }
-                                          })
+                                          if (!_selected.remove(
+                                            application.id,
+                                          )) {
+                                            _selected.add(application.id);
+                                          }
+                                        })
                                       : null,
                                   onCall: application.phone.isEmpty
                                       ? null
                                       : () => _dial(application.phone),
-                                  onOffer: application.status ==
+                                  onOffer:
+                                      application.status ==
                                               ApplicationStatus.applied &&
                                           seatsLeft > 0
                                       ? () => _sendOffers([application])
                                       : null,
-                                  onHire: application.status.isOpen &&
-                                          seatsLeft > 0
+                                  onHire:
+                                      application.status.isOpen && seatsLeft > 0
                                       ? () => _hire(application)
                                       : null,
                                   onReject: application.status.isOpen
                                       ? () => _reject(application)
                                       : null,
-                                  onWithdraw: application.status ==
+                                  onWithdraw:
+                                      application.status ==
                                           ApplicationStatus.offered
                                       ? () => _withdrawOffer(application)
                                       : null,
@@ -583,9 +604,7 @@ class _SelectionBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.navyElevated,
         borderRadius: AppRadii.borderMd,
-        border: Border.all(
-          color: AppColors.gold.withValues(alpha: 0.45),
-        ),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.45)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -594,8 +613,9 @@ class _SelectionBar extends StatelessWidget {
             selectedCount == 0 ? '제안할 지원자를 고르세요' : '$selectedCount명 선택',
             style: textTheme.labelMedium!.copyWith(
               fontWeight: FontWeight.w700,
-              color:
-                  selectedCount == 0 ? AppColors.textSecondary : AppColors.gold,
+              color: selectedCount == 0
+                  ? AppColors.textSecondary
+                  : AppColors.gold,
             ),
           ),
           if (warning != null) ...[
@@ -658,6 +678,11 @@ class _ApplicantCard extends StatelessWidget {
         ? null
         : _gradeColorFromCode(gradeCode);
     final open = application.status.isOpen;
+    // 인맥 제안은 기술자가 수락하기 전(제안 보냄)에는 채용·제안 버튼을 내지 않고
+    // '수락 대기 중' 배지와 [제의 회수]만 보여 줍니다.
+    final pendingNetworkOffer =
+        application.fromNetwork &&
+        application.status == ApplicationStatus.offered;
     final seatsGone = open && (seatsLeft <= 0 || (gradeSeatsLeft ?? 1) <= 0);
     final excludedResubmit =
         ledger?.grade == DirectoryGrade.normal && !application.fromNetwork;
@@ -671,10 +696,10 @@ class _ApplicantCard extends StatelessWidget {
           color: application.status.isHired
               ? AppColors.success
               : excludedResubmit
-                  ? AppColors.error
-                  : application.status == ApplicationStatus.offered
-                      ? AppColors.info.withValues(alpha: 0.6)
-                      : AppColors.divider,
+              ? AppColors.error
+              : application.status == ApplicationStatus.offered
+              ? AppColors.info.withValues(alpha: 0.6)
+              : AppColors.divider,
         ),
       ),
       child: Column(
@@ -701,7 +726,9 @@ class _ApplicantCard extends StatelessWidget {
                   height: 40,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: (gradeColor ?? AppColors.gold).withValues(alpha: 0.18),
+                    color: (gradeColor ?? AppColors.gold).withValues(
+                      alpha: 0.18,
+                    ),
                     shape: BoxShape.circle,
                   ),
                   child: Text(
@@ -760,6 +787,7 @@ class _ApplicantCard extends StatelessWidget {
               ApplicationStatusChip(
                 status: application.status,
                 employerSide: true,
+                labelOverride: pendingNetworkOffer ? '수락 대기 중' : null,
               ),
             ],
           ),
@@ -824,7 +852,8 @@ class _ApplicantCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (application.status == ApplicationStatus.offered) ...[
+          if (application.status == ApplicationStatus.offered &&
+              !pendingNetworkOffer) ...[
             const SizedBox(height: AppSpacing.xxs),
             Row(
               children: [
@@ -849,6 +878,20 @@ class _ApplicantCard extends StatelessWidget {
               ],
             ),
           ],
+          if (pendingNetworkOffer && onWithdraw != null) ...[
+            const SizedBox(height: AppSpacing.xxs),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: onWithdraw,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('제의 회수'),
+              ),
+            ),
+          ],
           if (application.status.isHired) ...[
             const SizedBox(height: AppSpacing.xxs),
             Text(
@@ -869,7 +912,7 @@ class _ApplicantCard extends StatelessWidget {
               ),
             ),
           ],
-          if (open && !selectable) ...[
+          if (open && !selectable && !pendingNetworkOffer) ...[
             const SizedBox(height: AppSpacing.xs),
             Row(
               children: [
@@ -911,16 +954,16 @@ class _ApplicantCard extends StatelessWidget {
   }
 
   static Color _gradeColorFromCode(String code) => switch (code) {
-        'A' => AppColors.success,
-        'B' => AppColors.info,
-        _ => AppColors.textSecondary,
-      };
+    'A' => AppColors.success,
+    'B' => AppColors.info,
+    _ => AppColors.textSecondary,
+  };
 
   static String _gradeLabel(String code) => switch (code) {
-        'A' => '에이스',
-        'B' => '예비',
-        _ => '일반',
-      };
+    'A' => '에이스',
+    'B' => '예비',
+    _ => '일반',
+  };
 }
 
 /// 인맥에게 제안 — 등급별 자리 확인 → 복수 체크 → 순번 1·2·3 수동 지정
@@ -939,8 +982,7 @@ class _NetworkProposalSheetState extends ConsumerState<_NetworkProposalSheet> {
   String _grade = '기공';
   final List<DirectoryContactMock> _ordered = [];
 
-  List<String> get _grades => widget.job
-      .effectiveGradeRequirements
+  List<String> get _grades => widget.job.effectiveGradeRequirements
       .where((r) => r.headcount > 0)
       .map((r) => r.skillLevel.label)
       .toList();
@@ -950,9 +992,7 @@ class _NetworkProposalSheetState extends ConsumerState<_NetworkProposalSheet> {
       .seatsLeftForGrade(widget.job, grade);
 
   List<DirectoryContactMock> get _contacts {
-    final list = Mocks.directory
-        .where((c) => c.techTier == _grade)
-        .toList()
+    final list = Mocks.directory.where((c) => c.techTier == _grade).toList()
       ..sort((a, b) => a.grade.code.compareTo(b.grade.code));
     return list;
   }
@@ -1018,8 +1058,9 @@ class _NetworkProposalSheetState extends ConsumerState<_NetworkProposalSheet> {
                         for (final contact in _contacts)
                           CheckboxListTile(
                             dense: true,
-                            value:
-                                _ordered.any((c) => c.workerId == contact.workerId),
+                            value: _ordered.any(
+                              (c) => c.workerId == contact.workerId,
+                            ),
                             onChanged: (checked) {
                               setState(() {
                                 if (checked == true) {
@@ -1063,9 +1104,9 @@ class _NetworkProposalSheetState extends ConsumerState<_NetworkProposalSheet> {
                       onPressed: i == 0
                           ? null
                           : () => setState(() {
-                                final item = _ordered.removeAt(i);
-                                _ordered.insert(i - 1, item);
-                              }),
+                              final item = _ordered.removeAt(i);
+                              _ordered.insert(i - 1, item);
+                            }),
                       icon: const Icon(Icons.arrow_upward, size: 18),
                       visualDensity: VisualDensity.compact,
                     ),
@@ -1073,9 +1114,9 @@ class _NetworkProposalSheetState extends ConsumerState<_NetworkProposalSheet> {
                       onPressed: i == _ordered.length - 1
                           ? null
                           : () => setState(() {
-                                final item = _ordered.removeAt(i);
-                                _ordered.insert(i + 1, item);
-                              }),
+                              final item = _ordered.removeAt(i);
+                              _ordered.insert(i + 1, item);
+                            }),
                       icon: const Icon(Icons.arrow_downward, size: 18),
                       visualDensity: VisualDensity.compact,
                     ),

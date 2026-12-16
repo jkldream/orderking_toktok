@@ -35,9 +35,9 @@ class JobBoardPage extends ConsumerWidget {
     if (job == null || !context.mounted) return;
     ref.read(jobBoardJobsProvider.notifier).addJob(job);
     ref.read(expandedJobIdProvider.notifier).state = job.id;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('급구 공고를 올렸습니다: ${job.siteName}')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('급구 공고를 올렸습니다: ${job.siteName}')));
   }
 
   void _apply(BuildContext context, WidgetRef ref, JobPostingMock job) {
@@ -47,9 +47,54 @@ class JobBoardPage extends ConsumerWidget {
       ApplyOutcome.alreadyApplied => '이미 지원한 공고입니다',
       ApplyOutcome.full => '정원이 차서 지원할 수 없습니다',
     };
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// `⋯ > 신고` — 사유를 고른 뒤 확인 다이얼로그에서 [신고 접수]를 눌러야
+  /// 실제로 접수됩니다. 메뉴 선택 한 번으로 바로 접수되지 않습니다.
+  Future<void> _confirmReport(
+    BuildContext context,
+    WidgetRef ref,
+    JobPostingMock job,
+    String reason,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('신고 접수'),
+        content: Text(
+          '${job.siteName} 공고를\n'
+          '「$reason」 사유로 신고할까요?\n'
+          '신고 내용은 운영자에게 전달됩니다.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('신고 접수'),
+          ),
+        ],
+      ),
     );
+    if (ok != true || !context.mounted) return;
+    ref
+        .read(jobReportsProvider.notifier)
+        .add(
+          JobReport(
+            jobId: job.id,
+            jobTitle: job.siteName,
+            reason: reason,
+            reportedAt: DateTime.now(),
+          ),
+        );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('신고가 접수되었습니다 · $reason')));
   }
 
   @override
@@ -69,10 +114,7 @@ class JobBoardPage extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // 업체 — 30초 급구 진입 (스펙 1.1·2.2: 구인 탭 상단)
-        if (isEmployer)
-          _UrgentEntry(
-            onTap: () => _openUrgent(context, ref),
-          ),
+        if (isEmployer) _UrgentEntry(onTap: () => _openUrgent(context, ref)),
         // 기술자 — 내가 낸 지원으로 가는 줄 (탭 구성은 그대로, 진입점만 더합니다)
         if (canApply) _MyApplicationsBar(applications: applications),
         if (!readOnly)
@@ -91,8 +133,8 @@ class JobBoardPage extends ConsumerWidget {
           ),
         OkSectionHeader(
           title: '구인공고 ${jobs.length}건',
-          actionLabel: !readOnly &&
-                  (filter.trade != null || filter.region != null)
+          actionLabel:
+              !readOnly && (filter.trade != null || filter.region != null)
               ? '필터 초기화'
               : null,
           onAction: () => ref
@@ -101,7 +143,12 @@ class JobBoardPage extends ConsumerWidget {
         ),
         Expanded(
           child: jobs.isEmpty
-              ? _emptyJobs(context, ref, isWorker: isWorker, hasFilter: hasFilter)
+              ? _emptyJobs(
+                  context,
+                  ref,
+                  isWorker: isWorker,
+                  hasFilter: hasFilter,
+                )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.md,
@@ -115,8 +162,9 @@ class JobBoardPage extends ConsumerWidget {
                   itemBuilder: (context, index) {
                     final job = jobs[index];
                     final expanded = expandedId == job.id;
-                    final jobApplications =
-                        applications.where((a) => a.jobId == job.id).toList();
+                    final jobApplications = applications
+                        .where((a) => a.jobId == job.id)
+                        .toList();
                     return JobCard(
                       job: job,
                       expanded: expanded,
@@ -130,30 +178,19 @@ class JobBoardPage extends ConsumerWidget {
                       showApply: canApply,
                       applied: canApply && jobApplications.isNotEmpty,
                       // 카드의 '지원 N'도 실제 지원 건수로 — 지원하면 바로 늘어납니다.
-                      supportCountOverride:
-                          readOnly ? null : jobApplications.length,
-                      applicantCount:
-                          isEmployer ? jobApplications.length : null,
+                      supportCountOverride: readOnly
+                          ? null
+                          : jobApplications.length,
+                      applicantCount: isEmployer
+                          ? jobApplications.length
+                          : null,
                       onOpenApplicants: isEmployer
                           ? () => context.push('/jobs/${job.id}/applicants')
                           : null,
                       onReport: readOnly
                           ? null
-                          : (reason) {
-                              ref.read(jobReportsProvider.notifier).add(
-                                    JobReport(
-                                      jobId: job.id,
-                                      jobTitle: job.siteName,
-                                      reason: reason,
-                                      reportedAt: DateTime.now(),
-                                    ),
-                                  );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('신고가 접수되었습니다 · $reason'),
-                                ),
-                              );
-                            },
+                          : (reason) =>
+                                _confirmReport(context, ref, job, reason),
                       // 관리자 읽기 전용에서는 '현장 한마디' 입력도 숨긴다.
                       afterApply: expanded && !readOnly
                           ? SiteCommentSection(jobId: job.id)
@@ -165,6 +202,7 @@ class JobBoardPage extends ConsumerWidget {
       ],
     );
   }
+
   /// 공고가 하나도 없을 때 — 모드마다 다음 행동이 다릅니다.
   ///
   /// - 업체: 아직 쓴 공고가 없음 → [구인글 쓰기] (등록 화면으로)
@@ -193,7 +231,8 @@ class JobBoardPage extends ConsumerWidget {
     if (isWorker) {
       return const OkEmptyState(
         message: '지금은 올라온 일감이 없습니다.',
-        hint: '업체가 구인글을 올리면 여기에 보입니다.\n'
+        hint:
+            '업체가 구인글을 올리면 여기에 보입니다.\n'
             '내 지원 현황은 상단 줄에서 언제든 볼 수 있습니다.',
         icon: Icons.work_outline_rounded,
       );
@@ -248,10 +287,7 @@ class _UrgentEntry extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text('30초 급구', style: textTheme.titleSmall),
-                      Text(
-                        '현장 세팅 없이 바로 사람 부르기',
-                        style: textTheme.labelSmall,
-                      ),
+                      Text('현장 세팅 없이 바로 사람 부르기', style: textTheme.labelSmall),
                     ],
                   ),
                 ),
@@ -311,8 +347,7 @@ class _MyApplicationsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final hired =
-        applications.where((a) => a.status.isHired).length;
+    final hired = applications.where((a) => a.status.isHired).length;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(

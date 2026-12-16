@@ -283,8 +283,9 @@ class JobPostingMock {
       siteId: siteId ?? this.siteId,
       round: round ?? this.round,
       status: status ?? this.status,
-      parkingAvailable:
-          clearParking ? null : (parkingAvailable ?? this.parkingAvailable),
+      parkingAvailable: clearParking
+          ? null
+          : (parkingAvailable ?? this.parkingAvailable),
       mealProvided: clearMeal ? null : (mealProvided ?? this.mealProvided),
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
@@ -322,11 +323,7 @@ class JobPostingMock {
 
 /// 필터바 상태
 class JobBoardFilter {
-  const JobBoardFilter({
-    this.trade,
-    this.region,
-    this.skillLevel,
-  });
+  const JobBoardFilter({this.trade, this.region, this.skillLevel});
 
   final String? trade;
   final String? region;
@@ -345,8 +342,7 @@ class JobBoardFilter {
     return JobBoardFilter(
       trade: clearTrade ? null : (trade ?? this.trade),
       region: clearRegion ? null : (region ?? this.region),
-      skillLevel:
-          clearSkillLevel ? null : (skillLevel ?? this.skillLevel),
+      skillLevel: clearSkillLevel ? null : (skillLevel ?? this.skillLevel),
     );
   }
 }
@@ -401,10 +397,7 @@ class DirectoryContactMock {
 
 /// 캘린더 팝오버용 가용/배정 날짜
 class ScheduleDayMark {
-  const ScheduleDayMark({
-    required this.date,
-    required this.isAvailable,
-  });
+  const ScheduleDayMark({required this.date, required this.isAvailable});
 
   final DateTime date;
   final bool isAvailable;
@@ -450,8 +443,7 @@ class SiteProcessMock {
   /// 팔레트에서 실제로 칠한 날수. 0이면 달력 기간(첫날~마지막 날)을 씁니다.
   final int plannedDays;
 
-  int get totalHeadcount =>
-      seniorHeadcount + midHeadcount + juniorHeadcount;
+  int get totalHeadcount => seniorHeadcount + midHeadcount + juniorHeadcount;
 
   /// 이 공정의 일수 — 칠한 날수가 있으면 그 값, 없으면 첫날~마지막 날.
   int get days {
@@ -644,11 +636,9 @@ class EmployerSiteMock {
 
   bool get hasProcesses => processes.isNotEmpty;
 
-  int get totalActualHeadcount =>
-      seniorActual + midActual + juniorActual;
+  int get totalActualHeadcount => seniorActual + midActual + juniorActual;
 
-  int get totalPlannedHeadcount =>
-      seniorPlanned + midPlanned + juniorPlanned;
+  int get totalPlannedHeadcount => seniorPlanned + midPlanned + juniorPlanned;
 
   int get totalManDaysPlanned =>
       seniorManDaysPlanned + midManDaysPlanned + juniorManDaysPlanned;
@@ -686,47 +676,51 @@ class EmployerSiteMock {
     List<String>? confirmedProcessNames,
     int? rainbowIndex,
     String? jobId,
-  }) {
-    return EmployerSiteMock(
-      id: id,
-      siteName: siteName ?? this.siteName,
-      startDate: startDate ?? this.startDate,
-      endDate: endDate ?? this.endDate,
-      rainbowIndex: rainbowIndex ?? this.rainbowIndex,
-      address: address ?? this.address,
-      clientName: clientName ?? this.clientName,
-      clientPhone: clientPhone ?? this.clientPhone,
-      processes: processes ?? this.processes,
-      progressPercent: progressPercent ?? this.progressPercent,
-      elapsedDays: elapsedDays ?? this.elapsedDays,
-      remainingDays: remainingDays ?? this.remainingDays,
-      activeTrade: activeTrade ?? this.activeTrade,
-      headcountToday: headcountToday,
-      seniorActual: seniorActual,
-      seniorPlanned: seniorPlanned,
-      midActual: midActual,
-      midPlanned: midPlanned,
-      juniorActual: juniorActual,
-      juniorPlanned: juniorPlanned,
-      seniorManDaysActual: seniorManDaysActual,
-      seniorManDaysPlanned: seniorManDaysPlanned,
-      midManDaysActual: midManDaysActual,
-      midManDaysPlanned: midManDaysPlanned,
-      juniorManDaysActual: juniorManDaysActual,
-      juniorManDaysPlanned: juniorManDaysPlanned,
-      budgetWon: budgetWon,
-      spentWon: spentWon,
-      laborCostsByTrade: laborCostsByTrade,
-      topTradeShares: topTradeShares,
-      confirmedProcessNames:
-          confirmedProcessNames ?? this.confirmedProcessNames,
-      waitingApplicants: waitingApplicants,
-      acceptedContacts: acceptedContacts,
-      lifecycleBadge: lifecycleBadge,
-      awaitingPayment: awaitingPayment,
-      jobId: jobId ?? this.jobId,
-    );
-  }
+    int? seniorPlanned,
+    int? midPlanned,
+    int? juniorPlanned,
+    int? seniorManDaysPlanned,
+    int? midManDaysPlanned,
+    int? juniorManDaysPlanned,
+    int? budgetWon,
+  }) => EmployerSiteMock(
+    id: id,
+    siteName: siteName ?? this.siteName,
+    startDate: startDate ?? this.startDate,
+    endDate: endDate ?? this.endDate,
+    rainbowIndex: rainbowIndex ?? this.rainbowIndex,
+    address: address ?? this.address,
+    clientName: clientName ?? this.clientName,
+    clientPhone: clientPhone ?? this.clientPhone,
+    processes: processes ?? this.processes,
+    progressPercent: progressPercent ?? this.progressPercent,
+    elapsedDays: elapsedDays ?? this.elapsedDays,
+    remainingDays: remainingDays ?? this.remainingDays,
+    activeTrade: activeTrade ?? this.activeTrade,
+    headcountToday: headcountToday,
+    seniorActual: seniorActual,
+    seniorPlanned: seniorPlanned ?? this.seniorPlanned,
+    midActual: midActual,
+    midPlanned: midPlanned ?? this.midPlanned,
+    juniorActual: juniorActual,
+    juniorPlanned: juniorPlanned ?? this.juniorPlanned,
+    seniorManDaysActual: seniorManDaysActual,
+    seniorManDaysPlanned: seniorManDaysPlanned ?? this.seniorManDaysPlanned,
+    midManDaysActual: midManDaysActual,
+    midManDaysPlanned: midManDaysPlanned ?? this.midManDaysPlanned,
+    juniorManDaysActual: juniorManDaysActual,
+    juniorManDaysPlanned: juniorManDaysPlanned ?? this.juniorManDaysPlanned,
+    budgetWon: budgetWon ?? this.budgetWon,
+    spentWon: spentWon,
+    laborCostsByTrade: laborCostsByTrade,
+    topTradeShares: topTradeShares,
+    confirmedProcessNames: confirmedProcessNames ?? this.confirmedProcessNames,
+    waitingApplicants: waitingApplicants,
+    acceptedContacts: acceptedContacts,
+    lifecycleBadge: lifecycleBadge,
+    awaitingPayment: awaitingPayment,
+    jobId: jobId ?? this.jobId,
+  );
 }
 
 /// 기술자 본인의 출역 한 줄 — "그날 어느 업체·현장에서 얼마나 일했나".

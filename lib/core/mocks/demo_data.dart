@@ -27,7 +27,6 @@ abstract final class Mocks {
   static List<EmployerSiteMock> get sites =>
       kUseMockData ? _sites() : const <EmployerSiteMock>[];
 
-
   static DateTime _today() {
     final n = DateTime.now();
     return DateTime(n.year, n.month, n.day);
@@ -365,7 +364,6 @@ abstract final class Mocks {
     ];
   }
 
-
   /// 구인공고 보드용 더미 데이터 (.cursorrules 규칙 7).
   /// UI·providers에 직접 선언하지 않고 이 파일만 수정합니다.
 
@@ -505,7 +503,11 @@ abstract final class Mocks {
         viewCount: 94,
         supportCount: 1,
         comments: const [
-          SiteCommentMock(id: 'c3', authorNickname: '타일준', content: '자재 현장 있나요?'),
+          SiteCommentMock(
+            id: 'c3',
+            authorNickname: '타일준',
+            content: '자재 현장 있나요?',
+          ),
           SiteCommentMock(
             id: 'c3-r',
             authorNickname: '공간팀장',
@@ -677,13 +679,7 @@ abstract final class Mocks {
   ];
 
   /// 지급 방식 5종 — 단일 선택 (스펙 1.1.1)
-  static const registerPaymentOptions = [
-    '당일',
-    '익일',
-    '마감 후',
-    '주급',
-    '월말',
-  ];
+  static const registerPaymentOptions = ['당일', '익일', '마감 후', '주급', '월말'];
 
   /// 주소 목업 — 주소를 고르면 좌표(위경도)도 함께 저장됩니다 (스펙 2.1.4)
   static const addressOptions = [
@@ -719,10 +715,7 @@ abstract final class Mocks {
     ),
   ];
 
-  static const registerEmployerPrefill = (
-    name: '홍길동',
-    phone: '010-1234-5678',
-  );
+  static const registerEmployerPrefill = (name: '홍길동', phone: '010-1234-5678');
 
   static const registerPrecautions = [
     '상세 설명란에 연락처를 기재할 수 없습니다.',
@@ -730,16 +723,10 @@ abstract final class Mocks {
     '지급 지연 시 플랫폼 정책에 따라 제재될 수 있습니다.',
   ];
 
-  static const registerProTip =
-      '현장 사진을 첨부하면 지원률이 30% 이상 높아집니다. (2단계 예정)';
+  static const registerProTip = '현장 사진을 첨부하면 지원률이 30% 이상 높아집니다. (2단계 예정)';
 
   /// 등급별 기본 일당(만원) — order_king_map 5-2-A
-  static const defaultDailyWageManwonByLevel = {
-    '초공': 15,
-    '준공': 20,
-    '기공': 25,
-  };
-
+  static const defaultDailyWageManwonByLevel = {'초공': 15, '준공': 20, '기공': 25};
 
   // ── 인맥(장부) ───────────────────────────────────────────────────
   /// 업체가 저장한 기술자 장부. 등급 A/B/C 가 곧 평가가 됩니다.
@@ -748,8 +735,8 @@ abstract final class Mocks {
 
   static List<DirectoryContactMock> _directory() {
     final t = DateTime.now();
-    DateTime ago(int days) => DateTime(t.year, t.month, t.day)
-        .subtract(Duration(days: days));
+    DateTime ago(int days) =>
+        DateTime(t.year, t.month, t.day).subtract(Duration(days: days));
     return [
       DirectoryContactMock(
         workerId: 'w-1',
@@ -1044,9 +1031,8 @@ abstract final class Mocks {
   /// 공고는 [jobPostings], 지원자 이름·등급은 [workerContacts]·
   /// [teamInviteCandidates]·[directory] 에서 그대로 가져다 썼습니다.
   /// (공고 카드의 `supportCount` 도 이 건수와 맞춰 두었습니다)
-  static List<JobApplication> get applications => kUseMockData
-      ? _applications()
-      : const <JobApplication>[];
+  static List<JobApplication> get applications =>
+      kUseMockData ? _applications() : const <JobApplication>[];
 
   static List<JobApplication> _applications() {
     final now = DateTime.now();
@@ -1189,9 +1175,9 @@ abstract final class Mocks {
   static List<ContractMock> _contracts() {
     // 입금 확인을 누른 날 — 그날 저녁에 확인한 것으로 둡니다.
     Map<DateTime, DateTime> paid(Iterable<int> days) => {
-          for (final d in days)
-            _monthDay(d): _monthDay(d).add(const Duration(hours: 19)),
-        };
+      for (final d in days)
+        _monthDay(d): _monthDay(d).add(const Duration(hours: 19)),
+    };
 
     return [
       // 대성인테리어 · 동탄 — 1~4일 하루 1품, 나흘 모두 입금 확인 완료
@@ -1254,6 +1240,98 @@ abstract final class Mocks {
           _monthDay(15): 1.0,
         },
         paidConfirmedAt: paid([8, 10, 11]),
+      ),
+    ];
+  }
+
+  /// 업체 현장에 이미 배치돼 있는 인력 목업 — 업체 스케줄의 '오늘 투입'과
+  /// 인력배치 화면의 '배치된 인력'이 **같은 계약**을 보도록 심어 둡니다.
+  /// (기술자 '내 스케줄'은 자기 계약만 보므로 [isMockPlacement]로 거릅니다.)
+  static List<ContractMock> get employerPlacements =>
+      kUseMockData ? _employerPlacements() : const <ContractMock>[];
+
+  static List<ContractMock> _employerPlacements() {
+    final t = _today();
+    final processStart = _add(t, -2);
+    final processEnd = _add(t, 2);
+    final tileStart = _add(t, -7);
+    return [
+      // site-1 (강남 자이 · 목공) — 오늘 투입: 기공 2 · 준공 1
+      ContractMock(
+        id: 'contract-place-1a',
+        jobId: '',
+        siteId: 'site-1',
+        workerName: '김성호',
+        workerPhone: '010-4412-7788',
+        trade: '목공',
+        techTier: '기공',
+        startDate: processStart,
+        endDate: processEnd,
+        dailyWage: 250000,
+        employerName: '강남 라인파트너스',
+        employerPhone: '010-568-5862',
+        isMockPlacement: true,
+      ),
+      ContractMock(
+        id: 'contract-place-1b',
+        jobId: '',
+        siteId: 'site-1',
+        workerName: '성실한목수',
+        workerPhone: '010-2222-1010',
+        trade: '목공',
+        techTier: '기공',
+        startDate: processStart,
+        endDate: processEnd,
+        dailyWage: 250000,
+        employerName: '강남 라인파트너스',
+        employerPhone: '010-568-5862',
+        isMockPlacement: true,
+      ),
+      ContractMock(
+        id: 'contract-place-1c',
+        jobId: '',
+        siteId: 'site-1',
+        workerName: '이현우',
+        workerPhone: '010-5590-1144',
+        trade: '목공',
+        techTier: '준공',
+        startDate: processStart,
+        endDate: processEnd,
+        dailyWage: 200000,
+        employerName: '강남 라인파트너스',
+        employerPhone: '010-568-5862',
+        isMockPlacement: true,
+      ),
+      // site-2 (분당 정자 · 타일) — 오늘 투입: 기공 1 · 준공 1
+      ContractMock(
+        id: 'contract-place-2a',
+        jobId: '',
+        siteId: 'site-2',
+        workerName: '욕실왕',
+        workerPhone: '010-3131-2020',
+        trade: '타일',
+        techTier: '기공',
+        startDate: tileStart,
+        endDate: t,
+        dailyWage: 250000,
+        employerName: '분당 정자 오피스',
+        employerPhone: '010-2222-3333',
+        isMockPlacement: true,
+      ),
+      ContractMock(
+        id: 'contract-place-2b',
+        jobId: '',
+        siteId: 'site-2',
+        workerName: '타일대장',
+        workerPhone: '010-4141-3030',
+        trade: '타일',
+        techTier: '준공',
+        startDate: tileStart,
+        endDate: t,
+        dailyWage: 200000,
+        employerName: '분당 정자 오피스',
+        employerPhone: '010-2222-3333',
+        isMockPlacement: true,
       ),
     ];
   }
@@ -1385,11 +1463,7 @@ abstract final class Mocks {
   /// 입금 확인을 누르면 그 계약의 그 날이 바뀝니다. 화면은 읽기만 합니다.
   /// Supabase 연결 시 계약·계약일 조회로 바꿉니다.
   static List<WorkerShiftMock> get workerShifts => kUseMockData
-      ? buildWorkerShifts(
-          contracts: contracts,
-          sites: sites,
-          jobs: jobPostings,
-        )
+      ? buildWorkerShifts(contracts: contracts, sites: sites, jobs: jobPostings)
       : const <WorkerShiftMock>[];
 
   /// 기술자 본인의 이번 달 일한 날짜 × 품수 × 노임.
@@ -1497,16 +1571,15 @@ abstract final class Mocks {
       int senior = 0,
       int mid = 0,
       int junior = 0,
-    }) =>
-        SiteProcessMock(
-          id: id,
-          name: name,
-          startDate: d(start),
-          endDate: d(end),
-          seniorHeadcount: senior,
-          midHeadcount: mid,
-          juniorHeadcount: junior,
-        );
+    }) => SiteProcessMock(
+      id: id,
+      name: name,
+      startDate: d(start),
+      endDate: d(end),
+      seniorHeadcount: senior,
+      midHeadcount: mid,
+      juniorHeadcount: junior,
+    );
 
     JobPostingMock job({
       required String id,
@@ -1523,25 +1596,24 @@ abstract final class Mocks {
       bool urgent = false,
       int viewCount = 0,
       int supportCount = 0,
-    }) =>
-        JobPostingMock(
-          id: id,
-          siteName: siteName,
-          tradeName: trade,
-          region: region,
-          skillLevel: level,
-          headcount: headcount,
-          dailyWage: dailyWage,
-          workStartDate: d(startInDays),
-          workEndDate: d(endInDays),
-          description: description,
-          equipmentNeeded: const ['우마', '전동드릴'],
-          employer: employer,
-          isUrgent: urgent,
-          viewCount: viewCount,
-          supportCount: supportCount,
-          employerName: employer.nickname,
-        );
+    }) => JobPostingMock(
+      id: id,
+      siteName: siteName,
+      tradeName: trade,
+      region: region,
+      skillLevel: level,
+      headcount: headcount,
+      dailyWage: dailyWage,
+      workStartDate: d(startInDays),
+      workEndDate: d(endInDays),
+      description: description,
+      equipmentNeeded: const ['우마', '전동드릴'],
+      employer: employer,
+      isUrgent: urgent,
+      viewCount: viewCount,
+      supportCount: supportCount,
+      employerName: employer.nickname,
+    );
 
     const bongdamBundle = NicknameBundleData(
       profileId: 'admin-emp-1',
@@ -1822,7 +1894,10 @@ abstract final class Mocks {
             startDate: d(-10),
             endDate: d(-1),
             rainbowIndex: 3,
-            processes: [proc('admin-proc-3a', '철거', -10, -7), proc('admin-proc-3b', '목공', -6, -1, senior: 1, mid: 1)],
+            processes: [
+              proc('admin-proc-3a', '철거', -10, -7),
+              proc('admin-proc-3b', '목공', -6, -1, senior: 1, mid: 1),
+            ],
             progressPercent: 80,
             elapsedDays: 10,
             remainingDays: 0,
@@ -2352,9 +2427,8 @@ class WorkerIncomeMock {
       if (shift.poom > 0) {
         rates.add((shift.amount / shift.poom).round());
       }
-      final key = shift.date.year * 10000 +
-          shift.date.month * 100 +
-          shift.date.day;
+      final key =
+          shift.date.year * 10000 + shift.date.month * 100 + shift.date.day;
       days.add(key);
       poom += shift.poom;
       total += shift.amount;

@@ -33,18 +33,30 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
   @override
   void initState() {
     super.initState();
-    // 팔레트·인력배치 시뮬레이션에서 넘어온 값이 있으면 먼저 채웁니다.
-    final prefill = ref.read(jobRegistrationPrefillProvider);
-    if (prefill != null) {
-      ref.read(jobRegistrationProvider.notifier).applyPrefill(prefill);
-      ref.read(jobRegistrationPrefillProvider.notifier).state = null;
-    }
     final form = ref.read(jobRegistrationProvider);
     _siteController.text = form.siteName;
     _addressDetailController.text = form.addressDetail;
     _descriptionController.text = form.description;
     _employerNameController.text = form.employerName;
     _employerPhoneController.text = form.employerPhone;
+
+    // 팔레트·인력배치 시뮬레이션에서 넘어온 값이 있으면 먼저 채웁니다.
+    // initState(빌드 중)에서 바로 provider를 바꾸면 Riverpod가 막으므로
+    // 첫 프레임 뒤에 적용합니다.
+    final prefill = ref.read(jobRegistrationPrefillProvider);
+    if (prefill != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(jobRegistrationProvider.notifier).applyPrefill(prefill);
+        ref.read(jobRegistrationPrefillProvider.notifier).state = null;
+        final filled = ref.read(jobRegistrationProvider);
+        _siteController.text = filled.siteName;
+        _addressDetailController.text = filled.addressDetail;
+        _descriptionController.text = filled.description;
+        _employerNameController.text = filled.employerName;
+        _employerPhoneController.text = filled.employerPhone;
+      });
+    }
   }
 
   @override
@@ -79,7 +91,9 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
       },
     );
     if (picked == null || !mounted) return;
-    ref.read(jobRegistrationProvider.notifier).setAddress(
+    ref
+        .read(jobRegistrationProvider.notifier)
+        .setAddress(
           region: picked.region,
           addressDetail: picked.fullAddress,
           latitude: picked.latitude,
@@ -134,16 +148,25 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
     notifier.setEmployerName(_employerNameController.text);
     notifier.setEmployerPhone(_employerPhoneController.text);
 
-    final job = notifier.buildJobPosting();
+    var job = notifier.buildJobPosting();
     if (job == null) return;
+
+    // 같은 현장·공종의 다음 차수로 연결합니다 — 인력배치의 구인 차수가
+    // '1차/2차/3차 공고 중'으로 바로 갱신됩니다.
+    if (job.siteId.isNotEmpty) {
+      final round = ref
+          .read(jobBoardJobsProvider.notifier)
+          .nextRound(job.siteId, job.tradeName);
+      job = job.copyWith(round: round);
+    }
 
     ref.read(jobBoardJobsProvider.notifier).addJob(job);
     ref.read(expandedJobIdProvider.notifier).state = job.id;
 
     Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('구인공고가 등록되었습니다: ${job.siteName}')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('구인공고가 등록되었습니다: ${job.siteName}')));
   }
 
   @override
@@ -216,9 +239,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    region.isEmpty
-                                        ? '현장 위치를 선택해 주세요'
-                                        : region,
+                                    region.isEmpty ? '현장 위치를 선택해 주세요' : region,
                                     style: textTheme.bodyMedium,
                                   ),
                                 ),
@@ -284,16 +305,18 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                             ),
                           ),
                         );
-                        final notifier =
-                            ref.read(jobRegistrationProvider.notifier);
+                        final notifier = ref.read(
+                          jobRegistrationProvider.notifier,
+                        );
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             DropdownButtonFormField<String>(
                               key: ValueKey(slice.$1),
                               initialValue: slice.$1,
-                              decoration:
-                                  const InputDecoration(labelText: '공종'),
+                              decoration: const InputDecoration(
+                                labelText: '공종',
+                              ),
                               hint: const Text('공종 선택'),
                               items: Mocks.registerTradeOptions
                                   .map(
@@ -418,11 +441,13 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                         Consumer(
                           builder: (context, ref, _) {
                             final selected = ref.watch(
-                              jobRegistrationProvider
-                                  .select((s) => s.equipmentSelected),
+                              jobRegistrationProvider.select(
+                                (s) => s.equipmentSelected,
+                              ),
                             );
-                            final notifier =
-                                ref.read(jobRegistrationProvider.notifier);
+                            final notifier = ref.read(
+                              jobRegistrationProvider.notifier,
+                            );
                             return Wrap(
                               spacing: AppSpacing.xs,
                               runSpacing: AppSpacing.xs,
@@ -449,8 +474,9 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                 (s) => (s.parkingAvailable, s.mealProvided),
                               ),
                             );
-                            final notifier =
-                                ref.read(jobRegistrationProvider.notifier);
+                            final notifier = ref.read(
+                              jobRegistrationProvider.notifier,
+                            );
                             return Wrap(
                               spacing: AppSpacing.xs,
                               runSpacing: AppSpacing.xs,
@@ -458,12 +484,14 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                 RegisterSelectChip(
                                   label: '주차 가능',
                                   selected: flags.$1 == true,
-                                  onSelected: (v) => notifier.setParking(v ? true : null),
+                                  onSelected: (v) =>
+                                      notifier.setParking(v ? true : null),
                                 ),
                                 RegisterSelectChip(
                                   label: '식사 제공',
                                   selected: flags.$2 == true,
-                                  onSelected: (v) => notifier.setMeal(v ? true : null),
+                                  onSelected: (v) =>
+                                      notifier.setMeal(v ? true : null),
                                 ),
                               ],
                             );
@@ -489,8 +517,9 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                         Consumer(
                           builder: (context, ref, _) {
                             final hasPhone = ref.watch(
-                              jobRegistrationProvider
-                                  .select((s) => s.descriptionHasPhone),
+                              jobRegistrationProvider.select(
+                                (s) => s.descriptionHasPhone,
+                              ),
                             );
                             if (!hasPhone) {
                               return const SizedBox.shrink();
@@ -517,11 +546,13 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                     child: Consumer(
                       builder: (context, ref, _) {
                         final selected = ref.watch(
-                          jobRegistrationProvider
-                              .select((s) => s.paymentMethods),
+                          jobRegistrationProvider.select(
+                            (s) => s.paymentMethods,
+                          ),
                         );
-                        final notifier =
-                            ref.read(jobRegistrationProvider.notifier);
+                        final notifier = ref.read(
+                          jobRegistrationProvider.notifier,
+                        );
                         return Wrap(
                           spacing: AppSpacing.xs,
                           runSpacing: AppSpacing.xs,
@@ -530,8 +561,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                 (p) => RegisterSelectChip(
                                   label: p,
                                   selected: selected.contains(p),
-                                  onSelected: (_) =>
-                                      notifier.selectPayment(p),
+                                  onSelected: (_) => notifier.selectPayment(p),
                                 ),
                               )
                               .toList(),
@@ -601,7 +631,9 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                       const SizedBox(height: AppSpacing.sm),
                       if (summary.$5.isNotEmpty)
                         Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+                          padding: const EdgeInsets.only(
+                            bottom: AppSpacing.xxs,
+                          ),
                           child: Text(
                             '등록하려면: ${summary.$5.join(' · ')}',
                             textAlign: TextAlign.center,

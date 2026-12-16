@@ -30,19 +30,20 @@ enum ApplicationStatus {
       employerSide && employerLabel.isNotEmpty ? employerLabel : label;
 
   /// 아직 끝나지 않은 지원 — 취소도, 채용·거절도 이 상태에서만 됩니다.
-  bool get isOpen => this == ApplicationStatus.applied || this == ApplicationStatus.offered;
+  bool get isOpen =>
+      this == ApplicationStatus.applied || this == ApplicationStatus.offered;
 
   /// 일감이 잡힌 상태 — 업체 스케줄에 배치됩니다.
   bool get isHired => this == ApplicationStatus.hired;
 
   /// 목록에서 묶어 보여 줄 때의 차례 (확정이 맨 위).
   int get groupOrder => switch (this) {
-        ApplicationStatus.hired => 0,
-        ApplicationStatus.offered => 1,
-        ApplicationStatus.applied => 2,
-        ApplicationStatus.rejected => 3,
-        ApplicationStatus.expired => 4,
-      };
+    ApplicationStatus.hired => 0,
+    ApplicationStatus.offered => 1,
+    ApplicationStatus.applied => 2,
+    ApplicationStatus.rejected => 3,
+    ApplicationStatus.expired => 4,
+  };
 }
 
 /// '만료'로 내려간 까닭 — 배지 옆 한 줄에 이 말을 붙입니다.
@@ -132,24 +133,22 @@ class JobApplication {
     ApplicationExpireReason? expireReason,
     bool clearOfferSentAt = false,
     int? offerOrder,
-  }) =>
-      JobApplication(
-        id: id,
-        jobId: jobId,
-        workerName: workerName,
-        trade: trade,
-        techTier: techTier,
-        phone: phone,
-        intro: intro,
-        appliedAt: appliedAt,
-        status: status ?? this.status,
-        offerSentAt:
-            clearOfferSentAt ? null : (offerSentAt ?? this.offerSentAt),
-        expireReason: expireReason ?? this.expireReason,
-        fromNetwork: fromNetwork,
-        gradeCode: gradeCode,
-        offerOrder: offerOrder ?? this.offerOrder,
-      );
+  }) => JobApplication(
+    id: id,
+    jobId: jobId,
+    workerName: workerName,
+    trade: trade,
+    techTier: techTier,
+    phone: phone,
+    intro: intro,
+    appliedAt: appliedAt,
+    status: status ?? this.status,
+    offerSentAt: clearOfferSentAt ? null : (offerSentAt ?? this.offerSentAt),
+    expireReason: expireReason ?? this.expireReason,
+    fromNetwork: fromNetwork,
+    gradeCode: gradeCode,
+    offerOrder: offerOrder ?? this.offerOrder,
+  );
 }
 
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -174,6 +173,8 @@ class ContractMock {
     required this.dailyWage,
     this.employerName = '',
     this.employerPhone = '',
+    this.techTier = '',
+    this.isMockPlacement = false,
     this.poom = 1.0,
     this.workDays = const <DateTime, double>{},
     this.paidConfirmedAt = const <DateTime, DateTime>{},
@@ -197,6 +198,12 @@ class ContractMock {
 
   /// 하루(1품) 기준 노임
   final int dailyWage;
+
+  /// 그 기술자의 등급 (기공/준공/초공) — 정산 기준. 모르면 빈 문자열.
+  final String techTier;
+
+  /// 업체 현장 배치 목업인가 — 기술자 '내 스케줄'에는 넣지 않는 데모용 배치.
+  final bool isMockPlacement;
 
   /// 부른 업체 이름·연락처 — 기술자 달력·상세 카드가 이 값을 먼저 봅니다.
   /// (비어 있으면 공고에서 찾습니다 — buildWorkerShifts)
@@ -226,7 +233,6 @@ class ContractMock {
   final DateTime? paymentSentAt;
 
   bool get paymentSent => paymentSentAt != null;
-
 
   bool coversDay(DateTime day) {
     final d = _dateOnly(day);
@@ -260,8 +266,7 @@ class ContractMock {
   DateTime? confirmedAtOn(DateTime day) => paidConfirmedAt[_dateOnly(day)];
 
   /// 아직 입금 확인이 안 된 날 (날짜 순) — 업체 요청이 어느 날을 가리킬지 정합니다.
-  List<DateTime> get unpaidDays =>
-      days.where((day) => !isPaidOn(day)).toList();
+  List<DateTime> get unpaidDays => days.where((day) => !isPaidOn(day)).toList();
 
   ContractMock copyWith({
     Map<DateTime, DateTime>? paidConfirmedAt,
@@ -271,27 +276,28 @@ class ContractMock {
     bool? noShow,
     String? paymentSentMethod,
     DateTime? paymentSentAt,
-  }) =>
-      ContractMock(
-        id: id,
-        jobId: jobId,
-        siteId: siteId,
-        workerName: workerName,
-        workerPhone: workerPhone,
-        trade: trade,
-        startDate: startDate,
-        endDate: endDate,
-        dailyWage: dailyWage,
-        employerName: employerName,
-        employerPhone: employerPhone,
-        poom: poom ?? this.poom,
-        workDays: workDays ?? this.workDays,
-        paidConfirmedAt: paidConfirmedAt ?? this.paidConfirmedAt,
-        paymentRequestedAt: paymentRequestedAt ?? this.paymentRequestedAt,
-        noShow: noShow ?? this.noShow,
-        paymentSentMethod: paymentSentMethod ?? this.paymentSentMethod,
-        paymentSentAt: paymentSentAt ?? this.paymentSentAt,
-      );
+  }) => ContractMock(
+    id: id,
+    jobId: jobId,
+    siteId: siteId,
+    workerName: workerName,
+    workerPhone: workerPhone,
+    trade: trade,
+    startDate: startDate,
+    endDate: endDate,
+    dailyWage: dailyWage,
+    employerName: employerName,
+    employerPhone: employerPhone,
+    techTier: techTier,
+    isMockPlacement: isMockPlacement,
+    poom: poom ?? this.poom,
+    workDays: workDays ?? this.workDays,
+    paidConfirmedAt: paidConfirmedAt ?? this.paidConfirmedAt,
+    paymentRequestedAt: paymentRequestedAt ?? this.paymentRequestedAt,
+    noShow: noShow ?? this.noShow,
+    paymentSentMethod: paymentSentMethod ?? this.paymentSentMethod,
+    paymentSentAt: paymentSentAt ?? this.paymentSentAt,
+  );
 }
 
 /// 지원하기 결과 — 화면은 이 값으로 안내 문구만 고릅니다.
@@ -307,6 +313,9 @@ enum HireOutcome {
 
   /// 그 지원자의 등급 자리가 찼다 (스펙 1.2 — 등급별 정원 체크)
   gradeFull,
+
+  /// 인맥 제안이 아직 기술자 수락을 기다리는 중 — 수락 전에는 채용할 수 없다
+  offerPending,
 
   jobMissing,
 }

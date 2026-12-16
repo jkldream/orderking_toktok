@@ -27,8 +27,8 @@ String _namesOf(List<JobApplication> rows) =>
 ///   (화면에서 누른 동작의 결과로만 생깁니다 — 상대 계정을 흉내내지 않습니다)
 class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
   ApplicationsNotifier(this._ref, {DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now,
-        super(List<JobApplication>.from(Mocks.applications));
+    : _clock = clock ?? DateTime.now,
+      super(List<JobApplication>.from(Mocks.applications));
 
   final Ref _ref;
 
@@ -37,12 +37,13 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
 
   /// 최근 지원이 위로.
   List<JobApplication> get all => List<JobApplication>.unmodifiable(
-        List<JobApplication>.from(state)
-          ..sort((a, b) => b.appliedAt.compareTo(a.appliedAt)),
-      );
+    List<JobApplication>.from(state)
+      ..sort((a, b) => b.appliedAt.compareTo(a.appliedAt)),
+  );
 
   /// 한 공고의 지원자 — 최근 지원이 위로.
-  List<JobApplication> forJob(String jobId) => List<JobApplication>.unmodifiable(
+  List<JobApplication> forJob(String jobId) =>
+      List<JobApplication>.unmodifiable(
         state.where((a) => a.jobId == jobId).toList()
           ..sort((a, b) => b.appliedAt.compareTo(a.appliedAt)),
       );
@@ -50,8 +51,7 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
   /// 이 공고에 이미 지원했나 (취소하면 다시 지원할 수 있습니다)
   bool hasApplied(String jobId) => state.any((a) => a.jobId == jobId);
 
-  int countForJob(String jobId) =>
-      state.where((a) => a.jobId == jobId).length;
+  int countForJob(String jobId) => state.where((a) => a.jobId == jobId).length;
 
   int hiredCountForJob(String jobId) =>
       state.where((a) => a.jobId == jobId && a.status.isHired).length;
@@ -71,8 +71,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
 
   /// 등급별 확정 인원 — 초공/준공/기공 자리를 따로 셉니다 (스펙 1.2)
   int hiredCountForJobByGrade(String jobId, String gradeLabel) => state
-      .where((a) =>
-          a.jobId == jobId && a.status.isHired && a.techTier == gradeLabel)
+      .where(
+        (a) => a.jobId == jobId && a.status.isHired && a.techTier == gradeLabel,
+      )
       .length;
 
   /// 이 공고가 그 등급을 모집하고 있나. 모집하지 않는 등급이면 등급 잠금을
@@ -81,8 +82,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     if (job.gradeRequirements.isEmpty) {
       return job.skillLevel.label == gradeLabel;
     }
-    return job.gradeRequirements
-        .any((r) => r.skillLevel.label == gradeLabel && r.headcount > 0);
+    return job.gradeRequirements.any(
+      (r) => r.skillLevel.label == gradeLabel && r.headcount > 0,
+    );
   }
 
   /// 등급별 잔여 정원. 모집하지 않는 등급이면 전체 잔여 자리를 돌려줍니다.
@@ -110,10 +112,17 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
   }
 
   /// 업체 — 보낸 제의 회수 (스펙 1.2). 지원 상태로 되돌리고 다시 고를 수 있게 합니다.
+  /// 인맥 제안은 기술자가 낸 지원이 아니라 업체가 건 제안이므로, 회수하면
+  /// 목록에서 거둡니다(지원 상태로 되돌리지 않습니다).
   bool withdrawOffer(String applicationId) {
     final application = byId(applicationId);
-    if (application == null || application.status != ApplicationStatus.offered) {
+    if (application == null ||
+        application.status != ApplicationStatus.offered) {
       return false;
+    }
+    if (application.fromNetwork) {
+      state = state.where((a) => a.id != applicationId).toList();
+      return true;
     }
     state = [
       for (final a in state)
@@ -139,10 +148,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     int offerOrder = 1,
   }) {
     if (seatsLeftForJob(job.id) <= 0) return null;
-    if (state.any((a) =>
-        a.jobId == job.id &&
-        a.workerName == workerName &&
-        a.status.isOpen)) {
+    if (state.any(
+      (a) => a.jobId == job.id && a.workerName == workerName && a.status.isOpen,
+    )) {
       return null;
     }
 
@@ -163,7 +171,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     );
     state = [application, ...state];
 
-    _ref.read(notificationCenterProvider).emit(
+    _ref
+        .read(notificationCenterProvider)
+        .emit(
           kind: AlertKind.offerReceived,
           title: '체결 요청 · ${job.siteName}',
           body: '인맥 제안 · ${job.tradeName} · 먼저 수락하면 확정됩니다',
@@ -207,7 +217,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     state = [application, ...state];
 
     // 업체에게 — 내 화면에서 실제로 누른 결과로만 남깁니다.
-    _ref.read(notificationCenterProvider).emit(
+    _ref
+        .read(notificationCenterProvider)
+        .emit(
           kind: AlertKind.applicationReceived,
           title: '${application.workerName} 님이 지원했습니다',
           body: '${job.siteName} · ${job.tradeName} ${job.skillLevel.label}',
@@ -232,7 +244,10 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
   /// 제안에는 유효 시간이 없습니다. 자리가 찰 때까지 살아 있고, 그동안 업체는
   /// 2차·3차로 더 보낼 수 있습니다. 이미 정리가 끝난 지원은 건너뜁니다.
   /// 돌려주는 값은 실제로 제안이 나간 지원들입니다.
-  List<JobApplication> sendOffers(String jobId, Iterable<String> applicationIds) {
+  List<JobApplication> sendOffers(
+    String jobId,
+    Iterable<String> applicationIds,
+  ) {
     final job = _jobOf(jobId);
     if (job == null) return const <JobApplication>[];
     if (seatsLeftForJob(jobId) <= 0) return const <JobApplication>[];
@@ -242,7 +257,8 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     final sent = <JobApplication>[];
     final next = <JobApplication>[];
     for (final application in state) {
-      final offers = application.jobId == jobId &&
+      final offers =
+          application.jobId == jobId &&
           ids.contains(application.id) &&
           application.status == ApplicationStatus.applied;
       final updated = offers
@@ -258,7 +274,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     state = next;
 
     // 업체에게 — 보냈다는 확인 한 줄.
-    _ref.read(notificationCenterProvider).emit(
+    _ref
+        .read(notificationCenterProvider)
+        .emit(
           kind: AlertKind.offerSent,
           title: '${_namesOf(sent)} 님에게 체결 제안을 보냈습니다',
           body: '${job.siteName} · 자리가 남아 있는 동안 먼저 수락한 사람이 확정됩니다',
@@ -268,7 +286,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
         );
 
     // 기술자에게 — 체결 요청. 누르면 내 지원 현황의 그 카드로 갑니다.
-    _ref.read(notificationCenterProvider).emit(
+    _ref
+        .read(notificationCenterProvider)
+        .emit(
           kind: AlertKind.offerReceived,
           title: '체결 요청 · ${job.siteName}',
           body: '먼저 수락한 사람이 확정됩니다 · 일당 ${MoneyFormat.won(job.dailyWage)}',
@@ -294,7 +314,8 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     final job = _jobOf(application.jobId);
     if (job == null) return OfferAcceptOutcome.jobMissing;
 
-    final wasOffered = application.status == ApplicationStatus.offered ||
+    final wasOffered =
+        application.status == ApplicationStatus.offered ||
         application.offerSentAt != null;
     if (!wasOffered) return OfferAcceptOutcome.notOfferable;
 
@@ -310,7 +331,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
       _close(application.id, ApplicationExpireReason.alreadyFilled);
 
       // 기술자에게 — 먼저 찼다는 한 줄.
-      _ref.read(notificationCenterProvider).emit(
+      _ref
+          .read(notificationCenterProvider)
+          .emit(
             kind: AlertKind.offerClosed,
             title: '이미 체결된 건입니다',
             body: '${job.siteName} · 자리가 먼저 찼습니다. 다른 일감을 확인해 보세요',
@@ -332,7 +355,8 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
   /// 기술자 — 제안 거절. 업체는 다른 지원자를 보면 됩니다.
   OfferDeclineOutcome declineOffer(String applicationId) {
     final application = byId(applicationId);
-    if (application == null || application.status != ApplicationStatus.offered) {
+    if (application == null ||
+        application.status != ApplicationStatus.offered) {
       return OfferDeclineOutcome.notOfferable;
     }
 
@@ -344,7 +368,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     ];
 
     final job = _jobOf(application.jobId);
-    _ref.read(notificationCenterProvider).emit(
+    _ref
+        .read(notificationCenterProvider)
+        .emit(
           kind: AlertKind.offerDeclined,
           title: '${application.workerName} 님이 제안을 거절했습니다',
           body: job == null
@@ -368,6 +394,11 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     final application = byId(applicationId);
     if (application == null || !application.status.isOpen) {
       return HireOutcome.notHireable;
+    }
+    // 인맥 제안은 기술자가 수락하기 전에는 업체가 바로 채용할 수 없습니다.
+    if (application.fromNetwork &&
+        application.status == ApplicationStatus.offered) {
+      return HireOutcome.offerPending;
     }
 
     final job = _jobOf(application.jobId);
@@ -395,7 +426,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     ];
 
     final job = _jobOf(application.jobId);
-    _ref.read(notificationCenterProvider).emit(
+    _ref
+        .read(notificationCenterProvider)
+        .emit(
           kind: AlertKind.applicationRejected,
           title: job == null
               ? '${application.workerName} 님의 지원을 거절했습니다'
@@ -432,7 +465,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
         .where((g) => g.skillLevel == level)
         .fold<int>(0, (sum, g) => sum + g.headcount);
 
-    final siteId = _ref.read(employerSitesProvider.notifier).ensureSiteForHire(
+    final siteId = _ref
+        .read(employerSitesProvider.notifier)
+        .ensureSiteForHire(
           siteName: job.siteName,
           startDate: job.workStartDate,
           endDate: job.workEndDate,
@@ -442,17 +477,31 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
           junior: headcountOf(SkillLevel.junior),
         );
 
-    _ref.read(contractsProvider.notifier).add(
+    // 등급별 일당은 정산 기준 — 지원자의 등급에 맞는 일당을 씁니다.
+    final gradeReq = grades
+        .where((g) => g.skillLevel.label == application.techTier)
+        .firstOrNull;
+    final contractDailyWage = gradeReq != null && gradeReq.dailyWageWon > 0
+        ? gradeReq.dailyWageWon
+        : job.dailyWage;
+    final contractTrade = application.trade.isNotEmpty
+        ? application.trade
+        : job.tradeName;
+
+    _ref
+        .read(contractsProvider.notifier)
+        .add(
           ContractMock(
             id: 'contract-${application.id}',
             jobId: job.id,
             siteId: siteId,
             workerName: application.workerName,
             workerPhone: application.phone,
-            trade: application.trade,
+            trade: contractTrade,
+            techTier: application.techTier,
             startDate: job.workStartDate,
             endDate: job.workEndDate,
-            dailyWage: job.dailyWage,
+            dailyWage: contractDailyWage,
             employerName: job.employer.nickname,
             employerPhone: job.employerPhone,
           ),
@@ -466,10 +515,13 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     }
 
     // 기술자에게 — 채용 확정 한 줄.
-    _ref.read(notificationCenterProvider).emit(
+    _ref
+        .read(notificationCenterProvider)
+        .emit(
           kind: AlertKind.applicationHired,
           title: '${job.siteName} 채용이 확정되었습니다',
-          body: '${job.employer.nickname} · ${_md(job.workStartDate)} 시작 · '
+          body:
+              '${job.employer.nickname} · ${_md(job.workStartDate)} 시작 · '
               '일당 ${MoneyFormat.won(job.dailyWage)}',
           targetRoute: 'jobs',
           targetPath: '/jobs/my-applications?jobId=${job.id}',
@@ -478,7 +530,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
 
     // 업체에게 — 기술자가 먼저 수락했다는 한 줄. (업체가 직접 채용하면 필요 없음)
     if (byWorker) {
-      _ref.read(notificationCenterProvider).emit(
+      _ref
+          .read(notificationCenterProvider)
+          .emit(
             kind: AlertKind.offerAccepted,
             title: '${application.workerName} 님이 수락했습니다 · 채용 확정',
             body: '${job.siteName} · 계약과 스케줄에 올렸습니다',
@@ -511,8 +565,8 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
 
 final applicationsProvider =
     StateNotifierProvider<ApplicationsNotifier, List<JobApplication>>(
-  (ref) => ApplicationsNotifier(ref),
-);
+      (ref) => ApplicationsNotifier(ref),
+    );
 
 /// 채용으로 맺어진 목업 계약 — 업체 스케줄의 배치 명단과 기술자 '내 스케줄'이
 /// **같은 이 목록**을 봅니다. (기술자 출역 한 줄은 계약에서 만들어집니다)
@@ -524,14 +578,18 @@ final applicationsProvider =
 ///   갱신으로 바꾸면 됩니다. 화면은 [contractsProvider] 하나만 봅니다.
 class ContractsNotifier extends StateNotifier<List<ContractMock>> {
   ContractsNotifier(this._ref)
-      : super(List<ContractMock>.from(Mocks.contracts));
+    : super(
+        List<ContractMock>.from([
+          ...Mocks.contracts,
+          ...Mocks.employerPlacements,
+        ]),
+      );
 
   /// 화면이 쓰는 다른 창구들(현장 이름·알림)을 읽기 위한 ref.
   final Ref _ref;
 
-  List<ContractMock> forSite(String siteId) => List<ContractMock>.unmodifiable(
-        state.where((c) => c.siteId == siteId),
-      );
+  List<ContractMock> forSite(String siteId) =>
+      List<ContractMock>.unmodifiable(state.where((c) => c.siteId == siteId));
 
   ContractMock? byId(String contractId) {
     for (final contract in state) {
@@ -592,7 +650,9 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
     ];
 
     final site = _siteOf(contract.siteId);
-    _ref.read(notificationCenterProvider).emit(
+    _ref
+        .read(notificationCenterProvider)
+        .emit(
           id: 'payment-confirmed-$contractId-${d.year}${d.month}${d.day}',
           kind: AlertKind.paymentConfirm,
           title: '${site?.siteName ?? contract.trade} 입금 확인 완료',
@@ -624,5 +684,5 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
 
 final contractsProvider =
     StateNotifierProvider<ContractsNotifier, List<ContractMock>>(
-  (ref) => ContractsNotifier(ref),
-);
+      (ref) => ContractsNotifier(ref),
+    );
