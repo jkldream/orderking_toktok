@@ -46,6 +46,54 @@ void main() {
     expect(bars.top, greaterThanOrEqualTo(dayText.bottom - 1));
   });
 
+  testWidgets('평소 달력은 현장 막대만 — 공정 얇은 바는 팔레트에서만', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final withProcesses = EmployerSiteMock(
+      id: 's-2',
+      siteName: '공정 있는 현장',
+      startDate: DateTime(2026, 12, 1),
+      endDate: DateTime(2026, 12, 20),
+      rainbowIndex: 1,
+      processes: [
+        SiteProcessMock(
+          id: 'p-1',
+          name: '철거',
+          startDate: DateTime(2026, 12, 1),
+          endDate: DateTime(2026, 12, 3),
+        ),
+        SiteProcessMock(
+          id: 'p-2',
+          name: '목공',
+          startDate: DateTime(2026, 12, 4),
+          endDate: DateTime(2026, 12, 10),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          body: EmployerMonthCalendar(
+            focusedMonth: DateTime(2026, 12),
+            selectedDate: DateTime(2026, 12, 1),
+            sites: [withProcesses],
+            onSelectDate: (_) {},
+            onShiftMonth: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final thinBars = tester
+        .widgetList<Positioned>(find.byType(Positioned))
+        .where((p) => p.height == 2.0)
+        .length;
+    expect(thinBars, 0);
+  });
+
   testWidgets('[현장 추가] → 팔레트 칠하기 → [완료]로 현장이 만들어진다', (tester) async {
     await tester.binding.setSurfaceSize(const Size(420, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
