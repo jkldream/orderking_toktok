@@ -163,6 +163,7 @@ class TeamManagementPage extends ConsumerWidget {
                   horizontal: AppSpacing.xxs,
                 ),
                 child: Text(
+                  '합계는 날짜마다 그날의 일당으로 계산합니다. (월 중간에 일당이 바뀌면 날짜별 금액이 다릅니다)\n'
                   '팀장이 정산을 확인하면 ‘팀원 확인 대기’가 되고, 팀원이 확인하면 ‘확인 완료’로 끝납니다.\n'
                   '팀원은 언제든 스스로 팀을 나갈 수 있고(팀원 화면의 ‘팀 나가기’), 팀장은 이 화면에서 내보낼 수 있습니다.',
                   style: textTheme.bodySmall,
@@ -712,8 +713,11 @@ class TeamManagementPage extends ConsumerWidget {
                       style: textTheme.titleSmall!.copyWith(fontSize: AppFontSizes.body),
                     ),
                     const SizedBox(height: AppSpacing.hairline),
+                    // 합계는 '날짜마다 그날의 일당'을 더한 값입니다. 한 줄에
+                    // 곱셈으로 적으면 일당이 섞였을 때 숫자가 안 맞아 보이므로,
+                    // 여기서는 일한 날수·품수·일당을 나란히 적습니다.
                     Text(
-                      '${member.days}일 × ${_poom(member.poom)}품 × ${_won(member.dailyWage)}',
+                      '${member.days}일 · ${_poom(member.poom)}품 · 일당 ${_won(member.dailyWage)}',
                       style: textTheme.bodySmall,
                     ),
                   ],
