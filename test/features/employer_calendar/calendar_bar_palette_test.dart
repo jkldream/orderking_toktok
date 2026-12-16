@@ -47,7 +47,7 @@ void main() {
   });
 
   testWidgets('[현장 추가] → 팔레트 칠하기 → [완료]로 현장이 만들어진다', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(420, 1200));
+    await tester.binding.setSurfaceSize(const Size(420, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     final container = ProviderContainer();
@@ -75,6 +75,8 @@ void main() {
     await tester.tap(find.text('목공'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('15').first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('완료'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('완료'));
     await tester.pumpAndSettle();

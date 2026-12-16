@@ -187,18 +187,7 @@ class _WeekRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    if (painting && processPaint != null) {
-      return _PaintWeekRow(
-        weekStart: weekStart,
-        focusedMonth: focusedMonth,
-        selectedDate: selectedDate,
-        processPaint: processPaint!,
-        dayNumberHeight: dayNumberHeight,
-        onSelectDate: onSelectDate,
-        onPaintDrag: onPaintDrag,
-      );
-    }
-
+    // 다른 현장의 무지개 막대 — 팔레트로 칠하는 중에도 아래에 그대로 보입니다.
     final segments = layoutWeekBarSegments(
       weekStart: weekStart,
       runs: [
@@ -211,6 +200,21 @@ class _WeekRow extends StatelessWidget {
           ),
       ],
     );
+    if (painting && processPaint != null) {
+      return _PaintWeekRow(
+        weekStart: weekStart,
+        focusedMonth: focusedMonth,
+        selectedDate: selectedDate,
+        processPaint: processPaint!,
+        dayNumberHeight: dayNumberHeight,
+        onSelectDate: onSelectDate,
+        onPaintDrag: onPaintDrag,
+        siteSegments: segments,
+        barHeight: barHeight,
+        barGap: barGap,
+      );
+    }
+
     final laneCount = segments.isEmpty
         ? 0
         : segments.map((e) => e.lane).reduce((a, b) => a > b ? a : b) + 1;
@@ -286,6 +290,9 @@ class _PaintWeekRow extends StatelessWidget {
     required this.dayNumberHeight,
     required this.onSelectDate,
     this.onPaintDrag,
+    this.siteSegments = const [],
+    this.barHeight = MonthCalendarMetrics.barHeight,
+    this.barGap = MonthCalendarMetrics.barGap,
   });
 
   final DateTime weekStart;
@@ -295,6 +302,11 @@ class _PaintWeekRow extends StatelessWidget {
   final double dayNumberHeight;
   final ValueChanged<DateTime> onSelectDate;
   final ValueChanged<DateTime>? onPaintDrag;
+
+  /// 같은 주의 다른 현장 막대 — 팔레트 모드에서도 아래에 깔아 줍니다.
+  final List<MonthBarSegment> siteSegments;
+  final double barHeight;
+  final double barGap;
 
   int _key(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
 
@@ -460,6 +472,39 @@ class _PaintWeekRow extends StatelessWidget {
               },
             ),
           ),
+        if (siteSegments.isNotEmpty) ...[
+          const SizedBox(height: EmployerMonthCalendar.dayToBarGap),
+          SizedBox(
+            height: (siteSegments
+                        .map((e) => e.lane)
+                        .reduce((a, b) => a > b ? a : b) +
+                    1) *
+                (barHeight + barGap),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final cellW = constraints.maxWidth / 7;
+                return Stack(
+                  children: [
+                    for (final seg in siteSegments)
+                      Positioned(
+                        left: seg.startCol * cellW + AppSpacing.hairline,
+                        width: (seg.endCol - seg.startCol + 1) * cellW -
+                            AppSpacing.hairline * 2,
+                        top: seg.lane * (barHeight + barGap),
+                        height: barHeight,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: seg.color,
+                            borderRadius: BorderRadius.zero,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ],
     );
   }
