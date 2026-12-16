@@ -1,28 +1,39 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
-/// 닉네임 + 체결/총 구인/별점. 터치 시 평판 팝오버.
-class NicknameBundle extends ConsumerWidget {
-  const NicknameBundle({super.key, required this.data, this.compact = false});
+/// 닉네임 덩어리 — 닉네임 + **객관적 사실 숫자** (스펙 1.9, v1 필수).
+///
+/// 별점·평점·칭호는 없습니다.
+/// - 업체: 입금완료 · 미확인 · 월 구인 품수 · 누적 품수
+/// - 기술자: 체결 · 취소 · 재고용
+/// 평소에는 사실 숫자를 한 줄로 간략히 보여 주고, 터치하면 상세 팝오버
+/// (바텀시트)로 항목별 숫자와 한 달 달력(일정 있는 날/빈 날만)을 보여 줍니다.
+class NicknameBundle extends StatelessWidget {
+  const NicknameBundle({
+    super.key,
+    required this.data,
+    this.compact = false,
+    this.showAvatar = true,
+  });
 
   final NicknameBundleData data;
+
+  /// true면 닉네임만 (상세는 터치하면 그대로 열립니다)
   final bool compact;
 
-  String get _statsLine =>
-      '체결 ${data.totalContracts}건 · 총 ${data.totalHiredCount}명'
-      ' · ★ ${data.rating.toStringAsFixed(1)}';
+  final bool showAvatar;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
     return InkWell(
+      key: ValueKey<String>('nickname-bundle-${data.profileId}'),
       borderRadius: AppRadii.borderSm,
-      onTap: () => _showReputationPopover(context),
+      onTap: () => showNicknameBundleDetail(context, data),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.xxs,
@@ -31,15 +42,19 @@ class NicknameBundle extends ConsumerWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircleAvatar(
-              radius: compact ? 12 : 16,
-              backgroundColor: AppColors.navyOverlay,
-              child: Text(
-                data.nickname.isNotEmpty ? data.nickname.substring(0, 1) : '?',
-                style: textTheme.labelMedium!.copyWith(color: AppColors.gold),
+            if (showAvatar) ...[
+              CircleAvatar(
+                radius: compact ? 12 : 16,
+                backgroundColor: AppColors.navyOverlay,
+                child: Text(
+                  data.nickname.isNotEmpty
+                      ? data.nickname.substring(0, 1)
+                      : '?',
+                  style: textTheme.labelMedium!.copyWith(color: AppColors.gold),
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
+              const SizedBox(width: AppSpacing.xs),
+            ],
             Flexible(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,8 +69,8 @@ class NicknameBundle extends ConsumerWidget {
                   if (!compact) ...[
                     const SizedBox(height: AppSpacing.hairline),
                     Text(
-                      _statsLine,
-                      maxLines: 1,
+                      data.headline,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodySmall!.copyWith(
                         color: AppColors.textSecondary,
@@ -70,62 +85,210 @@ class NicknameBundle extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Future<void> _showReputationPopover(BuildContext context) {
-    // 셸 본문 Navigator가 아니라 루트에 열어 FAB에 가려지지 않게 함
-    return showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      showDragHandle: true,
-      builder: (context) {
-        final textTheme = Theme.of(context).textTheme;
+/// 닉네임 덩어리 상세 팝오버 — 터치/호버 시 펼쳐지는 상세.
+Future<void> showNicknameBundleDetail(
+  BuildContext context,
+  NicknameBundleData data,
+) {
+  return showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (context) => NicknameBundleDetail(data: data),
+  );
+}
 
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              0,
-              AppSpacing.md,
-              AppSpacing.lg,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+class NicknameBundleDetail extends StatelessWidget {
+  const NicknameBundleDetail({super.key, required this.data});
+
+  final NicknameBundleData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
-                Text(data.nickname, style: textTheme.headlineSmall),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  '체결 ${data.totalContracts}건 · '
-                  '총 ${data.totalHiredCount}명 · '
-                  '평점 ${data.rating.toStringAsFixed(1)}/10',
-                  style: textTheme.bodyMedium,
+                Expanded(
+                  child: Text(data.nickname, style: textTheme.headlineSmall),
                 ),
-                const SizedBox(height: AppSpacing.md),
-                Text('재고용 우수 상위 파트너', style: textTheme.titleSmall),
-                const SizedBox(height: AppSpacing.xs),
-                if (data.topPartnerships.isEmpty)
-                  Text('아직 파트너 기록이 없습니다.', style: textTheme.bodySmall)
-                else
-                  ...data.topPartnerships.map(
-                    (p) => ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      title: Text(p.companyName),
-                      subtitle: Text('체결 ${p.contractCount}회'),
-                      trailing: Text(
-                        '★ ${p.ratingByCompany.toStringAsFixed(1)}',
-                        style: textTheme.labelLarge!.copyWith(
-                          color: AppColors.gold,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                    vertical: AppSpacing.hairline,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.goldSoft,
+                    borderRadius: AppRadii.borderPill,
+                  ),
+                  child: Text(
+                    data.role.label,
+                    style: textTheme.labelSmall!.copyWith(
+                      color: AppColors.gold,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              '사실 숫자만 보여 줍니다 · 별점 없음',
+              style: textTheme.bodySmall!.copyWith(
+                color: AppColors.textTertiary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.navySurface,
+                borderRadius: AppRadii.borderMd,
+                border: Border.all(color: AppColors.divider),
+              ),
+              child: Column(
+                children: [
+                  for (final (index, row) in data.factRows.indexed) ...[
+                    if (index > 0) Divider(height: 1, color: AppColors.divider),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(row.label, style: textTheme.bodyMedium),
+                          ),
+                          Text(
+                            row.value,
+                            style: textTheme.titleSmall!.copyWith(
+                              color: AppColors.gold,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (data.internalScoreAvg != null &&
+                data.internalScoreCount > 0) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '내부 평가 점수(비공개 장부) · '
+                '${data.internalScoreAvg!.toStringAsFixed(1)} / 10 · '
+                '${data.internalScoreCount}건',
+                style: textTheme.bodySmall,
+              ),
+            ],
+            if (data.statsMonth.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                '집계 기준 ${data.statsMonth}',
+                style: textTheme.labelSmall!.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+              ),
+            ],
+            if (data.monthAvailability.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text('이번 달 일정', style: textTheme.titleSmall),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                '일정 내용은 보이지 않고, 일정이 있는 날과 비어 있는 날만 보여 줍니다.',
+                style: textTheme.bodySmall!.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Wrap(
+                spacing: AppSpacing.xxs,
+                runSpacing: AppSpacing.xxs,
+                children: [
+                  for (final mark in data.monthAvailability)
+                    Container(
+                      width: AppSpacing.xl,
+                      height: AppSpacing.xl,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: mark.isAvailable
+                            ? Colors.transparent
+                            : AppColors.gold,
+                        border: Border.all(
+                          color: mark.isAvailable
+                              ? AppColors.divider
+                              : AppColors.gold,
+                        ),
+                      ),
+                      child: Text(
+                        '${mark.date.day}',
+                        style: textTheme.labelSmall!.copyWith(
+                          color: mark.isAvailable
+                              ? AppColors.textSecondary
+                              : AppColors.textOnGold,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xxs),
+              Row(
+                children: [
+                  Container(
+                    width: AppSpacing.n10,
+                    height: AppSpacing.n10,
+                    decoration: BoxDecoration(
+                      color: AppColors.gold,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-              ],
+                  const SizedBox(width: AppSpacing.hairline),
+                  Text('일정 있음', style: textTheme.labelSmall),
+                  const SizedBox(width: AppSpacing.sm),
+                  Container(
+                    width: AppSpacing.n10,
+                    height: AppSpacing.n10,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.divider),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.hairline),
+                  Text('비어 있음', style: textTheme.labelSmall),
+                ],
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              '정상 이력은 영구 유지하고, 실수 기록(취소·노쇼)은 1년이 지나면 '
+              '외부에 보이지 않습니다. 취소 유효 집계는 최근 1년입니다.',
+              style: textTheme.labelSmall!.copyWith(
+                color: AppColors.textTertiary,
+              ),
             ),
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 }

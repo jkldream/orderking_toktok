@@ -26,9 +26,12 @@ String _namesOf(List<JobApplication> rows) =>
 /// - 알림은 여기서만 [NotificationCenter.emit] 으로 남깁니다.
 ///   (화면에서 누른 동작의 결과로만 생깁니다 — 상대 계정을 흉내내지 않습니다)
 class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
-  ApplicationsNotifier(this._ref, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now,
-      super(List<JobApplication>.from(Mocks.applications));
+  ApplicationsNotifier(
+    this._ref, {
+    DateTime Function()? clock,
+    List<JobApplication>? initial,
+  }) : _clock = clock ?? DateTime.now,
+       super(List<JobApplication>.from(initial ?? Mocks.applications));
 
   final Ref _ref;
 

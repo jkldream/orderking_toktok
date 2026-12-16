@@ -8,6 +8,10 @@ import 'package:order_king/features/employer/calendar/presentation/site_process_
 import 'package:order_king/features/employer/company/presentation/company_info_page.dart';
 import 'package:order_king/features/employer/job_manage/presentation/applicant_management_page.dart';
 import 'package:order_king/features/employer/job_register/presentation/job_registration_page.dart';
+import 'package:order_king/features/my/presentation/safety_docs_page.dart';
+import 'package:order_king/features/my/presentation/tax_export_page.dart';
+import 'package:order_king/features/my/presentation/terms_page.dart';
+import 'package:order_king/features/my/presentation/withdraw_page.dart';
 import 'package:order_king/features/settings/presentation/settings_page.dart';
 import 'package:order_king/features/start/presentation/start_gate.dart';
 import 'package:order_king/features/worker/jobs/presentation/job_seeking_history_page.dart';
@@ -34,6 +38,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsPage(),
+      ),
+      // 세무 내보내기 — 정산 장부 CSV·표 미리보기 (업체·기술자 공통)
+      GoRoute(
+        path: '/my/tax-export',
+        builder: (context, state) => const TaxExportPage(),
+      ),
+      // 안심 서류 안내 — 서버 미저장 원칙 (기술자)
+      GoRoute(
+        path: '/my/safety-docs',
+        builder: (context, state) => const SafetyDocsPage(),
+      ),
+      // 약관 · 개인정보 · 동의 내역
+      GoRoute(path: '/terms', builder: (context, state) => const TermsPage()),
+      // 회원 탈퇴 — 진행 중 계약·미정산 보류, 30일 재가입 제한
+      GoRoute(
+        path: '/my/withdraw',
+        builder: (context, state) => const WithdrawPage(),
       ),
       // 기술자 — 내 프로필 (기술자 모드 My > '내 프로필')
       GoRoute(

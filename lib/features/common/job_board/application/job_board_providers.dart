@@ -1,8 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
+import 'package:order_king/features/common/job_board/application/job_report_models.dart';
+import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
 export 'package:order_king/core/mocks/demo_data.dart' show Mocks;
+export 'package:order_king/features/common/job_board/application/job_report_models.dart';
 
 final jobBoardFilterProvider =
     StateNotifierProvider<JobBoardFilterNotifier, JobBoardFilter>((ref) {
@@ -40,29 +44,74 @@ class JobSortOrderNotifier extends StateNotifier<JobSortOrder> {
 final expandedJobIdProvider = StateProvider<String?>((ref) => null);
 
 /// 신고 접수함 — 공고 `⋯ > 신고` (허위/스팸/금전요구 3종, 스펙 1.1)
-class JobReport {
-  const JobReport({
-    required this.jobId,
-    required this.jobTitle,
-    required this.reason,
-    required this.reportedAt,
-  });
-
-  final String jobId;
-  final String jobTitle;
-  final String reason;
-  final DateTime reportedAt;
-}
-
+///
+/// 운영자 처리(스펙 2.4.2): [hideJob] `[공고 내리기]` — 공고를 숨기고 작성자에게 알림,
+/// [dismiss] `[문제없음]`. 처리한 신고는 상태가 바뀌고 다시 처리할 수 없습니다.
 final jobReportsProvider =
     StateNotifierProvider<JobReportsNotifier, List<JobReport>>(
-      (ref) => JobReportsNotifier(),
+      (ref) => JobReportsNotifier(ref),
     );
 
 class JobReportsNotifier extends StateNotifier<List<JobReport>> {
-  JobReportsNotifier() : super(const []);
+  JobReportsNotifier(this._ref) : super(List<JobReport>.from(Mocks.jobReports));
+
+  final Ref _ref;
 
   void add(JobReport report) => state = [report, ...state];
+
+  JobReport? byId(String id) {
+    for (final r in state) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
+
+  /// `[공고 내리기]` — 신고를 숨김으로 처리하고 공고를 내린다 (is_hidden).
+  /// 작성자에게는 숨김 처리 알림이 한 줄 남습니다 (스펙 2.4.2).
+  bool hideJob(String reportId) {
+    final report = byId(reportId);
+    if (report == null || !report.isPending) return false;
+    final now = DateTime.now();
+    state = [
+      for (final r in state)
+        r.id == reportId
+            ? r.copyWith(status: JobReportStatus.hidden, handledAt: now)
+            : r,
+    ];
+
+    final jobs = _ref.read(jobBoardJobsProvider.notifier);
+    final job = jobs.byId(report.jobId);
+    if (job != null) {
+      jobs.update(
+        job.copyWith(isHidden: true, hiddenAt: now, hiddenBy: '운영자'),
+      );
+    }
+
+    _ref
+        .read(notificationCenterProvider)
+        .emit(
+          kind: AlertKind.system,
+          title: '공고가 숨김 처리되었습니다',
+          body: '${report.jobTitle} · 신고 사유: ${report.reason}',
+          targetRoute: 'jobs',
+          actionLabel: '구인 보기',
+        );
+    return true;
+  }
+
+  /// `[문제없음]` — 신고를 기각하고 공고는 그대로 둔다.
+  bool dismiss(String reportId) {
+    final report = byId(reportId);
+    if (report == null || !report.isPending) return false;
+    final now = DateTime.now();
+    state = [
+      for (final r in state)
+        r.id == reportId
+            ? r.copyWith(status: JobReportStatus.noIssue, handledAt: now)
+            : r,
+    ];
+    return true;
+  }
 }
 
 /// [jobBoardJobsProvider]를 읽으므로, 관리자 읽기 전용 화면처럼 하위
@@ -73,7 +122,9 @@ final filteredJobsProvider = Provider<List<JobPostingMock>>(
   (ref) {
     final filter = ref.watch(jobBoardFilterProvider);
     final order = ref.watch(jobSortOrderProvider);
-    var list = List<JobPostingMock>.from(ref.watch(jobBoardJobsProvider));
+    var list = List<JobPostingMock>.from(ref.watch(jobBoardJobsProvider))
+      // 비공개 공고(인맥 바로 제안용)와 운영자가 내린 공고는 게시판에 보이지 않습니다.
+      ..removeWhere((j) => j.isPrivate || j.isHidden);
 
     if (filter.trade != null) {
       list = list.where((j) => j.tradeName == filter.trade).toList();

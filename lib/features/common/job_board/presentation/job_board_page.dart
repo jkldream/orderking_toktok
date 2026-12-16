@@ -82,14 +82,16 @@ class JobBoardPage extends ConsumerWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
+    final now = DateTime.now();
     ref
         .read(jobReportsProvider.notifier)
         .add(
           JobReport(
+            id: 'report-${now.microsecondsSinceEpoch}',
             jobId: job.id,
             jobTitle: job.siteName,
             reason: reason,
-            reportedAt: DateTime.now(),
+            reportedAt: now,
           ),
         );
     ScaffoldMessenger.of(

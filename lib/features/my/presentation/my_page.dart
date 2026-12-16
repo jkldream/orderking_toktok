@@ -5,63 +5,27 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_mode.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/features/common/notifications/application/notification_center.dart';
+import 'package:order_king/features/common/notifications/presentation/notification_page.dart';
 import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
 import 'package:order_king/features/start/application/start_gate_provider.dart';
 import 'package:order_king/features/worker/profile/application/worker_profile_provider.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
+import 'package:order_king/shared/widgets/nickname_bundle.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-/// My — 내 정보 + 설정 진입.
+/// 고객센터 문의 이메일 — v1은 안내 문구 + 문의 이메일 링크만 둡니다 (스펙 2.4.1).
+/// (데모용 주소 — 출시 전 실제 문의 주소로 확정)
+const String kOrderKingSupportEmail = 'help@orderking.kr';
+
+/// My — 내 정보 · 사실 숫자 평판 · 모드 전환 · 설정/세무/약관/탈퇴 진입.
 ///
 /// 맨 위 카드는 **지금 내 이름과 전화번호**를 보여 주고, 누르면
 /// 기술자는 '내 프로필', 업체는 '회사 정보'로 들어갑니다.
 /// 화면 색(밝게/어둡게)은 '설정' 안에서 바꿉니다.
 class MyPage extends ConsumerWidget {
   const MyPage({super.key});
-
-  /// 아직 만들지 않은 자리 — 무엇이 들어갈 자리인지만 한 줄로 알려 줍니다.
-  Future<void> _showComingSoon(
-    BuildContext context, {
-    required String label,
-    required String line,
-  }) {
-    final textTheme = Theme.of(context).textTheme;
-    return showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            0,
-            AppSpacing.md,
-            AppSpacing.md,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '$label · 준비 중입니다',
-                style: textTheme.titleMedium!.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(line, style: textTheme.bodyMedium),
-              const SizedBox(height: AppSpacing.md),
-              SizedBox(
-                height: AppSpacing.xxl,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(sheetContext).pop(),
-                  child: const Text('확인'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   /// 로그아웃 — 시작 화면(둘러보기 처음)으로 돌아갑니다. 저장한 것은 지우지 않습니다.
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
@@ -89,6 +53,77 @@ class MyPage extends ConsumerWidget {
     await ref.read(startGateProvider.notifier).backToStart();
   }
 
+  /// 고객센터 v1 — 안내 문구 + 문의 이메일 링크만 (스펙 2.4.1, 확정).
+  Future<void> _showCustomerCenter(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            0,
+            AppSpacing.md,
+            AppSpacing.md,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '고객센터',
+                style: textTheme.titleMedium!.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '오더킹 사용 중 궁금한 점이나 불편한 점을 문의 이메일로 보내 주세요.\n'
+                '앱 안 문의 시스템은 v1에서 운영하지 않습니다.',
+                style: textTheme.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              OutlinedButton.icon(
+                key: const Key('customer-center-email'),
+                onPressed: () async {
+                  final uri = Uri(
+                    scheme: 'mailto',
+                    path: kOrderKingSupportEmail,
+                    queryParameters: {'subject': '오더킹 문의'},
+                  );
+                  try {
+                    await launchUrl(uri);
+                  } catch (_) {
+                    // 메일 앱을 열 수 없는 환경(웹 미리보기 등)에서는 아무 일도 하지 않습니다.
+                  }
+                },
+                icon: const Icon(Icons.mail_outline_rounded, size: 18),
+                label: Text('이메일로 문의하기 · $kOrderKingSupportEmail'),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '오더킹은 구인·구직을 돕는 도구이며, 정산·분쟁은 당사자끼리 '
+                '전화로 해결합니다.',
+                style: textTheme.bodySmall!.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SizedBox(
+                height: AppSpacing.xxl,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  child: const Text('확인'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(modeProvider);
@@ -97,6 +132,7 @@ class MyPage extends ConsumerWidget {
 
     final worker = ref.watch(workerProfileProvider);
     final company = ref.watch(companyProfileProvider);
+    final unreadCount = ref.watch(notificationBadgeCountProvider);
 
     final name = isWorker
         ? (worker.name.isEmpty ? '내 프로필을 등록해 주세요' : worker.name)
@@ -117,8 +153,10 @@ class MyPage extends ConsumerWidget {
     ];
 
     final phone = isWorker ? worker.phone : company.phone;
+    final bundle = isWorker ? Mocks.myWorkerBundle : Mocks.myEmployerBundle;
 
     return ListView(
+      key: const Key('my-scroll'),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
         AppSpacing.sm,
@@ -223,7 +261,70 @@ class MyPage extends ConsumerWidget {
             ),
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.xs),
+
+        // 오픈 이벤트 무료 이용 안내 (스펙 1.11 — v1 전원 무료, 결제 동선 없음)
+        Container(
+          key: const Key('my-free-event-banner'),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.goldSoft,
+            borderRadius: AppRadii.borderMd,
+            border: Border.all(color: AppColors.gold.withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.celebration_outlined,
+                size: AppSpacing.iconMd,
+                color: AppColors.gold,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  '오픈 이벤트 무료 이용 중 — 팀 기능 포함 v1 전원 무료',
+                  style: textTheme.bodySmall!.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+
+        // 내 평판 — 닉네임 덩어리 사실 숫자 (스펙 1.9, 별점 없음)
+        Container(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.sm,
+            AppSpacing.xs,
+            AppSpacing.sm,
+            AppSpacing.xs,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.navySurface,
+            borderRadius: AppRadii.borderMd,
+            border: Border.all(color: AppColors.divider),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isWorker ? '내 평판 · 사실 숫자' : '업체 평판 · 사실 숫자',
+                style: textTheme.labelMedium!.copyWith(
+                  color: AppColors.textTertiary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              NicknameBundle(data: bundle),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
         _menuRow(
           context,
           icon: isWorker ? Icons.badge_outlined : Icons.storefront_outlined,
@@ -232,6 +333,17 @@ class MyPage extends ConsumerWidget {
           onTap: () =>
               context.push(isWorker ? '/worker/profile' : '/employer/company'),
         ),
+        // 모드 전환 — 업체 ↔ 기술자 (헤더 스위처와 같은 동작)
+        _menuRow(
+          context,
+          key: const Key('my-mode-switch'),
+          icon: Icons.swap_horiz_rounded,
+          label: isWorker ? '업체 모드로 전환' : '기술자 모드로 전환',
+          detail: isWorker ? '업체 4탭으로 보기' : '기술자 5탭으로 보기',
+          onTap: () => ref
+              .read(modeProvider.notifier)
+              .setMode(isWorker ? AppMode.order : AppMode.worker),
+        ),
         _menuRow(
           context,
           icon: Icons.palette_outlined,
@@ -239,46 +351,61 @@ class MyPage extends ConsumerWidget {
           detail: '화면 색 · 알림',
           onTap: () => context.push('/settings'),
         ),
+        // 세무 내보내기 — 정산 장부만 CSV·표 미리보기 (스펙 2.4.1·4.5)
         _menuRow(
           context,
+          key: const Key('my-tax-export'),
           icon: Icons.description_outlined,
-          label: isWorker ? '안심 서류' : '세무 증빙',
-          detail: '준비 중',
-          onTap: () => _showComingSoon(
-            context,
-            label: isWorker ? '안심 서류' : '세무 증빙',
-            line: isWorker
-                ? '실명·자격증·경력 확인 서류를 올려 두는 자리입니다. '
-                      '서류가 확인되면 업체가 기술자를 더 쉽게 믿고 부를 수 있습니다.'
-                : '노임 지급 내역으로 세금계산서·증빙을 뽑는 자리입니다. '
-                      '현장별로 지급한 노임이 그대로 증빙이 됩니다.',
-          ),
+          label: '세무 내보내기',
+          detail: '정산 장부 · CSV · 표 미리보기',
+          onTap: () => context.push('/my/tax-export'),
         ),
-        _menuRow(
-          context,
-          icon: Icons.star_outline_rounded,
-          label: isWorker ? '명예 칭호' : '받은 평가',
-          detail: '준비 중',
-          onTap: () => _showComingSoon(
+        if (isWorker)
+          _menuRow(
             context,
-            label: isWorker ? '명예 칭호' : '받은 평가',
-            line: isWorker
-                ? '함께 일한 횟수와 등급이 쌓여 붙는 칭호 자리입니다. '
-                      '따로 별점을 매기는 화면은 만들지 않습니다.'
-                : '지급 확인·지연 건수 같은 사실만 쌓이는 자리입니다. '
-                      '업체에는 별도 평가 화면을 두지 않습니다.',
+            key: const Key('my-safety-docs'),
+            icon: Icons.verified_user_outlined,
+            label: '안심 서류',
+            detail: '서버 미저장 · 안내',
+            onTap: () => context.push('/my/safety-docs'),
           ),
-        ),
         _menuRow(
           context,
           icon: Icons.help_outline_rounded,
           label: '고객센터',
-          detail: '준비 중',
-          onTap: () => _showComingSoon(
-            context,
-            label: '고객센터',
-            line: '문의·공지·앱 사용 안내가 들어갈 자리입니다.',
+          detail: '문의 이메일',
+          onTap: () => _showCustomerCenter(context),
+        ),
+        _menuRow(
+          context,
+          key: const Key('my-notifications'),
+          icon: Icons.notifications_none_rounded,
+          label: '공지 & 알림',
+          detail: unreadCount > 0 ? '안 읽음 $unreadCount건' : '새 알림 없음',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('공지 & 알림')),
+                body: const NotificationPage(),
+              ),
+            ),
           ),
+        ),
+        _menuRow(
+          context,
+          key: const Key('my-terms'),
+          icon: Icons.privacy_tip_outlined,
+          label: '약관 · 개인정보',
+          detail: '이용약관 · 처리방침 · 동의 내역',
+          onTap: () => context.push('/terms'),
+        ),
+        _menuRow(
+          context,
+          key: const Key('my-withdraw'),
+          icon: Icons.person_off_outlined,
+          label: '회원 탈퇴',
+          detail: '개인정보 파기',
+          onTap: () => context.push('/my/withdraw'),
         ),
         const SizedBox(height: AppSpacing.sm),
         const Divider(height: 1),
@@ -288,7 +415,7 @@ class MyPage extends ConsumerWidget {
           context,
           icon: Icons.admin_panel_settings_outlined,
           label: '관리자',
-          detail: '읽기 전용',
+          detail: '운영자 전용',
           onTap: () => context.push('/admin'),
         ),
         _menuRow(
@@ -306,6 +433,7 @@ class MyPage extends ConsumerWidget {
 
   Widget _menuRow(
     BuildContext context, {
+    Key? key,
     required IconData icon,
     required String label,
     required String detail,
@@ -318,6 +446,7 @@ class MyPage extends ConsumerWidget {
         color: AppColors.navySurface,
         borderRadius: AppRadii.borderMd,
         child: InkWell(
+          key: key,
           onTap: onTap,
           borderRadius: AppRadii.borderMd,
           child: Container(

@@ -4,6 +4,7 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/features/my/application/nickname_change_provider.dart';
 import 'package:order_king/features/worker/profile/application/worker_profile_provider.dart';
 import 'package:order_king/shared/widgets/ok_region_fields.dart';
 
@@ -75,6 +76,20 @@ class _WorkerProfilePageState extends ConsumerState<WorkerProfilePage> {
       return;
     }
 
+    // 닉네임(이름)은 가입 후 30일 내 1회만 변경 가능 (스펙 0.2)
+    final current = ref.read(workerProfileProvider);
+    final nameChanged = next.name.trim() != current.name.trim();
+    if (nameChanged &&
+        !ref.read(nicknameChangeProvider.notifier).requestChange()) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('닉네임은 가입 후 30일 내 1회만 변경할 수 있습니다.'),
+        ),
+      );
+      return;
+    }
+
     await ref.read(workerProfileProvider.notifier).save(next);
     if (!mounted) return;
     ScaffoldMessenger.of(
@@ -120,6 +135,12 @@ class _WorkerProfilePageState extends ConsumerState<WorkerProfilePage> {
               hintText: '예) 김성호',
             ),
             onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            NicknameChangeState.warning,
+            key: const Key('worker-nickname-warning'),
+            style: textTheme.labelSmall!.copyWith(color: AppColors.gold),
           ),
           const SizedBox(height: AppSpacing.sm),
           DropdownButtonFormField<String>(
@@ -167,6 +188,12 @@ class _WorkerProfilePageState extends ConsumerState<WorkerProfilePage> {
               hintText: '예) 010-1234-5678',
             ),
             onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            '전화번호는 체결 전에 반드시 입력해야 합니다.',
+            key: const Key('worker-phone-guide'),
+            style: textTheme.labelSmall,
           ),
           const SizedBox(height: AppSpacing.sm),
           TextField(

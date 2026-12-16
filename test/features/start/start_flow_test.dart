@@ -116,7 +116,8 @@ void main() {
     await switchMode(tester, '기술자');
     await goMy(tester);
 
-    expect(find.text('봉담 목수'), findsOneWidget);
+    // 이름은 위 카드와 내 평판(닉네임 덩어리)에 함께 보입니다.
+    expect(find.text('봉담 목수'), findsWidgets);
     expect(find.text('010-1234-5678'), findsOneWidget);
 
     // 내 프로필 — 진입
@@ -157,8 +158,8 @@ void main() {
     await pumpApp(tester);
     await goMy(tester);
 
-    // 업체 My — 회사명·담당자·전화가 보인다
-    expect(find.text('봉담 인테리어'), findsOneWidget);
+    // 업체 My — 회사명·담당자·전화가 보인다 (위 카드 + 내 평판)
+    expect(find.text('봉담 인테리어'), findsWidgets);
     expect(find.text('010-1234-5678'), findsOneWidget);
     expect(find.textContaining('담당 홍길동'), findsOneWidget);
 
@@ -185,20 +186,75 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('My의 세 줄(안심 서류·명예 칭호·고객센터)은 준비 중 안내가 뜬다',
+  testWidgets('My의 안심 서류·고객센터·세무 내보내기·약관·탈퇴 화면이 열린다',
       (tester) async {
     passedStart();
     await pumpApp(tester);
     await switchMode(tester, '기술자');
     await goMy(tester);
 
-    for (final label in ['안심 서류', '명예 칭호', '고객센터']) {
-      await tester.tap(find.text(label));
-      await tester.pumpAndSettle();
-      expect(find.text('$label · 준비 중입니다'), findsOneWidget, reason: label);
-      await tester.tap(find.text('확인'));
-      await tester.pumpAndSettle();
-    }
+    // 안심 서류 — 서버 미저장 원칙 안내 (스펙 1.10)
+    await tester.dragUntilVisible(
+      find.byKey(const Key('my-safety-docs')),
+      find.byKey(const Key('my-scroll')),
+      const Offset(0, -200),
+    );
+    await tester.tap(find.byKey(const Key('my-safety-docs')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('안심 서류 이미지는 서버에 저장하지 않습니다'), findsOneWidget);
+    await tester.tap(find.byTooltip('뒤로'));
+    await tester.pumpAndSettle();
+
+    // 고객센터 — 안내 문구 + 문의 이메일 링크만 (스펙 2.4.1)
+    await tester.dragUntilVisible(
+      find.text('고객센터'),
+      find.byKey(const Key('my-scroll')),
+      const Offset(0, -200),
+    );
+    await tester.tap(find.text('고객센터'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('customer-center-email')), findsOneWidget);
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+
+    // 세무 내보내기 — 동의 문구(4.5)를 거쳐 장부 미리보기
+    await tester.dragUntilVisible(
+      find.byKey(const Key('my-tax-export')),
+      find.byKey(const Key('my-scroll')),
+      const Offset(0, -200),
+    );
+    await tester.tap(find.byKey(const Key('my-tax-export')));
+    await tester.pumpAndSettle();
+    expect(find.text('세무 자료 내보내기 동의'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tax-export-agree')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('세무 내보내기 동의 완료'), findsOneWidget);
+    expect(find.text('정산 장부 미리보기'), findsOneWidget);
+    // 표 미리보기와 CSV 문자열 확인
+    expect(find.byKey(const Key('term-placeholder-never')), findsNothing);
+    await tester.dragUntilVisible(
+      find.byKey(const Key('tax-export-toggle-csv')),
+      find.byType(ListView).last,
+      const Offset(0, -160),
+    );
+    await tester.tap(find.byKey(const Key('tax-export-toggle-csv')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('tax-export-csv-preview')), findsOneWidget);
+    await tester.tap(find.byTooltip('뒤로'));
+    await tester.pumpAndSettle();
+
+    // 약관 · 개인정보 → 탈퇴 화면
+    await tester.dragUntilVisible(
+      find.byKey(const Key('my-terms')),
+      find.byKey(const Key('my-scroll')),
+      const Offset(0, -200),
+    );
+    await tester.tap(find.byKey(const Key('my-terms')));
+    await tester.pumpAndSettle();
+    expect(find.text('개인정보 처리방침'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('terms-open-withdraw')));
+    await tester.pumpAndSettle();
+    expect(find.text('회원 탈퇴 전에 확인해 주세요'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

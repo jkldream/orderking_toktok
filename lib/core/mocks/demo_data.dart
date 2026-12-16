@@ -10,6 +10,7 @@
 //    보고 지었고, 어긋난 항목은 README 의 '스키마 대조 메모'에 적어 두었습니다.
 // ─────────────────────────────────────────────────────────────────────
 import 'package:order_king/features/common/applications/application/application_models.dart';
+import 'package:order_king/features/common/job_board/application/job_report_models.dart';
 import 'package:order_king/features/common/notifications/application/notification_models.dart';
 import 'package:order_king/features/worker/dashboard/application/worker_shift_builder.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
@@ -391,65 +392,68 @@ abstract final class Mocks {
 
   static const regionOptions = ['서울 마포', '서울 강남', '서울 송파', '경기 성남', '인천 연수'];
 
+  /// 업체 닉네임 덩어리 — 스펙 1.9 사실 숫자만 (별점·평점 없음)
   static final employers = [
     const NicknameBundleData(
       profileId: 'emp-1',
       nickname: '한빛소장',
-      totalContracts: 128,
-      totalHiredCount: 340,
-      rating: 9.4,
-      topPartnerships: [
-        PartnershipSnapshot(
-          companyName: '대성인테리어',
-          contractCount: 22,
-          ratingByCompany: 9.6,
-        ),
-        PartnershipSnapshot(
-          companyName: '블루하우스',
-          contractCount: 15,
-          ratingByCompany: 9.2,
-        ),
-      ],
+      role: BundleRole.employer,
+      paidCompletedCount: 128,
+      unpaidCount: 1,
+      monthRecruitPoom: 24,
+      totalPoom: 340,
+      statsMonth: '2026-12',
     ),
     const NicknameBundleData(
       profileId: 'emp-2',
       nickname: '공간팀장',
-      totalContracts: 67,
-      totalHiredCount: 154,
-      rating: 8.9,
-      topPartnerships: [
-        PartnershipSnapshot(
-          companyName: '오픈스튜디오',
-          contractCount: 11,
-          ratingByCompany: 9.0,
-        ),
-      ],
+      role: BundleRole.employer,
+      paidCompletedCount: 67,
+      unpaidCount: 0,
+      monthRecruitPoom: 11.5,
+      totalPoom: 154,
+      statsMonth: '2026-12',
     ),
     const NicknameBundleData(
       profileId: 'emp-3',
       nickname: '라인파트너스',
-      totalContracts: 203,
-      totalHiredCount: 512,
-      rating: 9.7,
-      topPartnerships: [
-        PartnershipSnapshot(
-          companyName: '노을공사',
-          contractCount: 40,
-          ratingByCompany: 9.8,
-        ),
-        PartnershipSnapshot(
-          companyName: '시공킹',
-          contractCount: 28,
-          ratingByCompany: 9.5,
-        ),
-        PartnershipSnapshot(
-          companyName: '빌드온',
-          contractCount: 19,
-          ratingByCompany: 9.4,
-        ),
-      ],
+      role: BundleRole.employer,
+      paidCompletedCount: 203,
+      unpaidCount: 2,
+      monthRecruitPoom: 38,
+      totalPoom: 512,
+      statsMonth: '2026-12',
     ),
   ];
+
+  /// 내(업체 모드) 평판 — My 화면의 사실 숫자 카드
+  static const myEmployerBundle = NicknameBundleData(
+    profileId: 'emp-me',
+    nickname: '봉담 인테리어',
+    role: BundleRole.employer,
+    paidCompletedCount: 86,
+    unpaidCount: 0,
+    monthRecruitPoom: 14.5,
+    totalPoom: 214,
+    statsMonth: '2026-12',
+  );
+
+  /// 내(기술자 모드) 평판 — My 화면의 사실 숫자 카드
+  static const myWorkerBundle = NicknameBundleData(
+    profileId: 'worker-me',
+    nickname: '봉담 목수',
+    role: BundleRole.worker,
+    contractCount: 12,
+    cancelCount: 0,
+    rehireCount: 4,
+    statsMonth: '2026-12',
+  );
+
+  /// 업체 기본 지급 방식 — 인맥 바로 제안 시트에 미리 채워 둡니다 (스펙 1.8)
+  static const employerDefaultPayMethod = '당일';
+
+  /// 지급 방식 5종 (스펙 1.1.1)
+  static const payMethods = ['당일', '익일', '마감 후', '주급', '월말'];
 
   /// 구인공고 목록
   static List<JobPostingMock> get jobPostings =>
@@ -748,6 +752,8 @@ abstract final class Mocks {
         memo: '손 빠르고 마감 깔끔. 중문 달기 좋아함',
         lastWorked: ago(2),
         contractCount: 14,
+        cancelCount: 0,
+        rehireCount: 13,
       ),
       DirectoryContactMock(
         workerId: 'w-2',
@@ -759,6 +765,8 @@ abstract final class Mocks {
         memo: '수평 잘 잡음. 자재 미리 챙겨 옴',
         lastWorked: ago(9),
         contractCount: 11,
+        cancelCount: 1,
+        rehireCount: 9,
       ),
       DirectoryContactMock(
         workerId: 'w-3',
@@ -770,6 +778,8 @@ abstract final class Mocks {
         memo: '욕실 위주. 이틀 전엔 연락해야 함',
         lastWorked: ago(23),
         contractCount: 6,
+        cancelCount: 1,
+        rehireCount: 4,
       ),
       DirectoryContactMock(
         workerId: 'w-4',
@@ -781,6 +791,8 @@ abstract final class Mocks {
         memo: '증빙 서류 잘 챙김',
         lastWorked: ago(41),
         contractCount: 4,
+        cancelCount: 0,
+        rehireCount: 2,
       ),
       DirectoryContactMock(
         workerId: 'w-5',
@@ -792,6 +804,8 @@ abstract final class Mocks {
         memo: '작은 방 단독은 아직 무리',
         lastWorked: ago(76),
         contractCount: 1,
+        cancelCount: 1,
+        rehireCount: 0,
       ),
     ];
   }
@@ -1358,6 +1372,42 @@ abstract final class Mocks {
   static List<AppNotification> get notifications =>
       kUseMockData ? _notifications() : const <AppNotification>[];
 
+  /// 신고 접수함 — 공고 `⋯ > 신고`로 들어온 신고 (스펙 1.1·2.4.2)
+  ///
+  /// 관리자 신고 목록 탭이 비어 보이지 않게 접수 2건 + 처리 완료 1건을 심어 둡니다.
+  static List<JobReport> get jobReports => kUseMockData
+      ? _jobReports()
+      : const <JobReport>[];
+
+  static List<JobReport> _jobReports() {
+    final now = DateTime.now();
+    return [
+      JobReport(
+        id: 'report-seed-1',
+        jobId: 'job-3',
+        jobTitle: '분당 아파트 도배',
+        reason: '스팸',
+        reportedAt: now.subtract(const Duration(hours: 2)),
+      ),
+      JobReport(
+        id: 'report-seed-2',
+        jobId: 'job-5',
+        jobTitle: '송도 카페 샷시',
+        reason: '허위',
+        reportedAt: now.subtract(const Duration(hours: 5)),
+      ),
+      JobReport(
+        id: 'report-seed-3',
+        jobId: 'job-2',
+        jobTitle: '잠실 상가 리모델링',
+        reason: '금전요구',
+        reportedAt: now.subtract(const Duration(days: 1)),
+        status: JobReportStatus.noIssue,
+        handledAt: now.subtract(const Duration(hours: 20)),
+      ),
+    ];
+  }
+
   static List<AppNotification> _notifications() {
     final now = DateTime.now();
     DateTime ago({int minutes = 0, int hours = 0, int days = 0}) =>
@@ -1618,44 +1668,50 @@ abstract final class Mocks {
     const bongdamBundle = NicknameBundleData(
       profileId: 'admin-emp-1',
       nickname: '봉담 인테리어',
-      totalContracts: 86,
-      totalHiredCount: 214,
-      rating: 9.3,
+      paidCompletedCount: 86,
+      unpaidCount: 0,
+      monthRecruitPoom: 14.5,
+      totalPoom: 214,
     );
     const dongtanBundle = NicknameBundleData(
       profileId: 'admin-emp-2',
       nickname: '동탄 한빛인테리어',
-      totalContracts: 41,
-      totalHiredCount: 97,
-      rating: 9.0,
+      paidCompletedCount: 41,
+      unpaidCount: 1,
+      monthRecruitPoom: 9,
+      totalPoom: 97,
     );
     const suwonBundle = NicknameBundleData(
       profileId: 'admin-emp-3',
       nickname: '수원 공간디자인',
-      totalContracts: 63,
-      totalHiredCount: 155,
-      rating: 9.1,
+      paidCompletedCount: 63,
+      unpaidCount: 0,
+      monthRecruitPoom: 12,
+      totalPoom: 155,
     );
     const osanBundle = NicknameBundleData(
       profileId: 'admin-emp-4',
       nickname: '오산 대성목공',
-      totalContracts: 28,
-      totalHiredCount: 61,
-      rating: 8.7,
+      paidCompletedCount: 28,
+      unpaidCount: 0,
+      monthRecruitPoom: 7.5,
+      totalPoom: 61,
     );
     const pyeongtaekBundle = NicknameBundleData(
       profileId: 'admin-emp-5',
       nickname: '평택 우성건설',
-      totalContracts: 52,
-      totalHiredCount: 130,
-      rating: 8.9,
+      paidCompletedCount: 52,
+      unpaidCount: 2,
+      monthRecruitPoom: 11,
+      totalPoom: 130,
     );
     const gangnamBundle = NicknameBundleData(
       profileId: 'admin-emp-6',
       nickname: '강남 라인파트너스',
-      totalContracts: 203,
-      totalHiredCount: 512,
-      rating: 9.7,
+      paidCompletedCount: 203,
+      unpaidCount: 0,
+      monthRecruitPoom: 16,
+      totalPoom: 512,
     );
 
     return [

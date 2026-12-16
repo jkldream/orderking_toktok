@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:order_king/app.dart';
+import 'package:order_king/features/admin/application/admin_access_provider.dart';
 import 'package:order_king/features/admin/application/admin_map_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,13 +19,22 @@ void main() {
     });
   });
 
+  /// 테스트용 잠금 번호 — 실제 번호는 코드에 평문으로 두지 않습니다.
+  const testPasscode = '1357';
+
   Future<void> pumpApp(WidgetTester tester, {Size size = const Size(900, 1400)}) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       ProviderScope(
         // 위젯 테스트에서는 OSM 타일을 받지 않습니다. 핀은 그대로 그려집니다.
-        overrides: [adminMapTilesEnabledProvider.overrideWithValue(false)],
+        overrides: [
+          adminMapTilesEnabledProvider.overrideWithValue(false),
+          // 잠금 번호는 해시로만 비교합니다 — 테스트는 테스트용 해시를 끼웁니다.
+          adminPasscodeHashProvider.overrideWithValue(
+            hashAdminPasscode(testPasscode),
+          ),
+        ],
         child: const OrderKingApp(),
       ),
     );
@@ -38,6 +48,13 @@ void main() {
 
   Future<void> openAdminFromMy(WidgetTester tester) async {
     await tester.tap(navLabel('My'));
+    await tester.pumpAndSettle();
+    // My가 길어져 관리자 행은 아래에 있습니다 — 그 줄이 보일 때까지 내립니다.
+    await tester.dragUntilVisible(
+      find.text('관리자'),
+      find.byKey(const Key('my-scroll')),
+      const Offset(0, -240),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('관리자'));
     await tester.pumpAndSettle();
@@ -59,19 +76,20 @@ void main() {
   }
 
   Future<void> unlock(WidgetTester tester) async {
-    for (var i = 0; i < 4; i++) {
-      await tester.tap(find.byKey(const Key('admin-key-0')));
+    for (final digit in testPasscode.split('')) {
+      await tester.tap(find.byKey(Key('admin-key-$digit')));
       await tester.pumpAndSettle();
     }
   }
 
-  testWidgets('My 맨 아래 관리자 행 → 숫자 네 자리 잠금 → 임시 코드로 통과', (tester) async {
+  testWidgets('My 맨 아래 관리자 행 → 숫자 네 자리 잠금 → 맞는 번호로 통과', (tester) async {
     await pumpApp(tester);
     await openAdminFromMy(tester);
 
-    // 잠금 화면: 임시 코드 안내가 보인다.
+    // 잠금 화면: 운영자 전용 안내가 보이고, 잠금 번호는 화면에 찍지 않는다.
     expect(find.text('관리자 화면'), findsOneWidget);
-    expect(find.text('임시 코드 0000'), findsOneWidget);
+    expect(find.text('운영자만 들어올 수 있습니다'), findsOneWidget);
+    expect(find.textContaining(testPasscode), findsNothing);
     expect(find.text('① 지역별 집계'), findsNothing);
 
     // 틀린 번호는 통과하지 못한다.
@@ -82,7 +100,7 @@ void main() {
     expect(find.text('코드가 맞지 않습니다. 다시 눌러 주세요.'), findsOneWidget);
     expect(find.text('① 지역별 집계'), findsNothing);
 
-    // 임시 코드 0000 → 관리자 화면
+    // 맞는 번호 → 관리자 화면
     await unlock(tester);
     expect(find.text('① 지역별 집계'), findsOneWidget);
     expect(find.text('읽기 전용 — 이 화면에서는 아무것도 바뀌지 않습니다'), findsOneWidget);

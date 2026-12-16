@@ -501,14 +501,16 @@ void main() {
       await tester.tap(find.text('허위 공고 신고'));
       await tester.pumpAndSettle();
 
-      // 다이얼로그가 뜨고, 아직 접수 전입니다.
+      // 다이얼로그가 뜨고, 아직 접수 전입니다. (데모에는 지난 신고 3건이 심어져
+      // 있으므로 접수 건수가 늘지 않는 것으로 확인합니다)
+      final before = container.read(jobReportsProvider).length;
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.textContaining('허위 공고'), findsWidgets);
-      expect(container.read(jobReportsProvider), isEmpty);
+      expect(container.read(jobReportsProvider), hasLength(before));
 
       await tester.tap(find.text('취소'));
       await tester.pumpAndSettle();
-      expect(container.read(jobReportsProvider), isEmpty);
+      expect(container.read(jobReportsProvider), hasLength(before));
 
       // 다시 골라 [신고 접수]를 누르면 그때 접수됩니다.
       await tester.tap(find.byIcon(Icons.more_horiz).first);
@@ -518,8 +520,8 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, '신고 접수'));
       await tester.pumpAndSettle();
 
-      expect(container.read(jobReportsProvider), hasLength(1));
-      expect(container.read(jobReportsProvider).single.reason, '허위 공고');
+      expect(container.read(jobReportsProvider), hasLength(before + 1));
+      expect(container.read(jobReportsProvider).first.reason, '허위 공고');
       expect(find.textContaining('신고가 접수되었습니다'), findsOneWidget);
     });
   });

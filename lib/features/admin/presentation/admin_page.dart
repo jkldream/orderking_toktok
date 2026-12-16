@@ -10,6 +10,7 @@ import 'package:order_king/features/admin/application/admin_access_provider.dart
 import 'package:order_king/features/admin/application/admin_aggregate.dart';
 import 'package:order_king/features/admin/application/admin_visit_log_provider.dart';
 import 'package:order_king/features/admin/presentation/widgets/admin_map_section.dart';
+import 'package:order_king/features/common/job_board/application/job_board_providers.dart';
 
 /// `/admin` — 잠금을 통과해야 관리자 화면이 열립니다.
 ///
@@ -157,17 +158,22 @@ class _AdminLockViewState extends ConsumerState<AdminLockView> {
                           ),
                           child: Column(
                             children: [
+                              Icon(
+                                Icons.admin_panel_settings_outlined,
+                                size: 22,
+                                color: AppColors.gold,
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
                               Text(
-                                '임시 코드 $kAdminTemporaryPasscode',
+                                '운영자만 들어올 수 있습니다',
                                 style: textTheme.titleSmall!.copyWith(
-                                  color: AppColors.gold,
                                   fontWeight: FontWeight.w800,
-                                  letterSpacing: 2,
                                 ),
                               ),
                               const SizedBox(height: AppSpacing.hairline),
                               Text(
-                                '관리자 계정을 붙이기 전까지 쓰는 임시 번호입니다.',
+                                '잠금 번호는 운영자에게만 안내됩니다.\n'
+                                '번호를 분실했다면 운영자에게 다시 받으세요.',
                                 style: textTheme.bodySmall,
                                 textAlign: TextAlign.center,
                               ),
@@ -322,6 +328,9 @@ class AdminDashboardPage extends ConsumerStatefulWidget {
 class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
   final GlobalKey _employersSectionKey = GlobalKey();
 
+  /// 0 = 지역 집계, 1 = 신고 목록 (스펙 2.4.2)
+  int _tab = 0;
+
   static final _postDateFormat = DateFormat('M/d');
   static final _visitedAtFormat = DateFormat('M/d HH:mm');
 
@@ -357,6 +366,10 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
     final filterCode = ref.watch(adminRegionFilterProvider);
     final employers = ref.watch(adminEmployerListProvider);
     final visits = ref.watch(adminVisitLogProvider);
+    final pendingReports = ref
+        .watch(jobReportsProvider)
+        .where((r) => r.isPending)
+        .length;
     final textTheme = Theme.of(context).textTheme;
     final filterRegion = filterCode == null
         ? null
@@ -404,7 +417,16 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
           const SizedBox(width: AppSpacing.xs),
         ],
       ),
-      body: ListView(
+      body: Column(
+        children: [
+          _AdminTabBar(
+            selected: _tab,
+            pendingReports: pendingReports,
+            onSelect: (tab) => setState(() => _tab = tab),
+          ),
+          Expanded(
+            child: _tab == 0
+                ? ListView(
         key: const Key('admin-scroll'),
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md,
@@ -530,6 +552,10 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
                 ],
               ),
             ),
+        ],
+      )
+              : const AdminReportsTab(),
+          ),
         ],
       ),
     );
@@ -925,6 +951,244 @@ class _EmployerTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 관리자 화면 탭 — 지역 집계 / 신고 목록 (스펙 2.4.2).
+class _AdminTabBar extends StatelessWidget {
+  const _AdminTabBar({
+    required this.selected,
+    required this.pendingReports,
+    required this.onSelect,
+  });
+
+  final int selected;
+  final int pendingReports;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    Widget tab(int index, String label, Key key) {
+      final on = selected == index;
+      return Expanded(
+        child: GestureDetector(
+          key: key,
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onSelect(index),
+          child: Container(
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            decoration: BoxDecoration(
+              color: on ? AppColors.goldSoft : Colors.transparent,
+              borderRadius: AppRadii.borderMd,
+              border: Border.all(
+                color: on ? AppColors.gold : AppColors.divider,
+              ),
+            ),
+            child: Text(
+              label,
+              style: textTheme.labelMedium!.copyWith(
+                fontWeight: on ? FontWeight.w800 : FontWeight.w500,
+                color: on ? AppColors.gold : AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      child: Row(
+        children: [
+          tab(0, '지역 집계', const Key('admin-tab-dashboard')),
+          const SizedBox(width: AppSpacing.xs),
+          tab(
+            1,
+            pendingReports > 0 ? '신고 목록 $pendingReports' : '신고 목록',
+            const Key('admin-tab-reports'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 관리자 신고 목록 탭 — 접수된 신고를 확인하고 `[공고 내리기]` / `[문제없음]`
+/// 두 버튼으로 처리합니다 (스펙 2.4.2, 확정).
+class AdminReportsTab extends ConsumerWidget {
+  const AdminReportsTab({super.key});
+
+  static final _dateFormat = DateFormat('M/d HH:mm');
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textTheme = Theme.of(context).textTheme;
+    final reports = ref.watch(jobReportsProvider);
+
+    if (reports.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Text(
+            '접수된 신고가 없습니다.',
+            style: textTheme.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      key: const Key('admin-reports-list'),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.xxl,
+      ),
+      itemCount: reports.length,
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.xs),
+      itemBuilder: (context, index) {
+        final report = reports[index];
+        final statusColor = switch (report.status) {
+          JobReportStatus.received => AppColors.gold,
+          JobReportStatus.hidden => AppColors.error,
+          JobReportStatus.noIssue => AppColors.textSecondary,
+        };
+
+        return Container(
+          key: Key('admin-report-${report.id}'),
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: AppColors.navySurface,
+            borderRadius: AppRadii.borderMd,
+            border: Border.all(
+              color: report.isPending
+                  ? AppColors.gold.withValues(alpha: 0.4)
+                  : AppColors.divider,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      report.jobTitle,
+                      style: textTheme.titleSmall!.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xxs),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.n7,
+                      vertical: AppSpacing.hairline,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.16),
+                      borderRadius: AppRadii.borderPill,
+                    ),
+                    child: Text(
+                      report.status.label,
+                      style: textTheme.labelSmall!.copyWith(
+                        color: statusColor,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                '사유 ${report.reason} · 접수 ${_dateFormat.format(report.reportedAt)}',
+                style: textTheme.bodySmall,
+              ),
+              if (report.handledAt != null) ...[
+                const SizedBox(height: AppSpacing.hairline),
+                Text(
+                  '처리 ${_dateFormat.format(report.handledAt!)}',
+                  style: textTheme.labelSmall!.copyWith(
+                    color: AppColors.textTertiary,
+                  ),
+                ),
+              ],
+              if (report.isPending) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: AppSpacing.xxl - AppSpacing.xs,
+                        child: OutlinedButton(
+                          key: Key('report-dismiss-${report.id}'),
+                          onPressed: () {
+                            final ok = ref
+                                .read(jobReportsProvider.notifier)
+                                .dismiss(report.id);
+                            if (!ok) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  '${report.jobTitle} · 문제없음으로 처리했습니다',
+                                ),
+                              ),
+                            );
+                          },
+                          child: const Text('문제없음'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: SizedBox(
+                        height: AppSpacing.xxl - AppSpacing.xs,
+                        child: ElevatedButton(
+                          key: Key('report-hide-${report.id}'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.error,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () {
+                            final ok = ref
+                                .read(jobReportsProvider.notifier)
+                                .hideJob(report.id);
+                            if (!ok) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  '${report.jobTitle} · 공고를 내렸습니다 (숨김 처리)',
+                                ),
+                              ),
+                            );
+                          },
+                          child: const Text(
+                            '공고 내리기',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 }

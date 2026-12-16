@@ -1,16 +1,38 @@
 // UI에 보이는 필드 = 이후 DB 스키마 후보.
 // 지금은 목업 전용 DTO이며 Supabase와 연결하지 않습니다.
 
-/// 닉네임 덩어리 (랭킹/공고/인맥 공통)
+/// 닉네임 덩어리의 주체 — 업체는 입금·품수, 기술자는 체결·취소·재고용 (스펙 1.9)
+enum BundleRole {
+  employer('업체'),
+  worker('기술자');
+
+  const BundleRole(this.label);
+
+  final String label;
+}
+
+/// 닉네임 덩어리 (랭킹/공고/인맥 공통) — **객관적 사실 숫자만** 표시합니다.
+///
+/// 스펙 1.9(확정, v1 필수): 별점·평점·칭호는 없다.
+/// - 업체: 입금완료 건수 · 미확인 건수 · 월 구인 품수 · 누적 품수
+/// - 기술자: 체결 건수 · 취소 건수 · 재고용 건수
+/// (스키마 후보: `user_stats_snapshot`)
 class NicknameBundleData {
   const NicknameBundleData({
     required this.profileId,
     required this.nickname,
-    required this.totalContracts,
-    required this.totalHiredCount,
-    required this.rating,
-    this.representativeBadge = '',
-    this.topPartnerships = const [],
+    this.role = BundleRole.employer,
+    this.paidCompletedCount = 0,
+    this.unpaidCount = 0,
+    this.monthRecruitPoom = 0,
+    this.totalPoom = 0,
+    this.contractCount = 0,
+    this.cancelCount = 0,
+    this.rehireCount = 0,
+    this.statsMonth = '',
+    this.internalScoreAvg,
+    this.internalScoreCount = 0,
+    this.monthAvailability = const <ScheduleDayMark>[],
   });
 
   /// 프로필 ID (스키마 후보: profiles.id)
@@ -19,37 +41,63 @@ class NicknameBundleData {
   /// 닉네임 (스키마 후보: profiles.nickname)
   final String nickname;
 
-  /// 대표 칭호 배지 — My 페이지용. 구인공고 카드 한 줄에는 노출하지 않음.
-  final String representativeBadge;
+  /// 표시 주체 — 업체 / 기술자
+  final BundleRole role;
 
-  /// 체결: 구인공고를 올려 성사된 공고 건수
-  final int totalContracts;
+  /// 업체 — 입금 완료 건수
+  final int paidCompletedCount;
 
-  /// 총 구인: 체결을 통해 고용한 누적 인원수
-  final int totalHiredCount;
+  /// 업체 — 미확인 건수 (약속한 지급 기한 경과 다음 날부터 카운트, 스펙 1.4)
+  final int unpaidCount;
 
-  /// 평점 10점 만점 (스키마 후보: ranking_snapshot.rating)
-  final double rating;
+  /// 업체 — 월 구인 품수
+  final double monthRecruitPoom;
 
-  /// 재고용 우수 상위 파트너 (팝오버용)
-  final List<PartnershipSnapshot> topPartnerships;
-}
+  /// 업체 — 누적 품수
+  final double totalPoom;
 
-class PartnershipSnapshot {
-  const PartnershipSnapshot({
-    required this.companyName,
-    required this.contractCount,
-    required this.ratingByCompany,
-  });
-
-  /// 업체명 (스키마 후보: companies.name 또는 스냅샷)
-  final String companyName;
-
-  /// 해당 업체와의 체결 수
+  /// 기술자 — 체결 건수
   final int contractCount;
 
-  /// 해당 업체가 준 평점
-  final double ratingByCompany;
+  /// 기술자 — 취소 건수 (정상 이력은 영구, 실수 기록은 최근 1년만 집계)
+  final int cancelCount;
+
+  /// 기술자 — 재고용 건수 (같은 업체와 2회 이상 체결한 횟수)
+  final int rehireCount;
+
+  /// 집계 기준 월 (예: '2026-12')
+  final String statsMonth;
+
+  /// 비공개 내부 평가 점수 (스펙 1.8, 업체 장부가 만드는 값) — 없으면 null
+  final double? internalScoreAvg;
+  final int internalScoreCount;
+
+  /// 이번 달 달력 가용 표시 (스펙 1.9) — 일정 내용은 없이, 있는 날/빈 날만
+  final List<ScheduleDayMark> monthAvailability;
+
+  static String _poom(double value) => value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toStringAsFixed(1);
+
+  /// 평소 표시 — 사실 숫자 한 줄
+  String get headline => role == BundleRole.employer
+      ? '입금완료 $paidCompletedCount · 미확인 $unpaidCount'
+            ' · 월 ${_poom(monthRecruitPoom)}품 · 누적 ${_poom(totalPoom)}품'
+      : '체결 $contractCount건 · 취소 $cancelCount건 · 재고용 $rehireCount건';
+
+  /// 터치/호버 시 상세 팝오버에 보여 줄 항목
+  List<({String label, String value})> get factRows => role == BundleRole.employer
+      ? [
+          (label: '입금 완료', value: '$paidCompletedCount건'),
+          (label: '미확인', value: '$unpaidCount건'),
+          (label: '월 구인 품수', value: '${_poom(monthRecruitPoom)}품'),
+          (label: '누적 품수', value: '${_poom(totalPoom)}품'),
+        ]
+      : [
+          (label: '체결', value: '$contractCount건'),
+          (label: '취소 (최근 1년)', value: '$cancelCount건'),
+          (label: '재고용', value: '$rehireCount건'),
+        ];
 }
 
 /// 기술 등급 (초공 / 준공 / 기공)
@@ -148,6 +196,10 @@ class JobPostingMock {
     this.mealProvided,
     this.latitude,
     this.longitude,
+    this.isPrivate = false,
+    this.isHidden = false,
+    this.hiddenAt,
+    this.hiddenBy,
   });
 
   /// 공고 ID (스키마 후보: job_postings.id)
@@ -222,6 +274,14 @@ class JobPostingMock {
   final double? latitude;
   final double? longitude;
 
+  /// 비공개 공고 — 인맥 바로 제안 시 자동 생성 (스펙 1.1·1.2·1.8)
+  final bool isPrivate;
+
+  /// 운영자 숨김 — 신고 처리 [공고 내리기] (스펙 2.4.2)
+  final bool isHidden;
+  final DateTime? hiddenAt;
+  final String? hiddenBy;
+
   bool get isOpen => status == JobPostStatus.open;
 
   JobPostingMock copyWith({
@@ -253,6 +313,10 @@ class JobPostingMock {
     bool clearMeal = false,
     double? latitude,
     double? longitude,
+    bool? isPrivate,
+    bool? isHidden,
+    DateTime? hiddenAt,
+    String? hiddenBy,
   }) {
     return JobPostingMock(
       id: id ?? this.id,
@@ -289,6 +353,10 @@ class JobPostingMock {
       mealProvided: clearMeal ? null : (mealProvided ?? this.mealProvided),
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
+      isPrivate: isPrivate ?? this.isPrivate,
+      isHidden: isHidden ?? this.isHidden,
+      hiddenAt: hiddenAt ?? this.hiddenAt,
+      hiddenBy: hiddenBy ?? this.hiddenBy,
     );
   }
 
@@ -349,9 +417,9 @@ class JobBoardFilter {
 
 /// 인맥 장부 등급 (스키마 후보: directory_entries.grade A/B/C)
 enum DirectoryGrade {
-  ace('에이스', 'A'),
+  ace('최우선', 'A'),
   reserve('예비', 'B'),
-  normal('일반', 'C');
+  normal('제외', 'C');
 
   const DirectoryGrade(this.label, this.code);
 
@@ -371,6 +439,8 @@ class DirectoryContactMock {
     this.memo = '',
     this.lastWorked,
     this.contractCount = 0,
+    this.cancelCount = 0,
+    this.rehireCount = 0,
   });
 
   final String workerId;
@@ -393,6 +463,46 @@ class DirectoryContactMock {
 
   /// 함께한 체결 건수 (스키마 후보: contracts 집계)
   final int contractCount;
+
+  /// 취소 건수 — 최근 1년만 집계 (스펙 1.9)
+  final int cancelCount;
+
+  /// 재고용 건수 — 같은 업체와 2회 이상 체결한 횟수 (스펙 1.9)
+  final int rehireCount;
+
+  DirectoryContactMock copyWith({
+    DirectoryGrade? grade,
+    String? memo,
+    DateTime? lastWorked,
+    int? contractCount,
+    int? cancelCount,
+    int? rehireCount,
+  }) => DirectoryContactMock(
+    workerId: workerId,
+    nickname: nickname,
+    tradeCode: tradeCode,
+    techTier: techTier,
+    phone: phone,
+    grade: grade ?? this.grade,
+    memo: memo ?? this.memo,
+    lastWorked: lastWorked ?? this.lastWorked,
+    contractCount: contractCount ?? this.contractCount,
+    cancelCount: cancelCount ?? this.cancelCount,
+    rehireCount: rehireCount ?? this.rehireCount,
+  );
+
+  /// 인맥 카드 · 상세의 닉네임 덩어리 — 기술자 사실 숫자 (체결·취소·재고용)
+  NicknameBundleData toBundle({
+    List<ScheduleDayMark> monthAvailability = const [],
+  }) => NicknameBundleData(
+    profileId: workerId,
+    nickname: nickname,
+    role: BundleRole.worker,
+    contractCount: contractCount,
+    cancelCount: cancelCount,
+    rehireCount: rehireCount,
+    monthAvailability: monthAvailability,
+  );
 }
 
 /// 캘린더 팝오버용 가용/배정 날짜

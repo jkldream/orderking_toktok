@@ -3,12 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
-import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/applications/application/offer_rules.dart';
 import 'package:order_king/features/common/applications/presentation/widgets/application_confirm_sheet.dart';
 import 'package:order_king/features/common/applications/presentation/widgets/application_status_chip.dart';
+import 'package:order_king/features/common/contacts/application/directory_providers.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/employer/job_manage/application/network_offer_queue.dart';
 import 'package:order_king/shared/models/ui_models.dart';
@@ -636,7 +636,7 @@ class _SelectionBar extends StatelessWidget {
   }
 }
 
-class _ApplicantCard extends StatelessWidget {
+class _ApplicantCard extends ConsumerWidget {
   const _ApplicantCard({
     required this.application,
     required this.seatsLeft,
@@ -667,9 +667,11 @@ class _ApplicantCard extends StatelessWidget {
   final VoidCallback? onWithdraw;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
-    final ledger = Mocks.contactByName(application.workerName);
+    final ledger = ref
+        .watch(employerDirectoryProvider)
+        .byName(application.workerName);
     final gradeCode = application.gradeCode ?? ledger?.grade.code;
     final gradeLabel = application.gradeCode != null
         ? _gradeLabel(application.gradeCode!)
@@ -960,9 +962,9 @@ class _ApplicantCard extends StatelessWidget {
   };
 
   static String _gradeLabel(String code) => switch (code) {
-    'A' => '에이스',
+    'A' => '최우선',
     'B' => '예비',
-    _ => '일반',
+    _ => '제외',
   };
 }
 
@@ -992,7 +994,11 @@ class _NetworkProposalSheetState extends ConsumerState<_NetworkProposalSheet> {
       .seatsLeftForGrade(widget.job, grade);
 
   List<DirectoryContactMock> get _contacts {
-    final list = Mocks.directory.where((c) => c.techTier == _grade).toList()
+    final list = ref
+        .watch(employerDirectoryProvider)
+        .contacts
+        .where((c) => c.techTier == _grade)
+        .toList()
       ..sort((a, b) => a.grade.code.compareTo(b.grade.code));
     return list;
   }

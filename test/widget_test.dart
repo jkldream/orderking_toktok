@@ -124,7 +124,7 @@ void main() {
     // 업체 My(네 번째) → 기술자 모드에서도 My(다섯 번째)
     await tester.tap(navLabel('My'));
     await tester.pumpAndSettle();
-    expect(find.text('세무 증빙'), findsOneWidget);
+    expect(find.text('세무 내보내기'), findsOneWidget);
 
     await switchMode(tester, '기술자');
     expect(find.text('안심 서류'), findsOneWidget);
@@ -164,7 +164,7 @@ void main() {
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       3,
     );
-    expect(find.text('세무 증빙'), findsOneWidget);
+    expect(find.text('세무 내보내기'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     // 기술자 My(다섯 번째)에서 업체로 — 메뉴가 하나 줄어도 인덱스가 넘치지 않는다.
@@ -178,7 +178,7 @@ void main() {
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       3,
     );
-    expect(find.text('세무 증빙'), findsOneWidget);
+    expect(find.text('세무 내보내기'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
