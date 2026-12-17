@@ -5,10 +5,12 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_mode.dart';
 import 'package:order_king/core/router/home_link.dart';
 import 'package:order_king/core/router/home_url_sync.dart';
+import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/job_board/presentation/job_board_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/employer_calendar_page.dart';
 import 'package:order_king/features/employer/contacts/presentation/employer_contacts_page.dart';
 import 'package:order_king/features/my/presentation/my_page.dart';
+import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/features/worker/contacts/presentation/worker_contacts_page.dart';
 import 'package:order_king/features/worker/dashboard/presentation/worker_dashboard_page.dart';
 import 'package:order_king/features/worker/team/presentation/team_management_page.dart';
@@ -60,6 +62,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   void initState() {
     super.initState();
     _applyLink(widget.link);
+    // 스펙 1.4: 한쪽만 확인하고 상대가 3일 무응답이면 자동 확정입니다.
+    // 앱을 열 때 한 번 돌려, 기한이 지난 계약을 확정으로 넘깁니다(없으면 아무 일 없음).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(contractsProvider.notifier).autoConfirmDue();
+      // 팀 정산도 같은 3일 규칙입니다(스펙 3.3).
+      ref.read(teamSettlementProvider.notifier).autoConfirmDue();
+    });
     // 처음 열 때도 주소에 지금 모드·탭을 적어 둡니다 — 그대로 북마크·공유할 수 있게.
     // (처음 한 번은 지금 기록을 덮어씁니다: 뒤로 가기로 빈 화면에 가지 않게)
     WidgetsBinding.instance.addPostFrameCallback(

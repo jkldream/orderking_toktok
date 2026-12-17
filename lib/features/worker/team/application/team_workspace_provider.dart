@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/features/common/applications/application/application_models.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
 
@@ -150,11 +151,20 @@ class TeamCalendarState {
     required this.contracts,
     required this.assignments,
     required this.replacements,
+    this.memberContracts = const <ContractMock>[],
   });
 
   final List<TeamContract> contracts;
   final List<TeamAssignment> assignments;
   final List<TeamReplacement> replacements;
+
+  /// 팀원 배치가 만든 **비공개 계약** — 스펙 1.3 "팀원 배치 = 비공개 계약".
+  /// 개인·팀 계약과 같은 `contracts` 모형([ContractMock])을 써서 일정·품수·정산·확인
+  /// 로직을 그대로 공유합니다(`contract_type = TEAM_MEMBER`).
+  final List<ContractMock> memberContracts;
+
+  List<ContractMock> memberContractsOf(String jobId) =>
+      memberContracts.where((c) => c.jobId == jobId).toList();
 
   /// 그날 배정된 줄들 (날짜 순, id 순)
   List<TeamAssignment> assignmentsOn(DateTime day) {
@@ -202,10 +212,12 @@ class TeamCalendarState {
     List<TeamContract>? contracts,
     List<TeamAssignment>? assignments,
     List<TeamReplacement>? replacements,
+    List<ContractMock>? memberContracts,
   }) => TeamCalendarState(
     contracts: contracts ?? this.contracts,
     assignments: assignments ?? this.assignments,
     replacements: replacements ?? this.replacements,
+    memberContracts: memberContracts ?? this.memberContracts,
   );
 }
 
@@ -228,6 +240,8 @@ TeamCalendarState initialTeamCalendar(DateTime now) {
       dailyWage: 270000,
       siteColorIndex: 18,
       placementConfirmed: true,
+      leaderName: Mocks.myProfile.nickname,
+      gradeHeadcounts: const {'기공': 2, '준공': 1, '초공': 1},
     ),
     TeamContract(
       id: 'team-contract-2',
@@ -240,6 +254,8 @@ TeamCalendarState initialTeamCalendar(DateTime now) {
       dailyWage: 260000,
       siteColorIndex: 15,
       placementConfirmed: true,
+      leaderName: Mocks.myProfile.nickname,
+      gradeHeadcounts: const {'기공': 2, '준공': 1},
     ),
   ];
 
@@ -318,10 +334,13 @@ class TeamCalendarNotifier extends StateNotifier<TeamCalendarState> {
   ///
   /// 스펙 3.3: 확정 시 팀원에게 **알림만 가고 수락/거절은 없습니다.**
   /// 팀장↔팀원 계약(TEAM_MEMBER)이 자동 생성되고 달력·팀 정산에 반영됩니다.
+  /// **스펙 1.3: 팀원 배치 = 비공개 계약** — 개인·팀 계약과 같은 [ContractMock]으로
+  /// 만들어 일정·품수·정산·확인 로직을 그대로 공유합니다(외부 표시만 다릅니다).
   /// 돌려주는 값: 만들어진 배정 줄 수
   int placeTeam({
     required TeamJob job,
     required Map<String, Set<DateTime>> memberDays,
+    Map<String, TeamMember> memberProfiles = const <String, TeamMember>{},
   }) {
     final cleaned = <String, Set<DateTime>>{};
     for (final entry in memberDays.entries) {
@@ -349,6 +368,13 @@ class TeamCalendarNotifier extends StateNotifier<TeamCalendarState> {
             dailyWage: job.dailyWage,
             siteColorIndex: job.siteColorIndex,
             placementConfirmed: true,
+            leaderName: Mocks.myProfile.nickname,
+            gradeHeadcounts: {
+              for (final grade in const ['기공', '준공', '초공'])
+                grade: cleaned.keys
+                    .where((id) => (memberProfiles[id]?.techTier.trim() ?? '') == grade)
+                    .length,
+            },
           );
     newContracts.add(contract);
 
@@ -375,6 +401,15 @@ class TeamCalendarNotifier extends StateNotifier<TeamCalendarState> {
     state = state.copyWith(
       contracts: newContracts,
       assignments: [...kept, ...added],
+      memberContracts: [
+        ...state.memberContracts.where((c) => c.jobId != job.id),
+        ..._memberContractsFor(
+          job: job,
+          memberDays: cleaned,
+          memberProfiles: memberProfiles,
+          now: now,
+        ),
+      ],
     );
 
     notifications?.emit(
@@ -387,14 +422,82 @@ class TeamCalendarNotifier extends StateNotifier<TeamCalendarState> {
     return total;
   }
 
+  /// 팀원별 비공개 계약(contract_type = TEAM_MEMBER) 만들기 — 스펙 1.3.
+  ///
+  /// 팀장↔팀원 계약이라 금액은 **팀 내부 일당**으로 잡고, 업체에는 보이지 않습니다.
+  List<ContractMock> _memberContractsFor({
+    required TeamJob job,
+    required Map<String, Set<DateTime>> memberDays,
+    required Map<String, TeamMember> memberProfiles,
+    required DateTime now,
+  }) {
+    final rows = <ContractMock>[];
+    for (final entry in memberDays.entries) {
+      final days = entry.value.toList()..sort();
+      if (days.isEmpty) continue;
+      final profile = memberProfiles[entry.key];
+      rows.add(
+        ContractMock(
+          id: 'tm-${job.id}-${entry.key}',
+          jobId: job.id,
+          siteId: '',
+          workerName: profile?.name ?? entry.key,
+          workerPhone: '',
+          trade: job.trade,
+          techTier: profile?.techTier ?? '',
+          startDate: days.first,
+          endDate: days.last,
+          dailyWage: profile?.dailyWage ?? job.dailyWage,
+          employerName: job.employerName,
+          teamLeaderName: Mocks.myProfile.nickname,
+          payMethod: '',
+          contractType: ContractType.teamMember,
+          workDays: {for (final day in days) day: 1.0},
+        ),
+      );
+    }
+    return rows;
+  }
+
+  /// 그날 그 현장의 등급 구성 — '기공 2 · 준공 1 · 초공 0'.
+  ///
+  /// 팀원 펑크 교체가 업체 통보 대상인지 가르는 기준입니다 (스펙 3.3).
+  String compositionOn(
+    DateTime day,
+    String jobId,
+    Map<String, TeamMember> profiles,
+  ) {
+    final tiers = <String, int>{'기공': 0, '준공': 0, '초공': 0};
+    for (final a in state.assignmentsOn(day)) {
+      if (a.jobId != jobId) continue;
+      final tier = a.isMercenary
+          ? '용병'
+          : (profiles[a.memberId]?.techTier.trim().isNotEmpty == true
+                ? profiles[a.memberId]!.techTier.trim()
+                : '기공');
+      tiers[tier] = (tiers[tier] ?? 0) + 1;
+    }
+    return tiers.entries
+        .where((e) => e.value > 0)
+        .map((e) => '${e.key} ${e.value}')
+        .join(' · ');
+  }
+
   /// 팀원 펑크 교체 — 그날 그 팀원만 빼고 다른 팀원 또는 **용병(일반 구인)**으로.
-  /// 교체 사실은 기록으로 남고 업체에 알림이 갑니다 (스펙 3.3).
+  ///
+  /// 스펙 3.3(2026-12-18 개정): **인원수·등급 구성이 같으면 업체 무통보**(팀장 장부에만
+  /// 기록), 인원수·등급 구성이 바뀌면 **자동 통보**합니다.
+  /// 교체 사실은 기록으로 남습니다.
   TeamReplacement? replaceAssignment(
     String assignmentId, {
     String? withMemberId,
     String? mercenaryName,
     required String fromMemberName,
     required String toLabel,
+    String fromTier = '',
+    String toTier = '',
+    String compositionBefore = '',
+    String compositionAfter = '',
   }) {
     final index = state.assignments.indexWhere((a) => a.id == assignmentId);
     if (index < 0) return null;
@@ -411,6 +514,9 @@ class TeamCalendarNotifier extends StateNotifier<TeamCalendarState> {
     final next = [...state.assignments];
     next[index] = updated;
     final now = _clock();
+    // 등급 구성이 그대로면 업체에 알리지 않습니다 (명단 교체는 팀장 장부만).
+    final sameComposition =
+        fromTier.trim().isNotEmpty && fromTier.trim() == toTier.trim();
     final record = TeamReplacement(
       id: 'rep-${now.microsecondsSinceEpoch}-${_seq++}',
       at: now,
@@ -419,17 +525,24 @@ class TeamCalendarNotifier extends StateNotifier<TeamCalendarState> {
       fromMemberName: fromMemberName,
       toLabel: toLabel,
       isMercenary: isMercenary,
+      notifiedEmployer: !sameComposition,
+      compositionBefore: compositionBefore,
+      compositionAfter: compositionAfter,
     );
     state = state.copyWith(
       assignments: next,
       replacements: [record, ...state.replacements],
     );
 
+    if (sameComposition) return record;
+
     notifications?.emit(
       kind: AlertKind.system,
       title: '팀원 교체 — 업체에 알렸습니다',
       body: '${target.siteName} ${target.date.month}/${target.date.day} · '
-          '$fromMemberName → $toLabel',
+          '$fromMemberName → $toLabel · '
+          '등급 구성 ${compositionBefore.isEmpty ? '변경' : compositionBefore}'
+          '${compositionAfter.isEmpty ? '' : ' → $compositionAfter'}',
       targetRoute: 'team',
       actionLabel: '팀 보기',
     );

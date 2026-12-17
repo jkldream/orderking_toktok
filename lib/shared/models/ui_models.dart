@@ -1229,6 +1229,11 @@ class WorkerShiftMock {
     this.siteId = '',
     this.changed = false,
     this.changeReason = '',
+    this.canClaimUnpaid = false,
+    this.unpaidClaimPending = false,
+    this.unpaidConfirmed = false,
+    this.unpaidGraceDaysLeft = 0,
+    this.unpaidOverdueDays = 0,
   });
 
   final String id;
@@ -1277,6 +1282,22 @@ class WorkerShiftMock {
 
   /// 고친 사유 (결근·조퇴·우천·추가작업·기타) — `*` 옆 설명
   final String changeReason;
+
+  /// 미입금 이의를 제기할 수 있나 — 지급 기한이 지나고 아직 확인·이의가 없을 때
+  /// (스펙 1.4, 2026-12-18: 누르면 바로 미지불이 아니라 3일 유예를 줍니다)
+  final bool canClaimUnpaid;
+
+  /// 이의 제기함 · **3일 유예 중** — 업체 알림만 갔고 미지불 표시는 없습니다.
+  final bool unpaidClaimPending;
+
+  /// 유예가 지나 **미지불**로 표시되는 건입니다.
+  final bool unpaidConfirmed;
+
+  /// 유예에 남은 날 (올림)
+  final int unpaidGraceDaysLeft;
+
+  /// 지급 기한이 지난 날 수 — 미지불로 확정된 건의 경과일
+  final int unpaidOverdueDays;
 
   /// 그날 이 현장에서 받을 노임
   int get amount => (poom * dailyWage).round();

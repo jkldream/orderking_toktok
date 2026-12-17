@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/self_identity.dart';
+import 'package:order_king/features/common/applications/application/application_models.dart'
+    show UnpaidClaimState;
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
 
@@ -87,7 +89,7 @@ class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
   }
 
   /// 팀장 '정산 확인' — 정산 전인 팀원을 모두 '팀원 확인 대기'로.
-  /// 팀장 확인 시각을 남겨 **7일 뒤 자동 확인 완료** 기한을 시작합니다 (스펙 3.3).
+  /// 팀장 확인 시각을 남겨 **3일 뒤 자동 확인 완료** 기한을 시작합니다 (스펙 3.3).
   void confirmAllLeader() {
     final targets = state.where(_isPayable).toList();
     if (targets.isEmpty) return;
@@ -127,14 +129,16 @@ class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
     notifications?.emit(
       kind: AlertKind.settlementConfirm,
       title: '${target.name} 정산 확인 요청',
-      body: '${_won(target.amount)} · 팀원 확인을 기다립니다 (7일 뒤 자동 완료)',
+      body: '${_won(target.amount)} · 팀원 확인을 기다립니다 (3일 뒤 자동 완료)',
       targetRoute: 'team',
       actionLabel: '확인하러 가기',
     );
   }
 
-  /// 팀장 확인 뒤 7일이 지난 '팀원 확인 대기'를 자동 확인 완료로 바꿉니다.
-  /// (스펙 1.4·3.3 — 분쟁 자동종결이 아니라 팀 내부 정산 확인 편의용)
+  /// 팀장 확인 뒤 **3일**이 지난 '팀원 확인 대기'를 자동 확인 완료로 바꿉니다.
+  /// (스펙 1.4·3.3 — 2026-12-18 개정: 7일 → 3일)
+  ///
+  /// **미입금 이의를 제기한 팀원은 무응답이 아니므로 자동 확정하지 않습니다.**
   /// 돌려주는 값: 이번에 자동 완료가 된 팀원 수
   int autoConfirmDue({DateTime? now}) {
     final t = now ?? _clock();
@@ -143,6 +147,7 @@ class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
       for (final m in state)
         if (m.membership.isMember &&
             m.stage == PayStage.leaderOk &&
+            m.unpaidClaimAt == null &&
             m.autoConfirmAt != null &&
             !m.autoConfirmAt!.isAfter(t))
           (() {
@@ -157,11 +162,55 @@ class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
     notifications?.emit(
       kind: AlertKind.settlementConfirm,
       title: '팀원 $count명 정산 확인 자동 완료',
-      body: '팀원이 7일 동안 확인하지 않아 자동으로 확인 완료되었습니다',
+      body: '팀원이 3일 동안 확인하지 않아 자동으로 확인 완료되었습니다',
       targetRoute: 'team',
       actionLabel: '팀 보기',
     );
     return count;
+  }
+
+  /// 팀원 — **팀장에게 미입금 이의 제기** (스펙 3.3·1.4).
+  ///
+  /// 누르면 바로 미지불이 아니라 팀장에게만 알림이 가고 **3일 유예**가 시작됩니다.
+  /// 유예 안에 받으면(팀원 확인) 표시가 없고, 3일이 지나도 미해결이면 미지불입니다.
+  UnpaidClaimState claimUnpaid(String id, {DateTime? now}) {
+    final index = state.indexWhere((m) => m.id == id);
+    if (index < 0) return UnpaidClaimState.none;
+    final target = state[index];
+    final t = now ?? _clock();
+    if (!target.canClaimUnpaid(t)) return target.unpaidClaimStateOn(t);
+
+    state = [
+      for (final m in state)
+        m.id == id ? m.copyWith(unpaidClaimAt: t) : m,
+    ];
+    notifications?.emit(
+      kind: AlertKind.settlementConfirm,
+      title: '${target.name} 님이 미입금 이의를 제기했습니다',
+      body: '${_won(target.amount)} · 3일 유예 — 그 안에 해결하면 표시가 남지 않습니다',
+      targetRoute: 'team',
+      actionLabel: '팀 보기',
+      // 받는 쪽은 팀장(업체 모드)
+      audience: AlertAudience.order,
+    );
+    return UnpaidClaimState.grace;
+  }
+
+  /// 유예 중 이의 철회
+  bool withdrawUnpaidClaim(String id, {DateTime? now}) {
+    final index = state.indexWhere((m) => m.id == id);
+    if (index < 0) return false;
+    final target = state[index];
+    final t = now ?? _clock();
+    if (target.unpaidClaimAt == null) return false;
+    if (target.unpaidClaimStateOn(t) == UnpaidClaimState.confirmed) {
+      return false;
+    }
+    state = [
+      for (final m in state)
+        m.id == id ? m.copyWith(clearUnpaidClaim: true) : m,
+    ];
+    return true;
   }
 
   /// 팀원 내부 일당 수정 — 확정 시 알림만 가고 팀원에게 수락 절차는 없습니다.

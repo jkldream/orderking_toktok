@@ -526,7 +526,15 @@ class _TeamPlacementSheetState extends ConsumerState<_TeamPlacementSheet> {
       return;
     }
     final notifier = ref.read(teamCalendarProvider.notifier);
-    final count = notifier.placeTeam(job: widget.job, memberDays: _paint);
+    final profiles = {
+      for (final m in ref.read(teamSettlementProvider))
+        if (m.membership.isMember) m.id: m,
+    };
+    final count = notifier.placeTeam(
+      job: widget.job,
+      memberDays: _paint,
+      memberProfiles: profiles,
+    );
     if (count == 0) {
       setState(() => _error = '달력에 팀원을 먼저 칠해 주세요.');
       return;

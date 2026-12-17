@@ -13,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// 기술자 팀 (스펙 3.4) — 한 번에 1팀·초대 7일 만료·오픈 이벤트 무료 표기·
 /// 팀장 월 달력 [현장별|팀원별]·팀원 고유 색상·단가/발자취 대시보드·
-/// 팀 공고 지원·달력 배치·펑크 교체·정산 7일 자동 완료·팀장 탈퇴/해산.
+/// 팀 공고 지원·달력 배치·펑크 교체·정산 3일 자동 완료·팀장 탈퇴/해산.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -119,8 +119,8 @@ void main() {
     });
   });
 
-  group('팀 정산 — 7일 자동 완료', () {
-    test('팀장 확인 뒤 7일이 지나면 자동 확인 완료가 된다', () {
+  group('팀 정산 — 3일 자동 완료', () {
+    test('팀장 확인 뒤 3일이 지나면 자동 확인 완료가 된다', () {
       final t0 = DateTime(2026, 12, 10, 9);
       var now = t0;
       final center = NotificationCenter();
@@ -133,14 +133,14 @@ void main() {
       notifier.confirmLeader('m1');
       expect(byId('m1').stage, PayStage.leaderOk);
       expect(byId('m1').leaderConfirmedAt, t0);
-      expect(byId('m1').autoConfirmAt, t0.add(const Duration(days: 7)));
-      expect(byId('m1').daysUntilAutoConfirm(t0), 7);
+      expect(byId('m1').autoConfirmAt, t0.add(const Duration(days: 3)));
+      expect(byId('m1').daysUntilAutoConfirm(t0), 3);
 
-      now = t0.add(const Duration(days: 6));
+      now = t0.add(const Duration(days: 2));
       expect(notifier.autoConfirmDue(), 0);
       expect(byId('m1').stage, PayStage.leaderOk);
 
-      now = t0.add(const Duration(days: 7));
+      now = t0.add(const Duration(days: 3));
       expect(notifier.autoConfirmDue(), 1);
       expect(byId('m1').stage, PayStage.memberOk);
       expect(byId('m1').autoConfirmed, isTrue);
@@ -402,7 +402,7 @@ void main() {
       );
     });
 
-    testWidgets('정산 확인을 누르면 7일 뒤 자동 확인 완료 표시가 뜬다', (tester) async {
+    testWidgets('정산 확인을 누르면 3일 뒤 자동 확인 완료 표시가 뜬다', (tester) async {
       final container = await pumpWorkerTeam(tester);
 
       await tapAt(tester, find.text('전체 정산 확인'));
@@ -410,7 +410,7 @@ void main() {
         container.read(teamSettlementProvider).first.leaderConfirmedAt,
         isNotNull,
       );
-      expect(find.textContaining('7일 뒤 자동 확인 완료'), findsWidgets);
+      expect(find.textContaining('3일 뒤 자동 확인 완료'), findsWidgets);
     });
 
     testWidgets('펑크 교체 — 용병으로 교체하면 기록과 업체 알림이 남는다', (tester) async {
@@ -428,7 +428,10 @@ void main() {
         container.read(teamCalendarProvider).replacements.first.toLabel,
         '용병(일반 구인)',
       );
-      expect(find.textContaining('용병(일반 구인) 교체 · 업체에 알렸습니다'), findsOneWidget);
+      expect(
+        find.textContaining('용병(일반 구인) 교체 · 등급 구성이 달라 업체에 알렸습니다'),
+        findsOneWidget,
+      );
       expect(find.text('펑크 교체 기록'), findsOneWidget);
     });
 

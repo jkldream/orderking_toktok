@@ -9,10 +9,12 @@ import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
+import 'package:order_king/features/common/applications/application/contract_change_provider.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/poom_ledger_notifier.dart';
+import 'package:order_king/features/employer/calendar/presentation/widgets/employer_input_check_table.dart';
 import 'package:order_king/features/employer/job_register/application/job_registration_notifier.dart';
 import 'package:order_king/features/employer/job_register/presentation/widgets/register_select_chip.dart';
 import 'package:order_king/shared/models/ui_models.dart';
@@ -399,6 +401,26 @@ class _ProcessDispatchPanel extends ConsumerWidget {
         else
           ..._contractGroups(context, site, process, jobs, contracts, poom),
         const SizedBox(height: AppSpacing.md),
+
+        // ── 업체 투입 체킹 표 (스펙 2.1.3, 확정 2026-12-18)
+        // 날짜가 행, 기공/준공/초공이 열. 오늘 투입 크게, 내일 예정 미리, 아래 누적·예상.
+        EmployerInputCheckTable(siteId: site.id, processId: process.id),
+        const SizedBox(height: AppSpacing.md),
+
+        // ── 계약 중간 변경 기록 (스펙 1.3 느슨한 연동)
+        Text('변경 통보 기록', style: textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          kLooseCouplingRule,
+          style: textTheme.labelSmall!.copyWith(color: AppColors.textTertiary),
+        ),
+        Text(
+          kShrinkGrowRule,
+          style: textTheme.labelSmall!.copyWith(color: AppColors.textTertiary),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        ..._changeLogRows(context, ref, site),
+        const SizedBox(height: AppSpacing.md),
         Text('품수 조정 기록', style: textTheme.titleSmall),
         const SizedBox(height: AppSpacing.xs),
         if (logs.isEmpty)
@@ -497,6 +519,59 @@ class _ProcessDispatchPanel extends ConsumerWidget {
   }
 
   static String _poomLabel(double value) => value.toStringAsFixed(1);
+
+  /// 계약 중간 변경 기록 — 스펙 1.3.
+  ///
+  /// 줄어드는 변경은 '통보함', 늘어나는 변경은 '수락 대기'(수락 전에는 계약 값 그대로).
+  /// 수락·거절은 상대 화면(기술자 내 스케줄의 계약 변경 카드)에서 합니다.
+  List<Widget> _changeLogRows(
+    BuildContext context,
+    WidgetRef ref,
+    EmployerSiteMock site,
+  ) {
+    final textTheme = Theme.of(context).textTheme;
+    final changes = ref.watch(contractChangeProvider);
+    final rows = changes.where((c) => c.siteId == site.id).take(6).toList();
+    if (rows.isEmpty) {
+      return [
+        Text(
+          '아직 변경이 없습니다. 품수를 고치면 상대에게 통보만 가고, '
+          '계약 기간을 늘리면 상대 수락을 받습니다.',
+          style: textTheme.bodySmall,
+        ),
+      ];
+    }
+    return [
+      for (final change in rows)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  '${change.scopeLabel} · '
+                  '${change.kind.label} · '
+                  '${change.before}→${change.after}'
+                  '${change.reason.isEmpty ? '' : ' · ${change.reason}'}',
+                  key: Key('change-log-${change.id}'),
+                  style: textTheme.labelSmall,
+                ),
+              ),
+              OkChip(
+                label: change.status.label,
+                color: switch (change.status) {
+                  ContractChangeStatus.notified => AppColors.info,
+                  ContractChangeStatus.pending => AppColors.warning,
+                  ContractChangeStatus.accepted => AppColors.success,
+                  ContractChangeStatus.declined => AppColors.error,
+                },
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
 
   /// [구인공고 올리기] — **공고 작성 페이지**로 넘깁니다.
   /// 현장명·공종·인원·단가·기간이 입력된 상태로 열려 추가 작성만 하면 됩니다 (검수 9).
@@ -661,6 +736,9 @@ class _PlacementRow extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final total = poom.totalPoom(contract);
     final wage = poom.totalWage(contract);
+    final today = DateTime.now();
+    final locked = contract.lockedAt(today);
+    final claim = contract.unpaidClaimStateOn(today);
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.xs),
@@ -674,7 +752,19 @@ class _PlacementRow extends ConsumerWidget {
       child: Column(
         children: [
           InkWell(
-            onTap: () => _openPoomSheet(context, ref),
+            onTap: () {
+              if (locked) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      '정산이 최종 확정되어 잠겼습니다. 품수는 더 고칠 수 없습니다.',
+                    ),
+                  ),
+                );
+                return;
+              }
+              _openPoomSheet(context, ref);
+            },
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.xs),
               child: Row(
@@ -700,6 +790,19 @@ class _PlacementRow extends ConsumerWidget {
                     ),
                   ),
                   if (contract.paymentSent) const OkChip(label: '입금 완료 전송'),
+                  if (contract.autoConfirmedAt != null)
+                    const OkChip(label: '무응답 자동 확정'),
+                  if (locked) const OkChip(label: '최종 확정'),
+                  if (claim == UnpaidClaimState.grace)
+                    OkChip(
+                      label: '이의 유예 ${contract.unpaidGraceDaysLeft(today)}일',
+                      color: AppColors.warning,
+                    )
+                  else if (claim == UnpaidClaimState.confirmed)
+                    OkChip(
+                      label: '미지불 ${contract.overdueDaysOn(today)}일',
+                      color: AppColors.error,
+                    ),
                   Icon(
                     Icons.edit_note,
                     size: 20,
@@ -743,6 +846,14 @@ class _PlacementRow extends ConsumerWidget {
                     child: Text(contract.paymentSent ? '입금 완료 표시됨' : '입금 완료'),
                   ),
                 ),
+                const SizedBox(width: AppSpacing.xxs),
+                Expanded(
+                  child: TextButton(
+                    key: Key('contract-period-${contract.id}'),
+                    onPressed: () => _openPeriodSheet(context, ref),
+                    child: const Text('계약 기간'),
+                  ),
+                ),
               ],
             ),
           ),
@@ -757,6 +868,35 @@ class _PlacementRow extends ConsumerWidget {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _PoomAdjustSheet(contract: contract),
+    );
+  }
+
+  /// 계약 기간 변경 — **줄이면 통보, 늘리면 상대 수락** (스펙 1.3).
+  Future<void> _openPeriodSheet(BuildContext context, WidgetRef ref) async {
+    final newEnd = await showModalBottomSheet<DateTime>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => _PeriodAdjustSheet(contract: contract),
+    );
+    if (newEnd == null || !context.mounted) return;
+
+    final outcome = ref
+        .read(contractsProvider.notifier)
+        .changeEndDate(contract.id, newEnd);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(switch (outcome) {
+          ContractPeriodOutcome.shortened =>
+            '기간을 ${newEnd.month}/${newEnd.day}로 줄였습니다 · 통보만 갑니다(단가 자동 조정)',
+          ContractPeriodOutcome.pendingAccept =>
+            '기간 연장은 돈이 늘어나는 변경입니다 · 상대 수락을 기다립니다',
+          ContractPeriodOutcome.unchanged => '기간이 같습니다.',
+          ContractPeriodOutcome.invalidRange => '시작일보다 앞으로는 줄일 수 없습니다.',
+          ContractPeriodOutcome.locked => '정산이 최종 확정되어 기간을 바꿀 수 없습니다.',
+          ContractPeriodOutcome.notFound => '계약을 찾을 수 없습니다.',
+        }),
+      ),
     );
   }
 
@@ -1184,16 +1324,26 @@ class _PoomAdjustSheetState extends ConsumerState<_PoomAdjustSheet> {
     }
     final entries = _pending.entries.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
+    var applied = 0;
     for (final entry in entries) {
-      ledger.setDay(
+      final ok = ledger.setDay(
         contract: widget.contract,
         day: poomDayFromKey(entry.key),
         value: entry.value,
         reason: _reason,
       );
+      if (ok) applied++;
     }
     final latest = ref.read(poomLedgerProvider).logs;
     Navigator.of(context).pop();
+    if (applied == 0) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('정산이 최종 확정되어 잠겼습니다. 품수는 더 고칠 수 없습니다.'),
+        ),
+      );
+      return;
+    }
     if (latest.isEmpty) return;
     messenger.showSnackBar(
       SnackBar(
@@ -1202,7 +1352,129 @@ class _PoomAdjustSheetState extends ConsumerState<_PoomAdjustSheet> {
           '${latest.first.day.month}/${latest.first.day.day} · '
           '${latest.first.reason.label} · '
           '${latest.first.before.toStringAsFixed(1)}→'
-          '${latest.first.after.toStringAsFixed(1)}품',
+          '${latest.first.after.toStringAsFixed(1)}품 · 상대에게 통보했습니다',
+        ),
+      ),
+    );
+  }
+}
+
+/// 계약 기간 조정 시트 — 스펙 1.3.
+///
+/// 종료일을 하루씩 옮겨 고르고, **늘리는지 줄이는지에 따라** 적용 방식이 달라집니다.
+/// 줄이면 바로 반영하고 통보만, 늘리면 상대 수락을 기다립니다.
+class _PeriodAdjustSheet extends StatefulWidget {
+  const _PeriodAdjustSheet({required this.contract});
+
+  final ContractMock contract;
+
+  @override
+  State<_PeriodAdjustSheet> createState() => _PeriodAdjustSheetState();
+}
+
+class _PeriodAdjustSheetState extends State<_PeriodAdjustSheet> {
+  late DateTime _end = DateTime(
+    widget.contract.endDate.year,
+    widget.contract.endDate.month,
+    widget.contract.endDate.day,
+  );
+
+  DateTime get _origin => DateTime(
+    widget.contract.endDate.year,
+    widget.contract.endDate.month,
+    widget.contract.endDate.day,
+  );
+
+  int get _delta => _end.difference(_origin).inDays;
+
+  String _label(DateTime d) => '${d.month}/${d.day}';
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final kind = periodChangeKind(_origin, _end);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '계약 기간 · ${widget.contract.workerName}',
+              style: textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              '지금 종료일 ${_label(_origin)}',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                IconButton(
+                  key: const Key('period-minus'),
+                  onPressed: () => setState(
+                    () => _end = _end.subtract(const Duration(days: 1)),
+                  ),
+                  icon: const Icon(Icons.remove_circle_outline),
+                ),
+                Expanded(
+                  child: Text(
+                    _label(_end),
+                    key: const Key('period-target'),
+                    textAlign: TextAlign.center,
+                    style: textTheme.headlineSmall!.copyWith(
+                      color: AppColors.gold,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const Key('period-plus'),
+                  onPressed: () => setState(
+                    () => _end = _end.add(const Duration(days: 1)),
+                  ),
+                  icon: const Icon(Icons.add_circle_outline),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              _delta == 0
+                  ? '바뀌는 기간이 없습니다.'
+                  : '${_delta > 0 ? '+' : ''}$_delta일 · ${kind.label} · '
+                      '${kind.effect.label}',
+              key: const Key('period-rule'),
+              style: textTheme.bodySmall!.copyWith(
+                color: _delta == 0
+                    ? AppColors.textSecondary
+                    : (_delta > 0 ? AppColors.warning : AppColors.info),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              _delta > 0
+                  ? '기간 연장은 돈이 늘어나는 변경이라 상대 수락이 있어야 반영됩니다.\n'
+                        '지금은 계약 값이 바뀌지 않고, 상대 화면에 수락 요청이 뜹니다.'
+                  : '기간 단축은 통보만 갑니다. 단가는 자동으로 조정됩니다.\n'
+                        '상대 달력에도 바로 반영됩니다.',
+              style: textTheme.labelSmall!.copyWith(
+                color: AppColors.textTertiary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ElevatedButton(
+              key: const Key('period-apply'),
+              onPressed: _delta == 0 ? null : () => Navigator.of(context).pop(_end),
+              child: Text(_delta > 0 ? '상대에게 수락 요청' : '통보하고 적용'),
+            ),
+          ],
         ),
       ),
     );

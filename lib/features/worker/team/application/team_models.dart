@@ -1,14 +1,21 @@
 // 팀 정산 모델 — 데모 데이터는 lib/core/mocks/demo_data.dart 에 있습니다.
+import 'package:order_king/features/common/applications/application/application_models.dart'
+    show UnpaidClaimState;
 
 /// 팀 정산 2단계 상태
 /// before(정산 전) → leaderOk(팀장 확인 · 팀원 확인 대기) → memberOk(확인 완료)
 ///
-/// 팀장 확인 뒤 **7일 동안 팀원이 확인하지 않으면 자동 확인 완료**입니다
-/// (스펙 1.4·3.3 — 분쟁 자동종결이 아니라 팀 내부 정산 확인 편의용).
+/// 한쪽만 확인하고 상대가 **3일 무응답이면 자동 확인 완료**입니다
+/// (스펙 1.4·3.3 — 2026-12-18 개정: 기존 7일 폐기, 개인·팀장·팀원 모두 3일 통일).
 enum PayStage { before, leaderOk, memberOk }
 
-/// 팀원 확인을 기다리는 기한 — 팀장 확인 시각 + 7일 (스펙 3.3)
-const Duration kTeamAutoConfirmAfter = Duration(days: 7);
+/// 팀원 확인을 기다리는 기한 — 팀장 확인 시각 + **3일** (스펙 3.3, 2026-12-18 개정)
+const Duration kTeamAutoConfirmAfter = Duration(days: 3);
+
+/// 팀원이 팀장에게 받을 돈의 **미입금 이의 제기 유예** — 3일 (스펙 1.4·3.3)
+///
+/// 이의를 제기해도 바로 `미지불`이 아니라, 팀장에게만 알림이 가고 3일 동안 풀 기회를 줍니다.
+const Duration kTeamUnpaidClaimGrace = Duration(days: 3);
 
 /// 팀 초대 유효 기한 — 보낸 시각 + 7일 (스펙 3.3)
 const Duration kTeamInviteExpiry = Duration(days: 7);
@@ -53,6 +60,7 @@ class TeamMember {
     this.leftReason = '',
     this.leaderConfirmedAt,
     this.autoConfirmed = false,
+    this.unpaidClaimAt,
   });
 
   final String id;
@@ -85,20 +93,53 @@ class TeamMember {
   /// (스키마: team_members.left_reason)
   final String leftReason;
 
-  /// 팀장 '정산 확인'을 누른 시각 — 7일 자동 완료 기한의 시작입니다.
+  /// 팀장 '정산 확인'을 누른 시각 — 3일 자동 완료 기한의 시작입니다.
   final DateTime? leaderConfirmedAt;
 
-  /// 7일이 지나 자동으로 확인 완료가 되었는가
+  /// 3일이 지나 자동으로 확인 완료가 되었는가
   final bool autoConfirmed;
+
+  /// 팀원이 누른 **미입금 이의 제기 시각** — 3일 유예 뒤에도 미해결이면 미지불 (스펙 3.3).
+  final DateTime? unpaidClaimAt;
 
   int get amount => (days * poom * dailyWage).round();
 
   /// 정산 합계에 들어가는 금액 — 수락해서 팀원이 된 사람만.
   int get settledAmount => membership.isMember ? amount : 0;
 
-  /// 7일 뒤 자동 확인 완료 시각 (팀장 확인 전이면 null)
+  /// 3일 뒤 자동 확인 완료 시각 (팀장 확인 전이면 null)
   DateTime? get autoConfirmAt =>
       leaderConfirmedAt?.add(kTeamAutoConfirmAfter);
+
+  /// 미입금 이의 제기의 세 상태 — 개인 정산과 같은 규칙 (스펙 1.4·3.3)
+  ///
+  /// 이의 제기 전에는 `none`, 3일 유예 안에는 `grace`(미지불 표시 없음),
+  /// 유예가 지나도 풀리지 않으면 `confirmed`(미지불).
+  UnpaidClaimState unpaidClaimStateOn(DateTime now) {
+    if (stage != PayStage.leaderOk && stage != PayStage.memberOk) {
+      return UnpaidClaimState.none;
+    }
+    final claimAt = unpaidClaimAt;
+    if (claimAt == null) return UnpaidClaimState.none;
+    return now.isBefore(claimAt.add(kTeamUnpaidClaimGrace))
+        ? UnpaidClaimState.grace
+        : UnpaidClaimState.confirmed;
+  }
+
+  /// 이의를 제기할 수 있나 — 팀장 확인 뒤(팀원 확인 대기)이고 이의가 없을 때
+  bool canClaimUnpaid(DateTime now) =>
+      membership.isMember &&
+      stage == PayStage.leaderOk &&
+      unpaidClaimAt == null;
+
+  /// 유예에 남은 날 (올림)
+  int unpaidGraceDaysLeft(DateTime now) {
+    final claimAt = unpaidClaimAt;
+    if (claimAt == null) return 0;
+    final end = claimAt.add(kTeamUnpaidClaimGrace);
+    if (!end.isAfter(now)) return 0;
+    return (end.difference(now).inHours / 24).ceil();
+  }
 
   /// 자동 완료까지 남은 날 (이미 지났거나 확인 전이면 0)
   int daysUntilAutoConfirm(DateTime now) {
@@ -118,6 +159,8 @@ class TeamMember {
     DateTime? leaderConfirmedAt,
     bool clearLeaderConfirmedAt = false,
     bool? autoConfirmed,
+    DateTime? unpaidClaimAt,
+    bool clearUnpaidClaim = false,
   }) => TeamMember(
     id: id,
     name: name,
@@ -134,6 +177,9 @@ class TeamMember {
         ? null
         : (leaderConfirmedAt ?? this.leaderConfirmedAt),
     autoConfirmed: autoConfirmed ?? this.autoConfirmed,
+    unpaidClaimAt: clearUnpaidClaim
+        ? null
+        : (unpaidClaimAt ?? this.unpaidClaimAt),
   );
 }
 
@@ -414,6 +460,8 @@ class TeamContract {
     required this.dailyWage,
     this.siteColorIndex = 0,
     this.placementConfirmed = false,
+    this.leaderName = '',
+    this.gradeHeadcounts = const <String, int>{},
   });
 
   final String id;
@@ -428,6 +476,13 @@ class TeamContract {
 
   /// 팀장이 팀원 배치를 확정했는가 — 확정 전에는 업체에 팀(팀장·인원수)만 보입니다.
   final bool placementConfirmed;
+
+  /// 팀장 닉네임 — 업체에게 보이는 **유일한 이름** (스펙 3.3)
+  final String leaderName;
+
+  /// 계약 때 약속한 **등급별 인원수** — `{'기공': 2, '준공': 1, '초공': 1}`.
+  /// 업체 카드는 이 값만 보여 주고 팀원 명단은 열지 않습니다.
+  final Map<String, int> gradeHeadcounts;
 
   bool isOngoingOn(DateTime today) {
     final t = DateTime(today.year, today.month, today.day);
@@ -447,6 +502,8 @@ class TeamContract {
     dailyWage: dailyWage,
     siteColorIndex: siteColorIndex,
     placementConfirmed: placementConfirmed ?? this.placementConfirmed,
+    leaderName: leaderName,
+    gradeHeadcounts: gradeHeadcounts,
   );
 }
 
@@ -460,6 +517,9 @@ class TeamReplacement {
     required this.fromMemberName,
     required this.toLabel,
     required this.isMercenary,
+    this.notifiedEmployer = true,
+    this.compositionBefore = '',
+    this.compositionAfter = '',
   });
 
   final String id;
@@ -471,6 +531,14 @@ class TeamReplacement {
   /// 새로 들어간 사람 이름 또는 '용병(일반 구인)'
   final String toLabel;
   final bool isMercenary;
+
+  /// 업체에 통보했나 — **인원수·등급 구성이 같으면 무통보(팀장 장부만)**,
+  /// 바뀌면 자동 통보합니다 (스펙 3.3, 2026-12-18 개정).
+  final bool notifiedEmployer;
+
+  /// 교체 전·후 등급 구성 — '기공 2 · 준공 1 · 초공 0'
+  final String compositionBefore;
+  final String compositionAfter;
 }
 
 /// 팀 공고 지원 단계 — 팀장 단독으로 지원하고, 체결되면 달력 배치로 이어집니다.

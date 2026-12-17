@@ -4,6 +4,7 @@ import 'package:order_king/core/persistence/ok_local_codec.dart';
 import 'package:order_king/core/persistence/ok_local_store.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/common/applications/application/application_models.dart';
+import 'package:order_king/features/common/applications/application/contract_change_provider.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
@@ -879,6 +880,204 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
     ];
   }
 
+  // ── 스펙 1.4 (2026-12-18): 최종 확인 · 3일 자동 확정 · 미입금 이의 제기 3일 유예 ──
+
+  /// 한쪽만 확인하고 상대가 **3일 무응답**인 계약을 자동 확정합니다 (스펙 1.4).
+  ///
+  /// 업체가 [입금 완료]를 표시한 뒤 기술자가 3일 동안 확인하지 않으면,
+  /// 남은 정산 날을 자동으로 확인 처리하고 `autoConfirmedAt`을 남깁니다.
+  /// 돌려주는 값: 이번에 자동 확정된 계약 수
+  int autoConfirmDue({DateTime? at}) {
+    final now = at ?? DateTime.now();
+    var count = 0;
+    final next = <ContractMock>[];
+    for (final contract in state) {
+      final due = contract.settlementAutoConfirmAt;
+      final waiting =
+          contract.paymentSent &&
+          contract.payableDays.isNotEmpty &&
+          contract.unpaidDays.isNotEmpty;
+      if (!waiting || due == null || due.isAfter(now)) {
+        next.add(contract);
+        continue;
+      }
+      count++;
+      next.add(
+        contract.copyWith(
+          paidConfirmedAt: <DateTime, DateTime>{
+            ...contract.paidConfirmedAt,
+            for (final day in contract.unpaidDays) day: now,
+          },
+          autoConfirmedAt: now,
+        ),
+      );
+    }
+    if (count == 0) return 0;
+    state = next;
+    _ref
+        .read(notificationCenterProvider.notifier)
+        .emit(
+          kind: AlertKind.paymentConfirm,
+          title: '무응답 자동 확정 $count건',
+          body: '상대가 3일 동안 확인하지 않아 자동 확정했습니다. '
+              '실제 미입금이면 미입금 이의 제기를 할 수 있습니다.',
+          targetRoute: 'schedule',
+          actionLabel: '보기',
+          audience: AlertAudience.both,
+        );
+    return count;
+  }
+
+  /// 기술자·팀장 — **미입금 이의 제기** (스펙 1.4).
+  ///
+  /// 누른다고 바로 `미지불`이 되지 않습니다. 업체에게만 알림이 가고
+  /// **3일 유예**가 시작됩니다. 유예가 지나도 미확인이면 그때 `미지불`입니다.
+  UnpaidClaimOutcome claimUnpaid(String contractId, {DateTime? at}) {
+    final contract = byId(contractId);
+    if (contract == null) return UnpaidClaimOutcome.notFound;
+    final now = at ?? DateTime.now();
+    if (contract.payableDays.isEmpty || contract.unpaidDays.isEmpty) {
+      return UnpaidClaimOutcome.resolvedClaim;
+    }
+    final today = DateTime(now.year, now.month, now.day);
+    if (!today.isAfter(contract.payDueDate)) {
+      return UnpaidClaimOutcome.notDue;
+    }
+    if (contract.unpaidClaimAt != null) {
+      return UnpaidClaimOutcome.alreadyClaimed;
+    }
+
+    update(contract.copyWith(unpaidClaimAt: now));
+
+    final site = _siteOf(contract.siteId);
+    _ref
+        .read(notificationCenterProvider.notifier)
+        .emit(
+          id: 'unpaid-claim-$contractId',
+          kind: AlertKind.paymentConfirm,
+          title: '${site?.siteName ?? contract.trade} 미입금 이의 제기',
+          body:
+              '${contract.workerName} 님이 미입금 이의를 제기했습니다 · '
+              '3일 유예 (${_md(now.add(kUnpaidClaimGrace))}까지 전화로 해결)',
+          targetRoute: 'schedule',
+          actionLabel: '스케줄 보기',
+          // 업체에게만 갑니다 — 유예 동안 전화로 풀 기회를 줍니다.
+          audience: AlertAudience.order,
+        );
+    return UnpaidClaimOutcome.claimed;
+  }
+
+  /// 유예 중 이의 철회 — 표시 없이 원래대로 돌아갑니다 (스펙 1.4).
+  UnpaidClaimOutcome withdrawUnpaidClaim(String contractId, {DateTime? at}) {
+    final contract = byId(contractId);
+    if (contract == null) return UnpaidClaimOutcome.notFound;
+    final now = at ?? DateTime.now();
+    if (contract.unpaidClaimAt == null) return UnpaidClaimOutcome.noClaim;
+    if (contract.unpaidClaimStateOn(now) == UnpaidClaimState.confirmed) {
+      return UnpaidClaimOutcome.graceOver;
+    }
+    update(contract.copyWith(clearUnpaidClaim: true));
+
+    final site = _siteOf(contract.siteId);
+    _ref
+        .read(notificationCenterProvider.notifier)
+        .emit(
+          id: 'unpaid-claim-withdraw-$contractId',
+          kind: AlertKind.paymentConfirm,
+          title: '${site?.siteName ?? contract.trade} 이의 철회',
+          body: '${contract.workerName} 님이 미입금 이의를 철회했습니다',
+          targetRoute: 'schedule',
+          actionLabel: '스케줄 보기',
+          audience: AlertAudience.order,
+        );
+    return UnpaidClaimOutcome.withdrawn;
+  }
+
+  /// 계약 기간 변경 (스펙 1.3) — **줄어들면 통보, 늘어나면 상대 수락**.
+  ///
+  /// 단축은 즉시 반영하고 알림만 남깁니다(단가 자동 조정 안내).
+  /// 연장은 수락 대기 한 줄만 만들고, 수락([acceptChange]) 때 종료일이 바뀝니다.
+  ContractPeriodOutcome changeEndDate(
+    String contractId,
+    DateTime newEnd, {
+    DateTime? at,
+    String byLabel = '업체',
+  }) {
+    final contract = byId(contractId);
+    if (contract == null) return ContractPeriodOutcome.notFound;
+    final now = at ?? DateTime.now();
+    if (contract.lockedAt(now)) return ContractPeriodOutcome.locked;
+
+    final target = DateTime(newEnd.year, newEnd.month, newEnd.day);
+    final current = DateTime(
+      contract.endDate.year,
+      contract.endDate.month,
+      contract.endDate.day,
+    );
+    if (target == current) return ContractPeriodOutcome.unchanged;
+    if (target.isBefore(
+      DateTime(
+        contract.startDate.year,
+        contract.startDate.month,
+        contract.startDate.day,
+      ),
+    )) {
+      return ContractPeriodOutcome.invalidRange;
+    }
+
+    final kind = periodChangeKind(current, target);
+    final changes = _ref.read(contractChangeProvider.notifier);
+    final scope = '${contract.workerName} · 계약 기간';
+    final before = _md(current);
+    final after = _md(target);
+
+    if (kind == ContractChangeKind.periodExtend) {
+      changes.requestAccept(
+        contractId: contract.id,
+        siteId: contract.siteId,
+        scopeLabel: scope,
+        kind: kind,
+        before: before,
+        after: after,
+        byLabel: byLabel,
+        targetDate: target,
+      );
+      return ContractPeriodOutcome.pendingAccept;
+    }
+
+    update(contract.copyWith(endDate: target));
+    changes.logNotify(
+      contractId: contract.id,
+      siteId: contract.siteId,
+      scopeLabel: scope,
+      kind: kind,
+      before: before,
+      after: after,
+      byLabel: byLabel,
+      title: '계약 기간이 ${before}→${after}로 줄었습니다 (단가 자동 조정)',
+    );
+    return ContractPeriodOutcome.shortened;
+  }
+
+  /// 상대 수락 — 늘어나는 변경을 계약에 반영하고 수락으로 표시합니다.
+  bool acceptChange(String changeId, {DateTime? at}) {
+    final changes = _ref.read(contractChangeProvider.notifier);
+    final change = changes.byId(changeId);
+    if (change == null || !change.isWaiting) return false;
+    final now = at ?? DateTime.now();
+    final target = change.targetDate;
+    if (change.kind == ContractChangeKind.periodExtend && target != null) {
+      final contract = byId(change.contractId);
+      if (contract == null || contract.lockedAt(now)) return false;
+      update(contract.copyWith(endDate: target));
+    }
+    return changes.accept(changeId);
+  }
+
+  /// 상대 거절 — 계약 값은 그대로 두고 기록만 남깁니다.
+  bool declineChange(String changeId) =>
+      _ref.read(contractChangeProvider.notifier).decline(changeId);
+
   EmployerSiteMock? _siteOf(String siteId) {
     for (final site in _ref.read(employerSitesProvider).sites) {
       if (site.id == siteId) return site;
@@ -899,5 +1098,43 @@ enum PaymentMarkOutcome {
 
   /// 0품(휴무·우천)만 있어 정산 대상이 없습니다.
   noPayableDays,
+  notFound,
+}
+
+/// 미입금 이의 제기 결과 (스펙 1.4)
+enum UnpaidClaimOutcome {
+  /// 이의를 접수했습니다 — 업체 알림 + 3일 유예 시작(미지불 표시 아직 없음)
+  claimed,
+  withdrawn,
+
+  /// 아직 지급 기한이 지나지 않았습니다.
+  notDue,
+
+  /// 이미 이의를 제기했습니다.
+  alreadyClaimed,
+
+  /// 3일 유예가 지나 미지불로 확정된 건입니다.
+  graceOver,
+
+  /// 이의 제기가 없는 건입니다.
+  noClaim,
+
+  /// 이미 입금 확인이 끝났거나 정산 대상 날이 없습니다.
+  resolvedClaim,
+  notFound,
+}
+
+/// 계약 기간 변경 결과 (스펙 1.3 — 줄어들면 통보, 늘어나면 수락)
+enum ContractPeriodOutcome {
+  /// 단축 — 바로 반영하고 통보만 했습니다.
+  shortened,
+
+  /// 연장 — 상대 수락 대기 한 줄을 만들었습니다(계약 값은 그대로).
+  pendingAccept,
+  unchanged,
+  invalidRange,
+
+  /// 정산이 확정(잠금)된 계약은 기간을 고칠 수 없습니다.
+  locked,
   notFound,
 }

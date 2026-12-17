@@ -23,9 +23,12 @@ List<WorkerShiftMock> buildWorkerShifts({
   Map<String, Map<int, double>> poomValues = const <String, Map<int, double>>{},
   Map<String, Map<int, String>> poomReasons =
       const <String, Map<int, String>>{},
+  DateTime? today,
 }) {
   final siteById = <String, EmployerSiteMock>{for (final s in sites) s.id: s};
   final jobById = <String, JobPostingMock>{for (final j in jobs) j.id: j};
+  final now = today ?? DateTime.now();
+  final t = DateTime(now.year, now.month, now.day);
 
   final shifts = <WorkerShiftMock>[];
 
@@ -53,6 +56,12 @@ List<WorkerShiftMock> buildWorkerShifts({
       final override = poomValues[contract.id]?[key];
       final poom = effectivePoomOn(contract, day, poomValues);
       final changed = override != null;
+      // 스펙 1.4: 지난 날 미확인을 바로 '미지불'로 찍지 않습니다.
+      // 이의 제기 → 업체 알림 → 3일 유예 → 그때도 미확인이면 미지불.
+      final payable = poom > 0;
+      final paid = !payable || contract.isPaidOn(day);
+      final claimState = contract.unpaidClaimStateOn(t);
+      final claimable = payable && !paid && contract.canClaimUnpaidOn(t);
 
       shifts.add(
         WorkerShiftMock(
@@ -68,11 +77,16 @@ List<WorkerShiftMock> buildWorkerShifts({
           dailyWage: contract.dailyWage,
           colorIndex: colorIndex,
           // 0품(우천·결근)은 정산 대상이 아니라 '확인할 입금'이 없습니다.
-          paid: poom <= 0 || contract.isPaidOn(day),
+          paid: paid,
           paidConfirmedAt: contract.confirmedAtOn(day),
           paymentRequested: contract.paymentRequestedAt != null,
           changed: changed,
           changeReason: changed ? (poomReasons[contract.id]?[key] ?? '') : '',
+          canClaimUnpaid: claimable,
+          unpaidClaimPending: !paid && claimState == UnpaidClaimState.grace,
+          unpaidConfirmed: !paid && claimState == UnpaidClaimState.confirmed,
+          unpaidGraceDaysLeft: contract.unpaidGraceDaysLeft(t),
+          unpaidOverdueDays: contract.overdueDaysOn(t),
         ),
       );
     }

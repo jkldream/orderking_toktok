@@ -467,6 +467,12 @@ abstract final class OkLocalCodec {
     'paymentSentAt': c.paymentSentAt == null ? null : stamp(c.paymentSentAt!),
     'payMethod': c.payMethod,
     'snapshot': c.snapshot == null ? null : snapshotToJson(c.snapshot!),
+    'contractType': c.contractType.name,
+    'teamLeaderName': c.teamLeaderName,
+    'unpaidClaimAt': c.unpaidClaimAt == null ? null : stamp(c.unpaidClaimAt!),
+    'autoConfirmedAt': c.autoConfirmedAt == null
+        ? null
+        : stamp(c.autoConfirmedAt!),
   };
 
   static ContractMock? contractFromJson(Object? raw) {
@@ -520,6 +526,13 @@ abstract final class OkLocalCodec {
       paymentSentAt: parseStamp(map['paymentSentAt']),
       payMethod: asString(map['payMethod']),
       snapshot: snapshotFromJson(map['snapshot']),
+      contractType: ContractType.values
+          .where((t) => t.name == asString(map['contractType']))
+          .firstOrNull ??
+          ContractType.personal,
+      teamLeaderName: asString(map['teamLeaderName']),
+      unpaidClaimAt: parseStamp(map['unpaidClaimAt']),
+      autoConfirmedAt: parseStamp(map['autoConfirmedAt']),
     );
   }
 

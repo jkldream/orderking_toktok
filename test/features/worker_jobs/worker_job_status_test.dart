@@ -99,10 +99,12 @@ void main() {
       expect(board.countOf(WorkerJobStage.done), 1);
       expect(board.countOf(WorkerJobStage.applied), 0);
 
-      // 지급 기한(당일 = 종료일 12/14)이 지난 다음 날부터 셉니다 → 12/15,16,17 = 3일
+      // 스펙 1.4(2026-12-18): 기한이 지났어도 이의 제기 전에는 '미지불'이 아닙니다.
+      // 업체 알림 + 3일 유예가 지나야 미지불로 표시됩니다.
       final dueRow = board.of(WorkerJobStage.paymentDue).first;
-      expect(dueRow.overdueDays, 3);
-      expect(dueRow.statusLabel, '미지불 3일');
+      expect(dueRow.overdueDays, 0);
+      expect(dueRow.claimState, UnpaidClaimState.none);
+      expect(dueRow.statusLabel, '입금대기');
       expect(dueRow.canConfirmPayment, isTrue);
 
       // 아직 종료 전이면 입금 확인을 누를 수 없습니다.

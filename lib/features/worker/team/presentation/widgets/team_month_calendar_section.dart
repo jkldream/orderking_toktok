@@ -147,9 +147,18 @@ class _TeamMonthCalendarSectionState
     final team = ref.read(teamSettlementProvider);
     final teamName = (String id) =>
         team.where((m) => m.id == id).map((m) => m.name).firstOrNull;
+    final teamTier = (String id) =>
+        team.where((m) => m.id == id).map((m) => m.techTier).firstOrNull ?? '';
+    final profiles = {for (final m in team) m.id: m};
     final fromName = assignment.isMercenary
         ? (assignment.mercenaryName.isEmpty ? '용병' : assignment.mercenaryName)
         : (teamName(assignment.memberId) ?? '팀원');
+    final fromTier = assignment.isMercenary
+        ? ''
+        : teamTier(assignment.memberId);
+    final compositionBefore = ref
+        .read(teamCalendarProvider.notifier)
+        .compositionOn(assignment.date, assignment.jobId, profiles);
     final assigned = ref
         .read(teamCalendarProvider.notifier)
         .assignedMemberIdsOn(assignment.date);
@@ -185,7 +194,7 @@ class _TeamMonthCalendarSectionState
                 Text(
                   '${assignment.siteName} · ${_dayLabel(assignment.date)} — '
                   '그날 그 팀원만 빼고 다른 팀원 또는 용병(일반 구인)으로 바로 교체합니다. '
-                  '교체 사실은 기록으로 남고 업체에 알림이 갑니다.',
+                  '인원수·등급 구성이 같으면 업체 무통보, 바뀌면 자동 통보합니다.',
                   style: textTheme.bodySmall,
                 ),
                 const SizedBox(height: AppSpacing.sm),
@@ -238,6 +247,7 @@ class _TeamMonthCalendarSectionState
 
     TeamReplacement? record;
     String toLabel;
+    String toTier = '';
     if (choice == 'mercenary') {
       toLabel = '용병(일반 구인)';
       record = ref
@@ -247,10 +257,14 @@ class _TeamMonthCalendarSectionState
             mercenaryName: '용병 모집 중',
             fromMemberName: fromName,
             toLabel: toLabel,
+            fromTier: fromTier,
+            toTier: toTier,
+            compositionBefore: compositionBefore,
           );
     } else if (choice.startsWith('m:')) {
       final newId = choice.substring(2);
       final newName = teamName(newId) ?? '팀원';
+      toTier = teamTier(newId);
       toLabel = newName;
       record = ref
           .read(teamCalendarProvider.notifier)
@@ -259,6 +273,9 @@ class _TeamMonthCalendarSectionState
             withMemberId: newId,
             fromMemberName: fromName,
             toLabel: toLabel,
+            fromTier: fromTier,
+            toTier: toTier,
+            compositionBefore: compositionBefore,
           );
     } else {
       return;
@@ -268,12 +285,19 @@ class _TeamMonthCalendarSectionState
         .read(teamActivityProvider.notifier)
         .log(
           '${assignment.siteName} ${_dayLabel(assignment.date)} · '
-          '$fromName → $toLabel 교체',
+          '$fromName → $toLabel 교체'
+          '${record.notifiedEmployer ? '' : ' (등급 구성 같음 · 업체 무통보)'}',
           memberId: assignment.memberId,
           kind: TeamActivityKind.replacement,
         );
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$fromName → $toLabel 교체 · 업체에 알렸습니다')),
+      SnackBar(
+        content: Text(
+          record.notifiedEmployer
+              ? '$fromName → $toLabel 교체 · 등급 구성이 달라 업체에 알렸습니다'
+              : '$fromName → $toLabel 교체 · 등급 구성이 같아 업체엔 알리지 않았습니다',
+        ),
+      ),
     );
   }
 
@@ -509,7 +533,8 @@ class _TeamMonthCalendarSectionState
               child: Text(
                 '${_dayLabel(r.date)} · ${r.siteName} · '
                 '${r.fromMemberName} → ${r.toLabel}'
-                '${r.isMercenary ? ' (용병)' : ''}',
+                '${r.isMercenary ? ' (용병)' : ''}'
+                '${r.notifiedEmployer ? ' · 업체 통보' : ' · 업체 무통보'}',
                 style: textTheme.bodySmall,
               ),
             ),

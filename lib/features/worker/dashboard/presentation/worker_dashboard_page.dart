@@ -6,8 +6,10 @@ import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
+import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/applications/presentation/widgets/application_confirm_sheet.dart';
 import 'package:order_king/features/worker/dashboard/application/worker_schedule_notifier.dart';
+import 'package:order_king/features/worker/dashboard/presentation/widgets/contract_change_request_for_day.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_day_diary.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_day_detail_card.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_month_calendar.dart';
@@ -57,6 +59,64 @@ class WorkerDashboardPage extends ConsumerWidget {
         content: Text(
           done ? '입금 확인을 남겼습니다 · ${shift.siteName}' : '이미 확인한 날입니다.',
         ),
+      ),
+    );
+  }
+
+  /// 미입금 이의 제기 — **눌러도 바로 미지불이 아닙니다** (스펙 1.4).
+  /// 업체에게만 알림이 가고 3일 유예를 줍니다.
+  Future<void> _claimUnpaid(
+    BuildContext context,
+    WorkerScheduleNotifier notifier,
+    WorkerShiftMock shift,
+  ) async {
+    final ok = await showApplicationConfirmSheet(
+      context,
+      title: '미입금 이의 제기',
+      message:
+          '${shift.companyName}\n'
+          '${shift.siteName} · ${shift.day.month}/${shift.day.day}\n'
+          '${MoneyFormat.poom(shift.poom)}품 · ${MoneyFormat.won(shift.amount)}\n\n'
+          '누르면 업체에게만 알림이 가고 3일 유예를 줍니다. '
+          '유예 안에 해결하면 미지불 표시가 남지 않고, '
+          '3일이 지나도 확인이 없으면 그때 미지불로 표시됩니다.',
+      confirmLabel: '이의 제기',
+      confirmColor: AppColors.warning,
+    );
+    if (!ok || !context.mounted) return;
+
+    final outcome = notifier.claimUnpaid(shift);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(switch (outcome) {
+          UnpaidClaimOutcome.claimed =>
+            '이의를 접수했습니다 · 업체 알림 · 3일 유예가 시작됩니다',
+          UnpaidClaimOutcome.notDue => '아직 지급 기한이 지나지 않았습니다.',
+          UnpaidClaimOutcome.alreadyClaimed => '이미 이의를 제기한 건입니다.',
+          UnpaidClaimOutcome.resolvedClaim => '이미 입금 확인이 끝난 건입니다.',
+          _ => '이의를 남길 수 없습니다.',
+        }),
+      ),
+    );
+  }
+
+  /// 유예 중 이의 철회 — 표시 없이 원래대로 돌아갑니다.
+  Future<void> _withdrawClaim(
+    BuildContext context,
+    WorkerScheduleNotifier notifier,
+    WorkerShiftMock shift,
+  ) async {
+    final outcome = notifier.withdrawUnpaidClaim(shift);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(switch (outcome) {
+          UnpaidClaimOutcome.withdrawn => '이의를 철회했습니다 · 미지불 표시가 남지 않습니다',
+          UnpaidClaimOutcome.graceOver => '3일 유예가 지나 철회할 수 없습니다.',
+          UnpaidClaimOutcome.noClaim => '철회할 이의가 없습니다.',
+          _ => '이의를 철회할 수 없습니다.',
+        }),
       ),
     );
   }
@@ -166,10 +226,23 @@ class WorkerDashboardPage extends ConsumerWidget {
             date: state.selectedDate,
             shifts: state.shiftsOn(state.selectedDate),
             onConfirmPaid: (shift) => _confirmPaid(context, notifier, shift),
+            onClaimUnpaid: (shift) => _claimUnpaid(context, notifier, shift),
+            onWithdrawClaim: (shift) => _withdrawClaim(context, notifier, shift),
             footer: WorkerDayDiary(
               date: state.selectedDate,
               shifts: state.shiftsOn(state.selectedDate),
             ),
+          ),
+          // 늘어나는 계약 변경은 상대(나)의 수락이 있어야 반영됩니다 (스펙 1.3).
+          const SizedBox(height: AppSpacing.xs),
+          ContractChangeRequestForDay(
+            date: state.selectedDate,
+            contractIds: state
+                .shiftsOn(state.selectedDate)
+                .map((s) => s.contractId)
+                .where((id) => id.isNotEmpty)
+                .toSet()
+                .toList(),
           ),
           const SizedBox(height: AppSpacing.sm),
           WorkerPoomChangeLog(month: month),

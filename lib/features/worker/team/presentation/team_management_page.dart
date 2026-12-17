@@ -4,6 +4,8 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/features/common/notifications/application/notification_time.dart';
+import 'package:order_king/features/common/applications/application/application_models.dart'
+    show UnpaidClaimState;
 import 'package:order_king/core/constants/app_font_sizes.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/self_identity.dart';
@@ -160,6 +162,8 @@ class TeamManagementPage extends ConsumerWidget {
                         now: now,
                         onLeaderConfirm: () => notifier.confirmLeader(m.id),
                         onMemberConfirm: () => notifier.confirmMember(m.id),
+                        onClaimUnpaid: () => notifier.claimUnpaid(m.id),
+                        onWithdrawClaim: () => notifier.withdrawUnpaidClaim(m.id),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                     ],
@@ -170,7 +174,9 @@ class TeamManagementPage extends ConsumerWidget {
                       child: Text(
                         '합계는 날짜마다 그날의 일당으로 계산합니다. (월 중간에 일당이 바뀌면 날짜별 금액이 다릅니다)\n'
                         '팀장이 정산을 확인하면 ‘팀원 확인 대기’가 되고, 팀원이 확인하면 ‘확인 완료’로 끝납니다. '
-                        '팀장 확인 뒤 7일 동안 팀원이 확인하지 않으면 자동 확인 완료가 됩니다.\n'
+                        '팀장 확인 뒤 3일 동안 팀원이 확인하지 않으면 자동 확인 완료가 됩니다.\n'
+                        '돈을 못 받았으면 팀원이 [미입금 이의 제기]를 누릅니다 — '
+                        '바로 미지불이 아니라 팀장 알림 + 3일 유예 뒤에도 미해결일 때 미지불로 표시됩니다.\n'
                         '팀원별 내부 일당 수정과 내보내기는 [팀원] 탭에서 합니다.',
                         style: textTheme.bodySmall,
                       ),
@@ -933,14 +939,17 @@ class TeamManagementPage extends ConsumerWidget {
     required DateTime now,
     required VoidCallback onLeaderConfirm,
     required VoidCallback onMemberConfirm,
+    VoidCallback? onClaimUnpaid,
+    VoidCallback? onWithdrawClaim,
   }) {
     final textTheme = Theme.of(context).textTheme;
     final isMember = member.membership.isMember;
+    final claim = member.unpaidClaimStateOn(now);
     final (label, color) = switch (member.stage) {
       PayStage.before => ('정산 전', AppColors.textSecondary),
       PayStage.leaderOk => ('팀원 확인 대기', AppColors.info),
       PayStage.memberOk => (
-        member.autoConfirmed ? '확인 완료 · 7일 자동' : '확인 완료',
+        member.autoConfirmed ? '확인 완료 · 3일 자동' : '확인 완료',
         AppColors.success,
       ),
     };
@@ -1104,7 +1113,7 @@ class TeamManagementPage extends ConsumerWidget {
               Text(
                 member.autoConfirmAt == null
                     ? '팀원 확인 대기'
-                    : '7일 뒤 자동 확인 완료 · '
+                    : '3일 뒤 자동 확인 완료 · '
                         '${member.autoConfirmAt!.month}/${member.autoConfirmAt!.day}까지 '
                         '(${member.daysUntilAutoConfirm(now)}일 남음)',
                 style: textTheme.labelSmall!.copyWith(
@@ -1116,9 +1125,64 @@ class TeamManagementPage extends ConsumerWidget {
             if (member.stage == PayStage.memberOk && member.autoConfirmed) ...[
               const SizedBox(height: AppSpacing.xxs),
               Text(
-                '팀원이 7일 동안 확인하지 않아 자동 확인 완료되었습니다.',
+                '팀원이 3일 동안 확인하지 않아 자동 확인 완료되었습니다.',
                 style: textTheme.labelSmall!.copyWith(
                   color: AppColors.success,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+            // 미입금 이의 제기 — 팀원이 팀장에게 (스펙 3.3·1.4)
+            if (claim == UnpaidClaimState.none && member.canClaimUnpaid(now)) ...[
+              const SizedBox(height: AppSpacing.xxs),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '돈을 못 받았으면 이의를 제기합니다 · 팀장 알림 + 3일 유예',
+                      style: textTheme.labelSmall!.copyWith(
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    key: Key('team-claim-unpaid-${member.id}'),
+                    onPressed: onClaimUnpaid,
+                    child: const Text('미입금 이의 제기'),
+                  ),
+                ],
+              ),
+            ],
+            if (claim == UnpaidClaimState.grace) ...[
+              const SizedBox(height: AppSpacing.xxs),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '이의 제기함 · 3일 유예 (${member.unpaidGraceDaysLeft(now)}일 남음) · '
+                      '아직 미지불 표시는 없습니다',
+                      key: Key('team-claim-grace-${member.id}'),
+                      style: textTheme.labelSmall!.copyWith(
+                        color: AppColors.warning,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    key: Key('team-withdraw-claim-${member.id}'),
+                    onPressed: onWithdrawClaim,
+                    child: const Text('이의 철회'),
+                  ),
+                ],
+              ),
+            ],
+            if (claim == UnpaidClaimState.confirmed) ...[
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                '미지불 · 3일 유예가 지났습니다. 팀장에게 바로 연락해 주세요.',
+                key: Key('team-unpaid-${member.id}'),
+                style: textTheme.labelSmall!.copyWith(
+                  color: AppColors.error,
                   fontWeight: FontWeight.w700,
                 ),
               ),

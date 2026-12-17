@@ -219,6 +219,22 @@ class WorkerScheduleNotifier extends StateNotifier<WorkerScheduleState> {
         .read(contractsProvider.notifier)
         .confirmPaid(shift.contractId, shift.date);
   }
+
+  /// 미입금 이의 제기 (스펙 1.4) — 업체 알림 + 3일 유예.
+  UnpaidClaimOutcome claimUnpaid(WorkerShiftMock shift) =>
+      shift.contractId.isEmpty
+      ? UnpaidClaimOutcome.notFound
+      : _ref
+            .read(contractsProvider.notifier)
+            .claimUnpaid(shift.contractId);
+
+  /// 유예 중 이의 철회
+  UnpaidClaimOutcome withdrawUnpaidClaim(WorkerShiftMock shift) =>
+      shift.contractId.isEmpty
+      ? UnpaidClaimOutcome.notFound
+      : _ref
+            .read(contractsProvider.notifier)
+            .withdrawUnpaidClaim(shift.contractId);
 }
 
 final workerScheduleProvider =

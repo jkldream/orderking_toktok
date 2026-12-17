@@ -20,6 +20,8 @@ class WorkerDayDetailCard extends StatelessWidget {
     required this.shifts,
     this.onCall,
     this.onConfirmPaid,
+    this.onClaimUnpaid,
+    this.onWithdrawClaim,
     this.cardColor,
     this.footer,
   });
@@ -38,6 +40,12 @@ class WorkerDayDetailCard extends StatelessWidget {
   /// 그 줄의 그 날 입금 확인 — 업체가 따로 입금하므로 계약(현장)별로 누릅니다.
   /// 비워 두면 버튼을 그리지 않습니다.
   final ValueChanged<WorkerShiftMock>? onConfirmPaid;
+
+  /// 미입금 이의 제기 (스펙 1.4) — 누르면 업체 알림 + 3일 유예가 시작됩니다.
+  final ValueChanged<WorkerShiftMock>? onClaimUnpaid;
+
+  /// 유예 중 이의 철회
+  final ValueChanged<WorkerShiftMock>? onWithdrawClaim;
 
   final Color? cardColor;
 
@@ -91,6 +99,8 @@ class WorkerDayDetailCard extends StatelessWidget {
                 textTheme: textTheme,
                 onCall: onCall,
                 onConfirmPaid: onConfirmPaid,
+                onClaimUnpaid: onClaimUnpaid,
+                onWithdrawClaim: onWithdrawClaim,
               ),
             ],
             const Divider(height: AppSpacing.md),
@@ -131,12 +141,16 @@ class _ShiftRow extends StatelessWidget {
     required this.textTheme,
     this.onCall,
     this.onConfirmPaid,
+    this.onClaimUnpaid,
+    this.onWithdrawClaim,
   });
 
   final WorkerShiftMock shift;
   final TextTheme textTheme;
   final ValueChanged<String>? onCall;
   final ValueChanged<WorkerShiftMock>? onConfirmPaid;
+  final ValueChanged<WorkerShiftMock>? onClaimUnpaid;
+  final ValueChanged<WorkerShiftMock>? onWithdrawClaim;
 
   Future<void> _dial(BuildContext context) async {
     final onCall = this.onCall;
@@ -154,7 +168,6 @@ class _ShiftRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasPhone = shift.employerPhone.trim().isNotEmpty;
-    final overdue = _overdueDays();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,7 +187,8 @@ class _ShiftRow extends StatelessWidget {
             ),
             _PayBadge(
               paid: shift.paid,
-              overdueDays: overdue,
+              overdueDays: shift.unpaidConfirmed ? shift.unpaidOverdueDays : 0,
+              claimPending: shift.unpaidClaimPending,
               textTheme: textTheme,
             ),
           ],
@@ -249,23 +263,62 @@ class _ShiftRow extends StatelessWidget {
             '품수 변경 * ${shift.changeReason.isEmpty ? '' : '· ${shift.changeReason}'}',
             style: textTheme.labelSmall!.copyWith(color: AppColors.warning),
           ),
-        // 입금 — 안 누르면 '미지불 · N일 지남'으로 남고, 누르면 그 날이 완료로 바뀝니다.
-        // (자동으로 끝나는 자리도, 이의·신고 자리도 없습니다)
+        // 입금 — 지난 날 미확인이면 **이의 제기 → 업체 알림 → 3일 유예**,
+        // 그래도 풀리지 않은 때만 '미지불'로 표시합니다 (스펙 1.4, 2026-12-18).
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
               child: Text(
-                _payStatusLine(overdue),
+                _payStatusLine(),
                 style: textTheme.bodySmall!.copyWith(
                   color: shift.paid
                       ? AppColors.success
-                      : (overdue > 0
+                      : (shift.unpaidConfirmed
                             ? AppColors.warning
-                            : AppColors.textSecondary),
+                            : (shift.unpaidClaimPending
+                                  ? AppColors.info
+                                  : AppColors.textSecondary)),
                 ),
               ),
             ),
+            if (shift.canClaimUnpaid && onClaimUnpaid != null) ...[
+              TextButton(
+                onPressed: () => onClaimUnpaid!(shift),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.warning,
+                  minimumSize: const Size(AppSpacing.zero, AppSpacing.xl),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  side: BorderSide(color: AppColors.warning),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadii.borderSm,
+                  ),
+                ),
+                child: const Text(
+                  '미입금 이의 제기',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+            if (shift.unpaidClaimPending && onWithdrawClaim != null)
+              TextButton(
+                onPressed: () => onWithdrawClaim!(shift),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textSecondary,
+                  minimumSize: const Size(AppSpacing.zero, AppSpacing.xl),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadii.borderSm,
+                  ),
+                ),
+                child: const Text('이의 철회'),
+              ),
             if (!shift.paid && onConfirmPaid != null)
               TextButton(
                 onPressed: () => onConfirmPaid!(shift),
@@ -292,22 +345,25 @@ class _ShiftRow extends StatelessWidget {
     );
   }
 
-  /// 그 날이 오늘보다 며칠 지났나 (미지불 날의 '경과일')
-  int _overdueDays() {
-    if (shift.paid) return 0;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final days = today.difference(shift.day).inDays;
-    return days > 0 ? days : 0;
-  }
-
-  /// '입금 확인 완료 · 12/16 확인' / '미지불 · 2일 지남' / '입금 확인을 기다립니다'
-  String _payStatusLine(int overdue) {
+  /// '입금 확인 완료 · 12/16 확인' / '미지불 · 2일 지남' /
+  /// '이의 제기함 · 3일 유예 (2일 남음)' / '입금 확인을 기다립니다'
+  String _payStatusLine() {
     if (shift.paid) {
       final at = shift.paidConfirmedAt;
       return at == null ? '입금 확인 완료' : '입금 확인 완료 · ${at.month}/${at.day} 확인';
     }
-    final parts = <String>[overdue > 0 ? '미지불 · $overdue일 지남' : '입금 확인을 기다립니다'];
+    if (shift.unpaidConfirmed) {
+      return '미지불 · ${shift.unpaidOverdueDays}일 지남 · 3일 유예가 지났습니다';
+    }
+    if (shift.unpaidClaimPending) {
+      return '미입금 이의 제기함 · 업체에 알림 · '
+          '3일 유예 (${shift.unpaidGraceDaysLeft}일 남음)';
+    }
+    final parts = <String>[
+      shift.canClaimUnpaid
+          ? '입금 기한이 지났습니다 · 이의를 제기하면 업체에 알림이 가고 3일 유예'
+          : '입금 확인을 기다립니다',
+    ];
     if (shift.paymentRequested) parts.add('업체가 확인을 요청했습니다');
     return parts.join(' · ');
   }
@@ -319,26 +375,38 @@ class _PayBadge extends StatelessWidget {
     required this.paid,
     required this.overdueDays,
     required this.textTheme,
+    this.claimPending = false,
   });
 
   final bool paid;
 
-  /// 그 날이 오늘보다 며칠 지났나 (지난 날인데 확인이 없으면 '미지불')
+  /// 미지불로 확정된 건의 경과일
   final int overdueDays;
+
+  /// 3일 유예 중 (미지불 아님)
+  final bool claimPending;
   final TextTheme textTheme;
 
   String get _label {
     if (paid) return '완료';
-    return overdueDays > 0 ? '미지불' : '예정';
+    if (overdueDays > 0) return '미지불';
+    if (claimPending) return '유예';
+    return '예정';
   }
 
   @override
   Widget build(BuildContext context) {
-    final color = paid ? AppColors.success : AppColors.warning;
+    final color = paid
+        ? AppColors.success
+        : (claimPending ? AppColors.info : AppColors.warning);
     return Tooltip(
       message: paid
           ? '입금 확인 완료'
-          : (overdueDays > 0 ? '미지불 · 아직 입금 확인을 누르지 않았습니다' : '체결 예정'),
+          : (overdueDays > 0
+                ? '미지불 · 3일 유예가 지나도 확인되지 않았습니다'
+                : (claimPending
+                      ? '미입금 이의 제기 · 3일 유예 중'
+                      : '체결 예정')),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

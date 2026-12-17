@@ -60,6 +60,7 @@ class WorkerJobRow {
     this.paidAmount = 0,
     this.pendingAmount = 0,
     this.overdueDays = 0,
+    this.claimState = UnpaidClaimState.none,
     this.employerPhone = '',
     this.jobClosed = false,
     this.jobStatusLabel = '',
@@ -106,8 +107,11 @@ class WorkerJobRow {
   final int paidAmount;
   final int pendingAmount;
 
-  /// 지급 기한이 지난 날 수 (스펙 1.4 — 기한 다음 날부터)
+  /// 지급 기한이 지난 날 수 (스펙 1.4 — **미지불이 확인된 건만**)
   final int overdueDays;
+
+  /// 미입금 이의 제기 상태 — none / 3일 유예 / 미지불 (스펙 1.4, 2026-12-18)
+  final UnpaidClaimState claimState;
 
   /// 체결 뒤에만 채워집니다 (스펙 1.5)
   final String employerPhone;
@@ -137,8 +141,12 @@ class WorkerJobRow {
   /// 어긋나지 않게 합니다.
   String get statusLabel {
     if (settlement != null) {
-      if (settlement == ContractSettlement.paymentDue && overdueDays > 0) {
-        return '미지불 $overdueDays일';
+      // '미지불'은 이의 제기 + 3일 유예가 지난 건만 표시합니다 (스펙 1.4).
+      if (settlement == ContractSettlement.paymentDue) {
+        if (claimState == UnpaidClaimState.confirmed && overdueDays > 0) {
+          return '미지불 $overdueDays일';
+        }
+        if (claimState == UnpaidClaimState.grace) return '미지불 유예 중';
       }
       return WorkerJobStage.fromSettlement(settlement!).label;
     }
@@ -251,9 +259,11 @@ WorkerJobBoard buildWorkerJobBoard({
       workDays: facts.workDays,
       paidAmount: facts.paidAmount,
       pendingAmount: facts.pendingAmount,
-      overdueDays: settlement == ContractSettlement.paymentDue
+      overdueDays: settlement == ContractSettlement.paymentDue &&
+              contract.unpaidClaimStateOn(today) == UnpaidClaimState.confirmed
           ? contract.overdueDaysOn(today)
           : 0,
+      claimState: contract.unpaidClaimStateOn(today),
       employerPhone: contract.employerPhone.isNotEmpty
           ? contract.employerPhone
           : (job?.employerPhone ?? ''),
