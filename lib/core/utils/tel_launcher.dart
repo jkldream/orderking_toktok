@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:order_king/core/utils/phone_number.dart';
@@ -49,7 +50,18 @@ abstract final class TelLauncher {
       return false;
     }
 
-    if (await _open(Uri(scheme: 'tel', path: digits))) return true;
+    final uri = Uri(scheme: 'tel', path: digits);
+
+    // 웹은 tel: 이 조용히 무시되면서 launchUrl 이 true 를 돌려주는 경우가 많아
+    // (그래서 '버튼이 죽은 것'처럼 보였습니다) 브라우저에서는 안내를 **항상** 띄웁니다.
+    if (kIsWeb) {
+      await _open(uri);
+      if (!context.mounted) return false;
+      await _showFallback(context, display, digits: digits, name: name);
+      return false;
+    }
+
+    if (await _open(uri)) return true;
     if (!context.mounted) return false;
     await _showFallback(context, display, digits: digits, name: name);
     return false;
@@ -83,8 +95,8 @@ abstract final class TelLauncher {
               ),
               const SizedBox(height: 8),
               Text(
-                '이 환경에서는 전화 앱을 바로 열 수 없습니다.\n'
-                '번호를 복사해 휴대폰에서 걸어 주세요.',
+                '전화 앱이 열리지 않으면 아래 번호로 걸어 주세요.\n'
+                '번호는 [번호 복사]로 복사할 수 있습니다.',
                 style: textTheme.bodySmall,
               ),
             ],
