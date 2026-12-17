@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/utils/phone_number.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/phone_guard.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
@@ -30,6 +31,9 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
   final _employerPhoneController = TextEditingController();
   final _dateFormat = DateFormat('yyyy.MM.dd');
   final _wageFormat = NumberFormat('#,###');
+
+  /// 현장명을 한 번이라도 만진 뒤 비어 있으면 인라인 오류를 띄웁니다.
+  bool _siteNameTouched = false;
 
   @override
   void initState() {
@@ -220,15 +224,34 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        TextField(
-                          controller: _siteController,
-                          decoration: const InputDecoration(
-                            labelText: '현장명(공고 제목)',
-                            hintText: '예) 강남구 역삼동 아파트 인테리어 목공 공사',
-                          ),
-                          onChanged: (v) => ref
-                              .read(jobRegistrationProvider.notifier)
-                              .setSiteName(v),
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final siteName = ref.watch(
+                              jobRegistrationProvider.select(
+                                (s) => s.siteName,
+                              ),
+                            );
+                            return TextField(
+                              key: const Key('job-site-name'),
+                              controller: _siteController,
+                              decoration: InputDecoration(
+                                labelText: '현장명(공고 제목)',
+                                hintText: '예) 강남구 역삼동 아파트 인테리어 목공 공사',
+                                errorText:
+                                    _siteNameTouched && siteName.trim().isEmpty
+                                    ? '현장명을 입력해 주세요.'
+                                    : null,
+                              ),
+                              onChanged: (v) {
+                                if (!_siteNameTouched) {
+                                  setState(() => _siteNameTouched = true);
+                                }
+                                ref
+                                    .read(jobRegistrationProvider.notifier)
+                                    .setSiteName(v);
+                              },
+                            );
+                          },
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         Consumer(
@@ -579,12 +602,38 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                         TextField(
                           controller: _employerNameController,
                           decoration: const InputDecoration(labelText: '이름'),
+                          onChanged: (v) => ref
+                              .read(jobRegistrationProvider.notifier)
+                              .setEmployerName(v),
                         ),
                         const SizedBox(height: AppSpacing.sm),
-                        TextField(
-                          controller: _employerPhoneController,
-                          decoration: const InputDecoration(labelText: '연락처'),
-                          keyboardType: TextInputType.phone,
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final phone = ref.watch(
+                              jobRegistrationProvider.select(
+                                (s) => s.employerPhone,
+                              ),
+                            );
+                            final invalid =
+                                phone.trim().isNotEmpty &&
+                                !PhoneNumber.isValid(phone);
+                            return TextField(
+                              key: const Key('job-employer-phone'),
+                              controller: _employerPhoneController,
+                              decoration: InputDecoration(
+                                labelText: '연락처',
+                                hintText: PhoneNumber.hint,
+                                errorText: invalid
+                                    ? PhoneNumber.invalidMessage
+                                    : null,
+                              ),
+                              keyboardType: TextInputType.phone,
+                              inputFormatters: PhoneNumber.formatters,
+                              onChanged: (v) => ref
+                                  .read(jobRegistrationProvider.notifier)
+                                  .setEmployerPhone(v),
+                            );
+                          },
                         ),
                         const SizedBox(height: AppSpacing.xxs),
                         Text(

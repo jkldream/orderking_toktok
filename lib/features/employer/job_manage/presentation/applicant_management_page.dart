@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/utils/money_format.dart';
+import 'package:order_king/core/utils/tel_launcher.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/applications/application/offer_rules.dart';
 import 'package:order_king/features/common/applications/presentation/widgets/application_confirm_sheet.dart';
@@ -15,7 +15,6 @@ import 'package:order_king/features/employer/job_manage/application/network_offe
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_chip.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:order_king/features/employer/job_manage/presentation/widgets/team_contract_exposure_card.dart';
 
 
@@ -51,33 +50,9 @@ class _ApplicantManagementPageState
   final Set<String> _selected = <String>{};
 
   /// 전화 버튼 — `tel:` 로 다이얼을 열고, 열 수 없는 환경(웹·테스트 등)에서는
-  /// 전화번호를 클립보드에 복사해 스낵바로 안내합니다.
-  Future<void> _dial(String phone) async {
-    final display = phone.trim();
-    final digits = display.replaceAll(RegExp('[^0-9+]'), '');
-    final messenger = ScaffoldMessenger.of(context);
-    if (digits.isEmpty) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('전화번호가 없습니다.')),
-      );
-      return;
-    }
-    var launched = false;
-    try {
-      launched = await launchUrl(Uri(scheme: 'tel', path: digits));
-    } catch (_) {
-      launched = false;
-    }
-    if (launched) return;
-    if (!mounted) return;
-    // 클립보드 응답을 기다리지 않고 바로 안내합니다(웹·테스트에서 응답이 없을 수 있음).
-    Clipboard.setData(ClipboardData(text: display)).catchError((Object _) {});
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('전화 앱을 열 수 없어 번호를 복사했습니다 · $display'),
-      ),
-    );
-  }
+  /// 전화번호가 담긴 안내 다이얼로그를 띄웁니다. ([TelLauncher] 한 곳에서 처리)
+  Future<void> _dial(String phone, {String? name}) =>
+      TelLauncher.call(context, phone, name: name);
 
   void _hire(JobApplication application) {
     final outcome = ref
@@ -512,7 +487,7 @@ class _ApplicantManagementPageState
                                     onToggleSelect: null,
                                     onCall: application.phone.isEmpty
                                         ? null
-                                        : () => _dial(application.phone),
+                                        : () => _dial(application.phone, name: application.workerName),
                                     onOffer: null,
                                     // 인맥 제안은 기술자 수락(=확정) 전에는 채용 불가
                                     onHire:
@@ -573,7 +548,7 @@ class _ApplicantManagementPageState
                                       : null,
                                   onCall: application.phone.isEmpty
                                       ? null
-                                      : () => _dial(application.phone),
+                                      : () => _dial(application.phone, name: application.workerName),
                                   onOffer:
                                       application.status ==
                                               ApplicationStatus.applied &&

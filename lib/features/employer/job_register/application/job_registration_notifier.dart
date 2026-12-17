@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/phone_guard.dart';
+import 'package:order_king/core/utils/phone_number.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
 /// 시뮬레이션(팔레트)에서 넘어온 값 — 인원·일당을 등록 폼에 미리 채웁니다.
@@ -205,7 +206,13 @@ class JobRegistrationState {
     }
     if (paymentMethods.isEmpty) missing.add('지급 방식');
     if (employerName.trim().isEmpty) missing.add('구인자 이름');
-    if (employerPhone.trim().isEmpty) missing.add('구인자 연락처');
+    final phone = employerPhone.trim();
+    if (phone.isEmpty) {
+      missing.add('구인자 연락처');
+    } else if (!PhoneNumber.isValid(phone)) {
+      // 한글·영문이 섞이거나 자릿수가 틀린 번호는 저장하지 않습니다.
+      missing.add('구인자 연락처(숫자와 하이픈)');
+    }
     if (descriptionHasPhone) missing.add('상세 설명의 전화번호');
     return missing;
   }

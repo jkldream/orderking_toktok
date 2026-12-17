@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:order_king/core/theme/app_theme.dart';
 import 'package:order_king/features/employer/calendar/presentation/employer_calendar_page.dart';
+import 'package:order_king/features/employer/calendar/presentation/widgets/employer_site_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -29,6 +30,12 @@ void main() {
     expect(find.text('현장명 입력 후 추가'), findsOneWidget);
     expect(find.text('추가'), findsOneWidget);
     expect(find.textContaining('현장'), findsWidgets);
-    expect(find.text('강남 자이 아파트 인테리어'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(EmployerSiteCard),
+        matching: find.text('강남 자이 아파트 인테리어'),
+      ),
+      findsOneWidget,
+    );
   });
 }

@@ -5,6 +5,7 @@ import 'package:order_king/app.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/common/notifications/application/notification_time.dart';
+import 'package:order_king/features/employer/calendar/presentation/widgets/employer_site_card.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/shared/widgets/app_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -278,7 +279,12 @@ void main() {
     await pumpApp(tester, center: center);
 
     // 오늘 목록의 입금대기 현장을 펼치면 '입금 확인 요청' 버튼이 있다.
-    await tester.tap(find.text('분당 정자 오피스'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(EmployerSiteCard),
+        matching: find.text('분당 정자 오피스'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     final button = find.text('입금 확인 요청');

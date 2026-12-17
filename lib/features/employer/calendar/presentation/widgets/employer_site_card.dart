@@ -60,7 +60,7 @@ class EmployerSiteCard extends ConsumerWidget {
 
   Color get _accent => SiteColorPalette.at(site.colorIndex);
 
-  Future<void> _openEditSheet(BuildContext context) async {
+  Future<void> _openEditSheet(BuildContext context, WidgetRef ref) async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -68,6 +68,11 @@ class EmployerSiteCard extends ConsumerWidget {
       builder: (sheetContext) {
         return SiteEditBottomSheet(
           site: site,
+          // 같은 이름의 **다른** 현장이 있으면 저장 전에 한 번 더 묻습니다.
+          isNameTaken: (name) => ref
+              .read(employerSitesProvider)
+              .sites
+              .any((s) => s.id != site.id && s.siteName.trim() == name.trim()),
           onSave:
               ({
                 required siteName,
@@ -187,16 +192,19 @@ class EmployerSiteCard extends ConsumerWidget {
                       ),
                     ),
                     GestureDetector(
-                      onTap: readOnly ? null : () => _openEditSheet(context),
+                      onTap: readOnly ? null : () => _openEditSheet(context, ref),
                       behavior: HitTestBehavior.opaque,
                       child: readOnly
                           ? const SizedBox.shrink()
-                          : Padding(
-                              padding: const EdgeInsets.all(AppSpacing.xxs),
-                              child: Icon(
-                                Icons.edit_outlined,
-                                size: AppSpacing.iconMd,
-                                color: AppColors.gold,
+                          : Tooltip(
+                              message: '현장명 수정',
+                              child: Padding(
+                                padding: const EdgeInsets.all(AppSpacing.xxs),
+                                child: Icon(
+                                  Icons.edit_outlined,
+                                  size: AppSpacing.iconMd,
+                                  color: AppColors.gold,
+                                ),
                               ),
                             ),
                     ),
@@ -211,6 +219,29 @@ class EmployerSiteCard extends ConsumerWidget {
                   ' · (${site.elapsedDays}일/${site.totalDays}일)',
                   style: textTheme.bodySmall,
                 ),
+                // 현장명 수정 / 현장 삭제 — 접지 않아도 바로 보이는 자리.
+                // (구름이 2차 검수 추가: 현장명 수정 버튼·현장 삭제 버튼 필요)
+                if (!readOnly) ...[
+                  const SizedBox(height: AppSpacing.xxs),
+                  Row(
+                    children: [
+                      _CardActionButton(
+                        key: const ValueKey('site-edit-button'),
+                        icon: Icons.edit_outlined,
+                        label: '현장명 수정',
+                        onPressed: () => _openEditSheet(context, ref),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      _CardActionButton(
+                        key: const ValueKey('site-delete-button'),
+                        icon: Icons.delete_outline,
+                        label: '현장 삭제',
+                        color: AppColors.error,
+                        onPressed: onDelete,
+                      ),
+                    ],
+                  ),
+                ],
                 if (site.hasProcesses) ...[
                   const SizedBox(height: AppSpacing.xxs),
                   _ProcessSummaryRow(processes: site.processes),
@@ -253,6 +284,46 @@ class EmployerSiteCard extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 현장 카드의 작은 동작 버튼 — [현장명 수정] · [현장 삭제]
+class _CardActionButton extends StatelessWidget {
+  const _CardActionButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final tone = color ?? AppColors.textSecondary;
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: AppSpacing.iconSm, color: tone),
+      label: Text(
+        label,
+        style: textTheme.labelSmall!.copyWith(color: tone),
+      ),
+      style: OutlinedButton.styleFrom(
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: AppSpacing.xxs,
+        ),
+        side: BorderSide(color: AppColors.divider),
+        visualDensity: VisualDensity.compact,
       ),
     );
   }

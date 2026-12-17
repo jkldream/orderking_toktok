@@ -43,6 +43,13 @@ abstract final class Mocks {
     return DateTime(t.year, t.month, n);
   }
 
+  /// 지난달 n일 — 달을 넘겨 이어지는 현장(전월 막대)을 만들 때 씁니다.
+  /// (DateTime이 0월을 지난해 12월로 바꿔 줍니다)
+  static DateTime _prevMonthDay(int n) {
+    final t = _today();
+    return DateTime(t.year, t.month - 1, n);
+  }
+
   /// 업체 스케줄 목업 현장 (.cursorrules 규칙 7) — 오늘 기준 상대 일자
   static List<EmployerSiteMock> _sites() {
     final t = _today();
@@ -248,6 +255,84 @@ abstract final class Mocks {
         confirmedProcessNames: const ['도장'],
         waitingApplicants: 0,
         acceptedContacts: 4,
+        lifecycleBadge: '🏅 평가완료',
+      ),
+      // ── 달을 넘겨 이어지는 현장 2곳 ────────────────────────────────
+      // 달력에서 ‹ 로 지난달을 열었을 때도 **막대가 보이도록** 지난달에 걸친
+      // 공사를 둡니다. (구름이 2차 검수 1.5: 전월 막대 미표시)
+      //  · site-m1: 지난달 24일 ~ 이번 달 6일 — 11월 끝과 12월 초에 막대가 이어집니다
+      //  · site-m2: 지난달 3일 ~ 22일 — 지난달 안에서 끝난 공사
+      EmployerSiteMock(
+        id: 'site-m1',
+        siteName: '평택 고덕 신축 목공',
+        address: '평택시 고덕면 해창리 21',
+        clientName: '한소장',
+        clientPhone: '010-4455-6677',
+        startDate: _prevMonthDay(24),
+        endDate: _monthDay(6),
+        rainbowIndex: 7,
+        processes: [
+          SiteProcessMock(
+            id: 'proc-m1a',
+            name: '목공',
+            startDate: _prevMonthDay(24),
+            endDate: _monthDay(6),
+            seniorHeadcount: 2,
+          ),
+        ],
+        progressPercent: 45,
+        elapsedDays: 9,
+        remainingDays: 5,
+        activeTrade: '목공',
+        seniorActual: 2,
+        seniorPlanned: 2,
+        seniorManDaysActual: 9,
+        seniorManDaysPlanned: 14,
+        budgetWon: 18000000,
+        spentWon: 7200000,
+        laborCostsByTrade: const [(trade: '목공', won: 4680000)],
+        topTradeShares: const [(trade: '목공', percent: 100)],
+        confirmedProcessNames: const ['목공'],
+        acceptedContacts: 2,
+        lifecycleBadge: '🚧 공종진행',
+      ),
+      EmployerSiteMock(
+        id: 'site-m2',
+        siteName: '용인 기흥 물류창고 목공',
+        address: '용인시 기흥구 영덕동 77',
+        clientName: '서소장',
+        clientPhone: '010-9911-2233',
+        startDate: _prevMonthDay(3),
+        endDate: _prevMonthDay(22),
+        rainbowIndex: 8,
+        processes: [
+          SiteProcessMock(
+            id: 'proc-m2a',
+            name: '목공',
+            startDate: _prevMonthDay(3),
+            endDate: _prevMonthDay(22),
+            seniorHeadcount: 1,
+            midHeadcount: 1,
+          ),
+        ],
+        progressPercent: 100,
+        elapsedDays: 20,
+        remainingDays: 0,
+        activeTrade: '목공',
+        seniorActual: 1,
+        seniorPlanned: 1,
+        midActual: 1,
+        midPlanned: 1,
+        seniorManDaysActual: 20,
+        seniorManDaysPlanned: 20,
+        midManDaysActual: 20,
+        midManDaysPlanned: 20,
+        budgetWon: 22000000,
+        spentWon: 21000000,
+        laborCostsByTrade: const [(trade: '목공', won: 7800000)],
+        topTradeShares: const [(trade: '목공', percent: 100)],
+        confirmedProcessNames: const ['목공'],
+        acceptedContacts: 1,
         lifecycleBadge: '🏅 평가완료',
       ),
       // ── 기술자 '봉담 목수'가 실제로 일한 현장 3곳 ─────────────────

@@ -7,6 +7,7 @@ import 'package:order_king/core/theme/app_theme.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/contacts/presentation/contacts_ledger_page.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/employer/calendar/presentation/widgets/employer_site_card.dart';
 import 'package:order_king/features/settings/application/job_alert_provider.dart';
 import 'package:order_king/features/worker/dashboard/presentation/worker_dashboard_page.dart';
 import 'package:order_king/shared/models/ui_models.dart';
@@ -36,6 +37,12 @@ void main() {
   Finder navLabel(String label) => find.descendant(
     of: find.byType(NavigationBar),
     matching: find.text(label),
+  );
+
+  // 달력 아래 현장 색 범례에도 같은 이름이 서므로, 카드 안의 이름만 집습니다.
+  Finder siteCardText(String name) => find.descendant(
+    of: find.byType(EmployerSiteCard),
+    matching: find.text(name),
   );
 
   Future<void> tapVisible(WidgetTester tester, Finder finder) async {
@@ -100,7 +107,7 @@ void main() {
       await tester.pumpWidget(const ProviderScope(child: OrderKingApp()));
       await tester.pumpAndSettle();
 
-      await tapVisible(tester, find.text('강남 자이 아파트 인테리어'));
+      await tapVisible(tester, siteCardText('강남 자이 아파트 인테리어'));
 
       // 전에는 탭 콜백이 없어 아무 일도 일어나지 않았습니다.
       await tapVisible(
@@ -154,7 +161,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tapVisible(tester, find.text('봉담 중문 교체'));
+      await tapVisible(tester, siteCardText('봉담 중문 교체'));
 
       final waiting = openApplicants(container, 'job-1');
       expect(waiting, greaterThan(0), reason: 'job-1 에 답을 기다리는 지원이 있어야 합니다');
@@ -179,7 +186,7 @@ void main() {
 
       // 데모 현장은 waitingApplicants 3 이지만 이 현장으로 낸 공고가 없습니다.
       expect(Mocks.sites.first.waitingApplicants, 3);
-      await tapVisible(tester, find.text('강남 자이 아파트 인테리어'));
+      await tapVisible(tester, siteCardText('강남 자이 아파트 인테리어'));
 
       expect(
         find.byKey(const ValueKey<String>('site-applicants-chip')),
@@ -196,7 +203,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final site = Mocks.sites.firstWhere((s) => s.acceptedContacts > 0);
-      await tapVisible(tester, find.text(site.siteName));
+      await tapVisible(tester, siteCardText(site.siteName));
 
       expect(find.text('인맥 ${site.acceptedContacts}명 수락'), findsOneWidget);
 
@@ -255,7 +262,7 @@ void main() {
       await tester.pumpWidget(const ProviderScope(child: OrderKingApp()));
       await tester.pumpAndSettle();
 
-      await tapVisible(tester, find.text('강남 자이 아파트 인테리어'));
+      await tapVisible(tester, siteCardText('강남 자이 아파트 인테리어'));
       await tapVisible(tester, find.text('+ 공종 스케줄'));
 
       // 전에는 여기서 '공종 폼 저장은 추후 연동됩니다.'만 떴습니다.

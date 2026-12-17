@@ -9,7 +9,7 @@ import 'package:order_king/features/common/applications/application/applications
 import 'package:order_king/features/common/applications/presentation/widgets/application_confirm_sheet.dart';
 import 'package:order_king/features/worker/jobs/application/worker_job_board_provider.dart';
 import 'package:order_king/features/worker/jobs/presentation/widgets/job_snapshot_sheet.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:order_king/core/utils/tel_launcher.dart';
 
 /// 기술자 **내 일감 현황** — `[지원·제안 | 체결확정 | 입금대기 | 완료]` (스펙 3.1).
 ///
@@ -95,13 +95,11 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
       widget.onCall!(row.employerPhone);
       return;
     }
-    final digits = row.employerPhone.replaceAll(RegExp('[^0-9+]'), '');
-    if (digits.isEmpty) return;
-    try {
-      await launchUrl(Uri(scheme: 'tel', path: digits));
-    } catch (_) {
-      // 걸 수 없는 환경(웹 미리보기)에서는 번호만 보이게 둡니다.
-    }
+    await TelLauncher.call(
+      context,
+      row.employerPhone,
+      name: row.employerName,
+    );
   }
 
   Future<void> _accept(WorkerJobRow row) async {

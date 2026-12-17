@@ -13,7 +13,7 @@ import 'package:order_king/features/employer/company/application/company_profile
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/nickname_bundle.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:order_king/core/utils/tel_launcher.dart';
 
 /// 업체 인맥 — 함께 일한 기술자를 **최우선 A · 예비 B · 제외 C**로 나눈 비공개 장부.
 ///
@@ -37,16 +37,13 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
   DirectoryGrade? _gradeFilter;
   String? _tradeFilter;
 
-  Future<void> _dial(DirectoryContactMock contact) async {
-    final digits = contact.phone.replaceAll(RegExp('[^0-9+]'), '');
-    if (digits.isEmpty) return;
-    final uri = Uri(scheme: 'tel', path: digits);
-    try {
-      await launchUrl(uri);
-    } catch (_) {
-      // 걸 수 없는 환경(웹 미리보기 등)에서는 아무 일도 하지 않습니다.
-    }
-  }
+  /// 전화 버튼 — 열 수 없는 환경(웹·인앱 브라우저)에서도 번호 안내 다이얼로그가
+  /// 반드시 뜹니다. (전에는 예외를 삼켜 버튼이 무반응처럼 보였습니다)
+  Future<void> _dial(DirectoryContactMock contact) => TelLauncher.call(
+    context,
+    contact.phone,
+    name: contact.nickname,
+  );
 
   void _openDetail(DirectoryContactMock contact) {
     showModalBottomSheet<void>(

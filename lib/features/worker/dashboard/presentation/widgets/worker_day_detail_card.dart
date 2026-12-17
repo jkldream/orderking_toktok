@@ -4,7 +4,7 @@ import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/shared/models/ui_models.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:order_king/core/utils/tel_launcher.dart';
 
 /// 기술자 '내 스케줄' — 고른 날의 출역 상세.
 ///
@@ -138,15 +138,17 @@ class _ShiftRow extends StatelessWidget {
   final ValueChanged<String>? onCall;
   final ValueChanged<WorkerShiftMock>? onConfirmPaid;
 
-  Future<void> _dial() async {
-    final digits = shift.employerPhone.replaceAll(RegExp('[^0-9+]'), '');
-    if (digits.isEmpty) return;
-    final uri = Uri(scheme: 'tel', path: digits);
-    try {
-      await launchUrl(uri);
-    } catch (_) {
-      // 걸 수 없는 환경(웹 미리보기 등)에서는 번호만 보이게 둡니다.
+  Future<void> _dial(BuildContext context) async {
+    final onCall = this.onCall;
+    if (onCall != null) {
+      onCall(shift.employerPhone);
+      return;
     }
+    await TelLauncher.call(
+      context,
+      shift.employerPhone,
+      name: shift.companyName,
+    );
   }
 
   @override
@@ -203,7 +205,7 @@ class _ShiftRow extends StatelessWidget {
                   if (onCall != null) {
                     onCall!(shift.employerPhone);
                   } else {
-                    _dial();
+                    _dial(context);
                   }
                 },
                 borderRadius: AppRadii.borderXs,

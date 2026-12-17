@@ -12,6 +12,7 @@ import 'package:order_king/features/employer/calendar/presentation/widgets/proce
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_delete_confirm_sheet.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_quick_add_bar.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
+import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/employer/job_register/application/job_registration_notifier.dart';
 import 'package:order_king/shared/models/ui_models.dart';
@@ -24,22 +25,45 @@ class EmployerCalendarPage extends ConsumerWidget {
   /// 관리자 열람용 — 추가/수정/삭제 버튼을 숨깁니다.
   final bool readOnly;
 
+  /// 현장 삭제 — 진행 중인 계약이 있으면 막고, 열린 공고는 남는다고 알립니다.
   Future<void> _confirmDelete(
     BuildContext context,
     WidgetRef ref,
-    String siteId,
-    String siteName,
+    EmployerSiteMock site,
   ) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // 오늘이나 그 뒤까지 배치된 계약 = 진행 중 (지난 계약은 기록으로 남겨도 삭제 가능)
+    final activeWorkers = ref
+        .read(contractsProvider)
+        .where((c) => c.siteId == site.id && !c.endDate.isBefore(today))
+        .map((c) => c.workerName)
+        .toSet()
+        .toList();
+    final openJobs = ref
+        .read(jobBoardJobsProvider)
+        .where(
+          (j) =>
+              j.status == JobPostStatus.open &&
+              (j.id == site.jobId || j.siteName == site.siteName),
+        )
+        .map((j) => '${j.siteName} ${j.tradeName} ${j.round}차')
+        .toList();
+
     final ok = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
-      builder: (context) => SiteDeleteConfirmSheet(siteName: siteName),
+      builder: (context) => SiteDeleteConfirmSheet(
+        siteName: site.siteName,
+        blockingWorkers: activeWorkers,
+        openJobs: openJobs,
+      ),
     );
     if (ok != true || !context.mounted) return;
-    ref.read(employerSitesProvider.notifier).deleteSite(siteId);
+    ref.read(employerSitesProvider.notifier).deleteSite(site.id);
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text('삭제됨: $siteName')));
+    ).showSnackBar(SnackBar(content: Text('삭제됨: ${site.siteName}')));
   }
 
   /// 같은 이름의 현장이 이미 있을 때 한 번 더 묻는 경고창.
@@ -258,6 +282,31 @@ class EmployerCalendarPage extends ConsumerWidget {
     if (ok == true) notifier.exitProcessSchedule();
   }
 
+  /// 달력 아래 현장 색 범례에서 현장 이름을 누르면 —
+  /// 그 현장의 날짜(이 달 안)로 이동해 현장 카드를 펼칩니다.
+  /// 그래야 어느 날짜를 골라야 그 현장 카드(수정·삭제)가 보이는지 헤매지 않습니다.
+  void _onSelectSite(BuildContext context, WidgetRef ref, String siteId) {
+    final state = ref.read(employerSitesProvider);
+    final site = state.siteById(siteId);
+    if (site == null) return;
+    final notifier = ref.read(employerSitesProvider.notifier);
+    final monthStart = DateTime(
+      state.focusedMonth.year,
+      state.focusedMonth.month,
+      1,
+    );
+    final monthEnd = DateTime(
+      state.focusedMonth.year,
+      state.focusedMonth.month + 1,
+      0,
+    );
+    final day = site.startDate.isBefore(monthStart)
+        ? monthStart
+        : (site.startDate.isAfter(monthEnd) ? monthEnd : site.startDate);
+    notifier.selectDate(day);
+    notifier.toggleExpanded(siteId);
+  }
+
   /// 공종을 고르지 않은 채 달력 날짜를 누르면 안내를 띄웁니다.
   void _onSelectDate(BuildContext context, WidgetRef ref, DateTime day) {
     final session = ref.read(employerSitesProvider).processSession;
@@ -334,6 +383,8 @@ class EmployerCalendarPage extends ConsumerWidget {
                         ),
                   onSelectDate: (day) => _onSelectDate(context, ref, day),
                   onShiftMonth: notifier.shiftMonth,
+                  onSelectSite: (siteId) =>
+                      _onSelectSite(context, ref, siteId),
                   onPaintDrag: session == null
                       ? null
                       : (day) => _onPaintDrag(context, ref, day),
@@ -448,8 +499,7 @@ class EmployerCalendarPage extends ConsumerWidget {
                           },
                       onColorChange: (index) =>
                           notifier.setSiteColor(site.id, index),
-                      onDelete: () =>
-                          _confirmDelete(context, ref, site.id, site.siteName),
+                      onDelete: () => _confirmDelete(context, ref, site),
                     ),
                   ),
               ],

@@ -3,6 +3,7 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
+import 'package:order_king/core/utils/phone_number.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
 /// 현장 정보 편집 바텀시트 — 취소 / 수정 / 색상 / 삭제
@@ -13,6 +14,7 @@ class SiteEditBottomSheet extends StatefulWidget {
     required this.onSave,
     required this.onColorChange,
     required this.onRequestDelete,
+    this.isNameTaken,
   });
 
   final EmployerSiteMock site;
@@ -26,6 +28,10 @@ class SiteEditBottomSheet extends StatefulWidget {
   final ValueChanged<int> onColorChange;
   final VoidCallback onRequestDelete;
 
+  /// 같은 이름의 **다른** 현장이 있는지 — 있으면 저장 전에 한 번 더 묻습니다.
+  /// (빈 값·중복을 여기서 막습니다 · 구름이 2차 검수 1.3·추가)
+  final bool Function(String name)? isNameTaken;
+
   @override
   State<SiteEditBottomSheet> createState() => _SiteEditBottomSheetState();
 }
@@ -36,6 +42,8 @@ class _SiteEditBottomSheetState extends State<SiteEditBottomSheet> {
   late final TextEditingController _clientCtrl;
   late final TextEditingController _phoneCtrl;
   late int _selectedColorIndex;
+  String? _nameError;
+  String? _phoneError;
 
   @override
   void initState() {
@@ -67,19 +75,55 @@ class _SiteEditBottomSheetState extends State<SiteEditBottomSheet> {
     widget.onColorChange(picked);
   }
 
-  void _submit() {
+  /// 같은 이름의 다른 현장이 있으면 한 번 더 묻습니다 — 그대로면 true.
+  Future<bool> _confirmDuplicate(String name) async {
+    final taken = widget.isNameTaken?.call(name) ?? false;
+    if (!taken) return true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('같은 이름의 현장이 있습니다'),
+        content: Text(
+          '"$name" 현장이 이미 있습니다.\n'
+          '같은 이름으로 저장할까요?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('다시 입력'),
+          ),
+          TextButton(
+            key: const Key('site-edit-duplicate-save'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('그래도 저장'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _submit() async {
     final name = _nameCtrl.text.trim();
-    if (name.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('현장명을 입력해 주세요.')));
+    final phone = _phoneCtrl.text.trim();
+    final nameError = name.isEmpty ? '현장명을 입력해 주세요.' : null;
+    final phoneError = PhoneNumber.optionalError(phone);
+    if (nameError != null || phoneError != null) {
+      setState(() {
+        _nameError = nameError;
+        _phoneError = phoneError;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(nameError ?? phoneError!)),
+      );
       return;
     }
+    if (!await _confirmDuplicate(name) || !mounted) return;
     widget.onSave(
       siteName: name,
       address: _addressCtrl.text,
       clientName: _clientCtrl.text,
-      clientPhone: _phoneCtrl.text,
+      clientPhone: phone,
     );
     Navigator.of(context).pop();
   }
@@ -137,6 +181,7 @@ class _SiteEditBottomSheetState extends State<SiteEditBottomSheet> {
                   ),
                   const Spacer(),
                   TextButton(
+                    key: const Key('site-edit-delete'),
                     onPressed: widget.onRequestDelete,
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.error,
@@ -158,12 +203,17 @@ class _SiteEditBottomSheetState extends State<SiteEditBottomSheet> {
               ),
               const SizedBox(height: AppSpacing.md),
               TextField(
+                key: const Key('site-edit-name-field'),
                 controller: _nameCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: '현장명',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  errorText: _nameError,
                 ),
                 textInputAction: TextInputAction.next,
+                onChanged: (_) {
+                  if (_nameError != null) setState(() => _nameError = null);
+                },
               ),
               const SizedBox(height: AppSpacing.sm),
               TextField(
@@ -185,13 +235,20 @@ class _SiteEditBottomSheetState extends State<SiteEditBottomSheet> {
               ),
               const SizedBox(height: AppSpacing.sm),
               TextField(
+                key: const Key('site-edit-phone-field'),
                 controller: _phoneCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: '연락처',
-                  border: OutlineInputBorder(),
+                  hintText: PhoneNumber.hint,
+                  border: const OutlineInputBorder(),
+                  errorText: _phoneError,
                 ),
                 keyboardType: TextInputType.phone,
+                inputFormatters: PhoneNumber.formatters,
                 textInputAction: TextInputAction.done,
+                onChanged: (_) {
+                  if (_phoneError != null) setState(() => _phoneError = null);
+                },
               ),
               const SizedBox(height: AppSpacing.md),
               Row(
@@ -205,6 +262,7 @@ class _SiteEditBottomSheetState extends State<SiteEditBottomSheet> {
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: ElevatedButton(
+                      key: const Key('site-edit-save'),
                       onPressed: _submit,
                       child: const Text('수정'),
                     ),

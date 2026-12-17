@@ -882,15 +882,28 @@ void main() {
     test('기본 목업 현장들도 이번 달에서 색이 겹치지 않고, 새 현장은 빈 색을 받는다', () {
       final notifier = EmployerSitesNotifier();
       final sites = notifier.state.sites;
+      // 목업 전체에서도 색은 서로 다릅니다.
       expect(sites.map((s) => s.rainbowIndex).toSet().length, sites.length);
+
+      // 색 배정은 **같은 달** 기준입니다 — 지난달에만 있는 현장은 이번 달 색과
+      // 겹쳐도 됩니다. (구름이 2차 검수 1.5로 전월 현장 목업이 늘었습니다)
+      final today = DateTime.now();
+      final monthSites = sites
+          .where(
+            (s) =>
+                !s.endDate.isBefore(DateTime(today.year, today.month, 1)) &&
+                !s.startDate.isAfter(
+                  DateTime(today.year, today.month + 1, 0),
+                ),
+          )
+          .toList();
 
       notifier.beginNewSiteDraft('새 현장');
       notifier.selectProcessToPaint('목공');
-      final today = DateTime.now();
       notifier.paintDay(DateTime(today.year, today.month, 15));
       final created = notifier.finishNewSiteDraft()!;
       expect(
-        sites.map((s) => s.rainbowIndex).contains(created.rainbowIndex),
+        monthSites.map((s) => s.rainbowIndex).contains(created.rainbowIndex),
         isFalse,
       );
     });

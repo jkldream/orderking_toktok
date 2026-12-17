@@ -15,6 +15,7 @@ import 'package:order_king/features/employer/calendar/application/poom_ledger_no
 import 'package:order_king/features/employer/calendar/presentation/employer_calendar_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/site_dispatch_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/employer_month_calendar.dart';
+import 'package:order_king/features/employer/calendar/presentation/widgets/employer_site_card.dart';
 import 'package:order_king/features/employer/contacts/presentation/employer_contacts_page.dart';
 import 'package:order_king/features/employer/job_manage/presentation/applicant_management_page.dart';
 import 'package:order_king/features/employer/job_register/application/job_registration_notifier.dart';
@@ -138,12 +139,16 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
-      // 카드를 펼쳐도 넘치지 않는다.
-      await tester.tap(find.text(longName));
+      // 카드를 펼쳐도 넘치지 않는다. (달력 아래 범례에도 같은 이름이 서므로 카드만 집습니다)
+      final cardTitle = find.descendant(
+        of: find.byType(EmployerSiteCard),
+        matching: find.text(longName),
+      );
+      await tester.tap(cardTitle);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      final title = tester.widget<Text>(find.text(longName).first);
+      final title = tester.widget<Text>(cardTitle);
       expect(title.maxLines, 2);
       expect(title.overflow, TextOverflow.ellipsis);
 
@@ -763,8 +768,14 @@ void main() {
       await tester.tap(callButton);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('010-2222-3333'), findsOneWidget);
-      expect(find.byType(SnackBar), findsOneWidget);
+      // 전화 앱을 열 수 없으면 번호가 담긴 안내 다이얼로그가 반드시 뜹니다.
+      expect(find.byKey(const Key('tel-fallback-dialog')), findsOneWidget);
+      expect(find.text('010-2222-3333'), findsOneWidget);
+
+      // [번호 복사]를 누르면 복사하고 다이얼로그를 닫습니다.
+      await tester.tap(find.byKey(const Key('tel-copy-number')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('tel-fallback-dialog')), findsNothing);
     });
   });
 

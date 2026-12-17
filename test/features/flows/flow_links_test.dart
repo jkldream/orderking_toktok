@@ -8,6 +8,7 @@ import 'package:order_king/features/common/applications/application/applications
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/employer/calendar/presentation/widgets/employer_site_card.dart';
 import 'package:order_king/features/worker/dashboard/application/worker_schedule_notifier.dart';
 import 'package:order_king/features/worker/dashboard/presentation/worker_dashboard_page.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_day_detail_card.dart';
@@ -235,7 +236,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 업체 스케줄 — 입금대기 현장(봉담)을 펼쳐 [입금 확인 요청]
-      await tester.tap(find.text('봉담 단독주택 목공'));
+      await tester.tap(find.descendant(of: find.byType(EmployerSiteCard), matching: find.text('봉담 단독주택 목공')));
       await tester.pumpAndSettle();
       final requestButton = find.text('입금 확인 요청');
       await tester.ensureVisible(requestButton);

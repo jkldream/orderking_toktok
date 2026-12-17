@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/utils/phone_number.dart';
 import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
 import 'package:order_king/features/my/application/nickname_change_provider.dart';
 import 'package:order_king/shared/widgets/ok_region_fields.dart';
@@ -26,6 +27,7 @@ class _CompanyInfoPageState extends ConsumerState<CompanyInfoPage> {
   late final TextEditingController _bizController;
   late final TextEditingController _managerController;
   late final TextEditingController _phoneController;
+  String? _phoneError;
 
   late String _sido;
   late String _sigungu;
@@ -64,6 +66,13 @@ class _CompanyInfoPageState extends ConsumerState<CompanyInfoPage> {
     if (!next.canSave) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('회사명·담당자 이름·전화번호를 입력해 주세요.')),
+      );
+      return;
+    }
+    if (!PhoneNumber.isValid(next.phone)) {
+      setState(() => _phoneError = PhoneNumber.invalidMessage);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(PhoneNumber.invalidMessage)),
       );
       return;
     }
@@ -168,11 +177,13 @@ class _CompanyInfoPageState extends ConsumerState<CompanyInfoPage> {
             key: const Key('company-phone'),
             controller: _phoneController,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
+            inputFormatters: PhoneNumber.formatters,
+            decoration: InputDecoration(
               labelText: '전화번호 *',
               hintText: '예) 010-1234-5678',
+              errorText: _phoneError,
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => setState(() => _phoneError = null),
           ),
           const SizedBox(height: AppSpacing.xxs),
           Text(

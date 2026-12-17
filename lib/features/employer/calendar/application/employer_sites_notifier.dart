@@ -352,6 +352,18 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     );
   }
 
+  /// 그 달에 **걸쳐 있는** 현장들 — 달을 넘겨 이어지는 현장도 포함합니다.
+  ///
+  /// 색 배정과 달력 범례가 같은 기준을 쓰도록 여기 한 곳에서 셉니다.
+  /// (전에는 '시작일이 그 달'인 현장만 세어, 전월에서 넘어온 현장과 색이 겹쳤습니다)
+  Iterable<EmployerSiteMock> _sitesOverlappingMonth(DateTime day) {
+    final mStart = DateTime(day.year, day.month, 1);
+    final mEnd = DateTime(day.year, day.month + 1, 0);
+    return state.sites.where(
+      (s) => !s.endDate.isBefore(mStart) && !s.startDate.isAfter(mEnd),
+    );
+  }
+
   /// 같은 달 현장들이 쓰지 않은 색 순번을 차례로 배정합니다 —
   /// 현장마다 색이 겹치지 않도록(0~19, 앞 10색은 서로 구분되는 색).
   int _nextSiteColorIndex(Iterable<EmployerSiteMock> monthSites) {
@@ -382,9 +394,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     final start = _dateOnly(startDate);
     final end = _dateOnly(endDate);
     final days = end.difference(start).inDays + 1;
-    final monthSites = state.sites.where(
-      (s) => s.startDate.year == start.year && s.startDate.month == start.month,
-    );
+    final monthSites = _sitesOverlappingMonth(start);
     final id =
         'site-hire-${start.millisecondsSinceEpoch}-${state.sites.length}';
 
@@ -463,9 +473,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
         : allDays.first;
     final end = allDays.isEmpty ? start : allDays.last;
 
-    final monthSites = state.sites.where(
-      (s) => s.startDate.year == start.year && s.startDate.month == start.month,
-    );
+    final monthSites = _sitesOverlappingMonth(start);
     final processes = <SiteProcessMock>[];
     for (final draft in painted) {
       final days = draft.dayKeys.map(_fromKey).toList()..sort();

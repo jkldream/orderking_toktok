@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:order_king/core/constants/app_colors.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:order_king/core/utils/tel_launcher.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/constants/app_font_sizes.dart';
@@ -55,19 +55,13 @@ class _ContactsLedgerPageState extends State<ContactsLedgerPage> {
     return today.difference(day).inDays;
   }
 
-  /// 전화 걸기 — 번호를 화면에 찍지 않고 `tel:` 스킴으로 폰의 다이얼을 엽니다.
-  ///
-  /// (전에는 이름·번호를 스낵바로만 띄워서 실제로 걸 수 없었습니다)
-  Future<void> _dial(DirectoryContactMock contact) async {
-    final digits = contact.phone.replaceAll(RegExp('[^0-9+]'), '');
-    if (digits.isEmpty) return;
-    final uri = Uri(scheme: 'tel', path: digits);
-    try {
-      await launchUrl(uri);
-    } catch (_) {
-      // 걸 수 없는 환경(웹 미리보기 등)에서는 아무 일도 하지 않습니다.
-    }
-  }
+  /// 전화 걸기 — `tel:` 스킴으로 폰의 다이얼을 열고, 열 수 없는 환경에서는
+  /// 번호 안내 다이얼로그를 띄웁니다. ([TelLauncher])
+  Future<void> _dial(DirectoryContactMock contact) => TelLauncher.call(
+    context,
+    contact.phone,
+    name: contact.nickname,
+  );
 
   @override
   Widget build(BuildContext context) {

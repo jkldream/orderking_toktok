@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_font_sizes.dart';
@@ -12,7 +11,7 @@ import 'package:order_king/features/worker/team/application/team_settlement_prov
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:order_king/core/utils/tel_launcher.dart';
 
 /// 기술자 인맥 — 내가 팀장으로서 부르거나 함께 일한 **기술자·팀원** 장부.
 ///
@@ -47,24 +46,13 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
     DirectoryGrade.normal => AppColors.textSecondary,
   };
 
-  /// 바로 연락 — 전화 앱을 열고, 열 수 없는 환경(웹·테스트)에서는 번호를 복사해 안내합니다.
-  Future<void> _dial(DirectoryContactMock contact) async {
-    final digits = contact.phone.replaceAll(RegExp('[^0-9+]'), '');
-    if (digits.isEmpty) return;
-    final uri = Uri(scheme: 'tel', path: digits);
-    var opened = false;
-    try {
-      opened = await launchUrl(uri);
-    } catch (_) {
-      opened = false;
-    }
-    if (opened || !mounted) return;
-    await Clipboard.setData(ClipboardData(text: contact.phone));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('전화 앱을 열 수 없어 번호를 복사했습니다 · ${contact.phone}')),
-    );
-  }
+  /// 바로 연락 — 전화 앱을 열고, 열 수 없는 환경(웹·테스트)에서는 번호 안내
+  /// 다이얼로그를 띄웁니다. ([TelLauncher])
+  Future<void> _dial(DirectoryContactMock contact) => TelLauncher.call(
+    context,
+    contact.phone,
+    name: contact.nickname,
+  );
 
   Future<void> _openDetail(DirectoryContactMock contact) async {
     final action = await showModalBottomSheet<String>(
