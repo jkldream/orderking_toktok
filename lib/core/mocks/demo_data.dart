@@ -1464,7 +1464,8 @@ abstract final class Mocks {
         },
         paidConfirmedAt: paid([7, 8, 11]),
       ),
-      // 영통종합인테리어 · 수원 영통 — 8·10·11일 완료, 15일은 아직
+      // 영통종합인테리어 · 수원 영통 — 8·10·11일 완료, 15일은 아직.
+      // 15일은 지급 기한(당일)이 지나 미입금 이의 제기(3일 유예)를 라이브에서 볼 수 있는 자리입니다.
       ContractMock(
         id: 'contract-w3',
         jobId: '',
@@ -1477,14 +1478,14 @@ abstract final class Mocks {
         dailyWage: 260000,
         employerName: '영통종합인테리어',
         employerPhone: '010-4521-7788',
-        payMethod: '주급',
+        payMethod: '당일',
         snapshot: snap(
           siteName: '수원 영통 상가 인테리어',
           employer: '영통종합인테리어',
           trade: '문틀·중문',
           start: _monthDay(8),
           end: _monthDay(15),
-          payMethod: '주급',
+          payMethod: '당일',
           dailyWage: 260000,
         ),
         workDays: {
