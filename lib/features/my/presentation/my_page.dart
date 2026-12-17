@@ -12,6 +12,7 @@ import 'package:order_king/features/employer/company/application/company_profile
 import 'package:order_king/features/start/application/start_gate_provider.dart';
 import 'package:order_king/features/worker/profile/application/worker_profile_provider.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
+import 'package:order_king/shared/providers/nav_provider.dart';
 import 'package:order_king/shared/widgets/nickname_bundle.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -351,6 +352,17 @@ class MyPage extends ConsumerWidget {
           detail: '화면 색 · 알림',
           onTap: () => context.push('/settings'),
         ),
+        // 정산 현황 — 새 목록을 만들지 않고 업체 스케줄 탭(현장 카드)으로 이동.
+        // (2026-12-17 팀장 확정: 스케줄 현장 카드로 보낸다 · 업체 모드 전용)
+        if (!isWorker)
+          _menuRow(
+            context,
+            key: const Key('my-settlement'),
+            icon: Icons.receipt_long_outlined,
+            label: '정산 현황',
+            detail: '스케줄 현장 카드로 이동',
+            onTap: () => ref.read(navIndexProvider.notifier).select(0),
+          ),
         // 세무 내보내기 — 정산 장부만 CSV·표 미리보기 (스펙 2.4.1·4.5)
         _menuRow(
           context,
@@ -440,19 +452,21 @@ class MyPage extends ConsumerWidget {
     VoidCallback? onTap,
   }) {
     final textTheme = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-      child: Material(
-        color: AppColors.navySurface,
+    // 행 사이의 틈(AppSpacing.xs)까지 이 행의 터치 영역에 넣습니다.
+    // (원격 브라우저에서 행 경계 바로 위를 눌러 빗나가던 것을 막습니다)
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        key: key,
+        onTap: onTap,
         borderRadius: AppRadii.borderMd,
-        child: InkWell(
-          key: key,
-          onTap: onTap,
-          borderRadius: AppRadii.borderMd,
-          child: Container(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          child: Ink(
             height: 60,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
             decoration: BoxDecoration(
+              color: AppColors.navySurface,
               borderRadius: AppRadii.borderMd,
               border: Border.all(color: AppColors.divider),
             ),
