@@ -328,6 +328,11 @@ void main() {
       expect(find.text('팀장 탈퇴 · 해산'), findsWidgets);
       expect(find.textContaining('팀 만들기 자리는 준비 중'), findsNothing);
 
+      // 달력 칸은 폰에서도, 넓은 화면에서도 과하게 커지지 않는 높이(52)로 그린다.
+      final cellSize = tester.getSize(find.byKey(const Key('team-cal-day-10')));
+      expect(cellSize.height, lessThanOrEqualTo(60));
+      expect(cellSize.height, greaterThanOrEqualTo(48));
+
       // 현장별 → 팀원별 토글
       expect(find.text('봉담 단독주택 목공'), findsWidgets);
       await tapAt(tester, find.byKey(const Key('team-calendar-member')));
