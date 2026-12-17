@@ -345,7 +345,16 @@ void main() {
         final rect = tester.getRect(find.byKey(key));
         expect(rect.left, greaterThanOrEqualTo(0), reason: '$key');
         expect(rect.right, lessThanOrEqualTo(360), reason: '$key 잘림 없음');
+        // 칩은 제 너비만큼만 — 줄을 꽉 채우는 막대가 아니어야 한다.
+        expect(rect.width, lessThan(200), reason: '$key 한 줄을 다 먹지 않음');
       }
+      // 같은 줄에 칩이 둘 이상 놓인다 (세로로 한 칸씩 쌓이지 않음)
+      final all = tester.getRect(find.byKey(const Key('worker-contact-filter-all')));
+      final hidden = tester.getRect(
+        find.byKey(const Key('worker-contact-filter-hidden')),
+      );
+      // 다섯 칩이 한 칸씩 쌓이지 않고 두 줄 안에 모인다.
+      expect(hidden.top - all.top, lessThan(100), reason: '분류 칩이 두 줄 안에');
     });
   });
 

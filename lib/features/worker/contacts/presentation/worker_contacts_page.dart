@@ -425,15 +425,19 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
     required VoidCallback onTap,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(right: AppSpacing.xxs),
+      // Wrap 안에서는 칩이 제 너비만큼만 차지해야 합니다.
+      // (Container의 alignment를 두면 Wrap이 주는 최대 폭을 다 먹어
+      //  칩이 한 줄씩 꽉 찬 막대처럼 늘어납니다)
+      padding: const EdgeInsets.only(right: AppSpacing.xxs, bottom: AppSpacing.xxs),
       child: GestureDetector(
         key: key,
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.n14),
-          margin: const EdgeInsets.symmetric(vertical: AppSpacing.n6),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.n14,
+            vertical: AppSpacing.xs,
+          ),
           decoration: BoxDecoration(
             color: selected
                 ? color.withValues(alpha: 0.18)
