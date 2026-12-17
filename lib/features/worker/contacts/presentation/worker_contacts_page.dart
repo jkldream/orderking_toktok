@@ -268,12 +268,13 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
             ),
           ),
         ),
-        // 공종 필터
-        SizedBox(
-          height: AppSpacing.xxl,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        // 공종 필터 — 폰 폭(360dp)에서도 잘리지 않게 줄바꿈(Wrap)으로 깝니다.
+        // (전에는 가로 스크롤이라 오른쪽 칩이 "도…"로 잘려 보였습니다 — 구름이 1차 검수)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Wrap(
+            key: const Key('worker-contact-trade-filters'),
+            runSpacing: AppSpacing.xxs,
             children: [
               _filterChip(
                 key: const Key('worker-contact-trade-all'),
@@ -295,12 +296,12 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
             ],
           ),
         ),
-        // 분류 필터 — 최우선 A · 예비 B · 제외 C + 숨긴 인맥
-        SizedBox(
-          height: AppSpacing.xxl,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        // 분류 필터 — 최우선 A · 예비 B · 제외 C + 숨긴 인맥 (여기도 줄바꿈)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Wrap(
+            key: const Key('worker-contact-grade-filters'),
+            runSpacing: AppSpacing.xxs,
             children: [
               _filterChip(
                 key: const Key('worker-contact-filter-all'),

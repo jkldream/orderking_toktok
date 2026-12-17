@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:order_king/app.dart';
 import 'package:order_king/features/admin/application/admin_access_provider.dart';
+import 'package:order_king/features/admin/application/operator_role_provider.dart';
 import 'package:order_king/features/admin/application/admin_map_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,6 +35,9 @@ void main() {
           adminPasscodeHashProvider.overrideWithValue(
             hashAdminPasscode(testPasscode),
           ),
+          // '관리자' 행은 운영자 역할일 때만 보입니다 (스펙 2.4.2·3.5).
+          // 이 테스트는 운영자 조건을 만족시켜 기존 관리자 흐름을 그대로 확인합니다.
+          operatorRoleProvider.overrideWith((ref) => true),
         ],
         child: const OrderKingApp(),
       ),

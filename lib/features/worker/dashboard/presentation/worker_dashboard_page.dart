@@ -5,12 +5,14 @@ import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/money_format.dart';
+import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/features/worker/dashboard/application/worker_schedule_notifier.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_day_diary.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_day_detail_card.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_month_calendar.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_poom_change_log.dart';
 import 'package:order_king/shared/models/ui_models.dart';
+import 'package:order_king/shared/widgets/month_bar_layout.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
 /// 기술자 '내 스케줄' — 이번 달 출역 달력 + 수입 요약.
@@ -350,7 +352,10 @@ class WorkerDashboardPage extends ConsumerWidget {
   }
 }
 
-/// 달력 아래 한 줄 범례 — 색과 글자를 함께 (스펙 1.15).
+/// 달력 아래 범례 — 색과 글자를 함께 (스펙 1.15·3.2).
+///
+/// 막대(일정)와 날짜 칸 표시(입금 확인·체결 예정)를 **한 범례**에서 설명합니다.
+/// (2026-12-17 구름이 1차 검수: 막대 색과 겹침 표시 설명이 없었다)
 class _Legend extends StatelessWidget {
   const _Legend({required this.hasRest});
 
@@ -370,12 +375,65 @@ class _Legend extends StatelessWidget {
       ],
     );
 
+    /// 막대 하나 — 색이 현장마다 다르다는 것을 두 색으로 보여 줍니다.
+    Widget barItem() => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          key: const Key('worker-legend-bar-color'),
+          width: AppSpacing.n14 + AppSpacing.xxs,
+          height: MonthCalendarMetrics.barHeight,
+          color: SiteColorPalette.at(1),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Container(
+          width: AppSpacing.n10,
+          height: MonthCalendarMetrics.barHeight,
+          color: SiteColorPalette.at(6),
+        ),
+        const SizedBox(width: AppSpacing.hairline),
+        Text(WorkerMonthCalendar.barColorLegend, style: style),
+      ],
+    );
+
+    /// 겹침 — 같은 날 두 현장이면 막대가 두 줄.
+    Widget overlapItem() => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          key: const Key('worker-legend-overlap'),
+          width: AppSpacing.n14 + AppSpacing.xxs,
+          height:
+              MonthCalendarMetrics.barHeight * 2 +
+              MonthCalendarMetrics.barGap,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                height: MonthCalendarMetrics.barHeight,
+                color: SiteColorPalette.at(1),
+              ),
+              Container(
+                height: MonthCalendarMetrics.barHeight,
+                color: SiteColorPalette.at(6),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.hairline),
+        Text(WorkerMonthCalendar.overlapLegend, style: style),
+      ],
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
       child: Wrap(
         spacing: AppSpacing.sm,
         runSpacing: AppSpacing.xxs,
         children: [
+          barItem(),
+          overlapItem(),
           item(Icons.check_rounded, AppColors.success, '입금 확인 완료'),
           item(Icons.circle, AppColors.warning, '체결 예정·미확인'),
           if (hasRest) item(Icons.water_drop_outlined, AppColors.info, '0품 휴무'),

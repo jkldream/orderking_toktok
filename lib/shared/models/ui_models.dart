@@ -132,6 +132,22 @@ class NicknameBundleData {
             ' · 월 ${_poom(monthRecruitPoom)}품 · 누적 ${_poom(totalPoom)}품'
       : '체결 $contractCount건 · 취소 $cancelCount건 · 재고용 $rehireCount건';
 
+  /// 평소 표시를 **항목별로 나눈 목록** — 좁은 화면에서도 "…품 · 누적"처럼
+  /// 숫자 묶음 중간이 잘려 줄이 바뀌지 않게 합니다 (2026-12-17 구름이 1차 검수).
+  /// 화면은 항목 사이에서만 줄을 바꿉니다.
+  List<String> get headlineFacts => role == BundleRole.employer
+      ? [
+          '입금완료 $paidCompletedCount',
+          '미확인 $unpaidCount',
+          '월 ${_poom(monthRecruitPoom)}품',
+          '누적 ${_poom(totalPoom)}품',
+        ]
+      : [
+          '체결 $contractCount건',
+          '취소 $cancelCount건',
+          '재고용 $rehireCount건',
+        ];
+
   /// 터치/호버 시 상세 팝오버에 보여 줄 항목
   List<({String label, String value})> get factRows => role == BundleRole.employer
       ? [

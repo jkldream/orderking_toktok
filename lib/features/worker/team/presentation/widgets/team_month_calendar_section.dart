@@ -404,6 +404,82 @@ class _TeamMonthCalendarSectionState
         else
           for (final c in calendar.contracts) _siteRow(context, c),
         const SizedBox(height: AppSpacing.xs),
+        // 색 범례 — 색이 무엇을 뜻하고, 겹침이 어떻게 보이는지 (스펙 3.3·3.2)
+        // 내 스케줄 달력과 같은 규칙을 씁니다 (막대·색은 날짜 아래).
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xxs,
+          children: [
+            Row(
+              key: const Key('team-calendar-legend-color'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: AppSpacing.n14,
+                  height: AppSpacing.n5,
+                  decoration: BoxDecoration(
+                    color: SiteColorPalette.at(1),
+                    borderRadius: AppRadii.borderPill,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xxs),
+                Container(
+                  width: AppSpacing.n10,
+                  height: AppSpacing.n5,
+                  decoration: BoxDecoration(
+                    color: SiteColorPalette.at(6),
+                    borderRadius: AppRadii.borderPill,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.hairline),
+                Text(
+                  _byMember ? '색 = 팀원 (고유 색)' : '색 = 현장 (현장마다 다른 색)',
+                  style: textTheme.labelSmall!.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              key: const Key('team-calendar-legend-overlap'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: AppSpacing.n14,
+                  height: AppSpacing.n5 * 2 + AppSpacing.hairline,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        height: AppSpacing.n5,
+                        decoration: BoxDecoration(
+                          color: SiteColorPalette.at(1),
+                          borderRadius: AppRadii.borderPill,
+                        ),
+                      ),
+                      Container(
+                        height: AppSpacing.n5,
+                        decoration: BoxDecoration(
+                          color: SiteColorPalette.at(6),
+                          borderRadius: AppRadii.borderPill,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.hairline),
+                Text(
+                  '색이 여러 줄 = 그날 겹침',
+                  style: textTheme.labelSmall!.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
         Text(
           _byMember
               ? '팀원 이름을 짧게 누르면 달력 표시를 켜고 끕니다. 길게 누르면 고유 색상을 바꿉니다.'
@@ -571,15 +647,22 @@ class _TeamMonthCalendarSectionState
               ),
             ),
             const SizedBox(height: AppSpacing.hairline),
-            for (final c in colors.take(3))
-              Container(
-                height: AppSpacing.n5,
-                margin: const EdgeInsets.only(bottom: AppSpacing.hairline),
-                decoration: BoxDecoration(
-                  color: SiteColorPalette.at(c),
-                  borderRadius: AppRadii.borderPill,
-                ),
-              ),
+            // 막대(색)는 **날짜 숫자 아래** — 내 스케줄 달력과 같은 규칙
+            Column(
+              key: Key('team-cal-bars-$dayNum'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final c in colors.take(3))
+                  Container(
+                    height: AppSpacing.n5,
+                    margin: const EdgeInsets.only(bottom: AppSpacing.hairline),
+                    decoration: BoxDecoration(
+                      color: SiteColorPalette.at(c),
+                      borderRadius: AppRadii.borderPill,
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_mode.dart';
+import 'package:order_king/core/router/home_link.dart';
+import 'package:order_king/core/router/home_url_sync.dart';
 import 'package:order_king/features/common/job_board/presentation/job_board_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/employer_calendar_page.dart';
 import 'package:order_king/features/employer/contacts/presentation/employer_contacts_page.dart';
@@ -22,10 +24,15 @@ import 'package:order_king/shared/widgets/ok_fab.dart';
 /// - 스와이프: [PageView]가 메뉴를 넘깁니다. (달력 안에서 밀어도 같습니다)
 /// - 탭: 아래 탭바가 같은 [PageController]를 움직입니다.
 /// - 월 이동은 달력 상단 ‹ › 버튼만 씁니다. (달력은 가로 제스처를 잡지 않음)
-/// - 모드를 바꾸면 메뉴 개수가 달라지므로, 보던 메뉴의 이름표(id)를 따라 옮기고
-///   페이지 컨트롤러를 새 자리로 곧장 맞춥니다.
+/// - **모드를 바꾸면 그 모드의 첫 탭으로 갑니다** (스펙 0.2·3장).
+///   업체는 `스케줄`(0), 기술자는 `일감`(0) — 2026-12-17 구름이 1차 검수 0-2.
+/// - **탭·모드가 바뀌면 브라우저 주소도 함께 바뀝니다** (`/home?mode=...&tab=...`).
+///   주소로 들어오면(북마크·공유·뒤로 가기) 그 탭으로 열립니다 (0-1).
 class HomeShell extends ConsumerStatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, this.link});
+
+  /// 주소에서 읽은 모드·탭 — 없으면 마지막 모드와 첫 탭을 따릅니다.
+  final HomeLink? link;
 
   @override
   ConsumerState<HomeShell> createState() => _HomeShellState();
@@ -38,6 +45,41 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   /// 모드 전환 중에는 탭 애니메이션 대신 그 자리로 곧장 옮깁니다.
   bool _snapInsteadOfAnimate = false;
+
+  /// 주소를 읽어 화면을 맞추는 동안에는 주소를 다시 쓰지 않습니다(되먹임 방지).
+  bool _applyingLink = false;
+
+  /// 탭·주소 때문에 우리가 페이지를 옮기는 중이면 그 페이지 번호.
+  /// 이때 지나가는 페이지는 사용자의 스와이프가 아니므로 무시합니다.
+  int? _programmaticPage;
+
+  /// 브라우저 주소에 마지막으로 적어 둔 위치 — 같은 값을 두 번 쓰지 않습니다.
+  String? _lastLocation;
+
+  @override
+  void initState() {
+    super.initState();
+    _applyLink(widget.link);
+    // 처음 열 때도 주소에 지금 모드·탭을 적어 둡니다 — 그대로 북마크·공유할 수 있게.
+    // (처음 한 번은 지금 기록을 덮어씁니다: 뒤로 가기로 빈 화면에 가지 않게)
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _writeUrl(replace: _lastLocation == null),
+    );
+  }
+
+  @override
+  void didUpdateWidget(HomeShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.link == oldWidget.link) return;
+    final link = widget.link;
+    // 주소가 바뀌어 다시 그려지는 중에는 프로바이더를 바꿀 수 없으므로
+    // (Tried to modify a provider while the widget tree was building)
+    // 이 프레임이 끝난 뒤에 상태를 맞춥니다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _applyLink(link);
+    });
+  }
 
   @override
   void dispose() {
@@ -64,15 +106,61 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           ];
   }
 
-  /// 모드가 바뀌었을 때: 보던 메뉴의 이름표(id)를 새 목록에서 찾아 자리를 옮깁니다.
-  /// (없으면 같은 번호, 그것도 넘치면 마지막 메뉴)
+  /// 주소 → 상태. (북마크·공유 링크·뒤로 가기로 들어왔을 때)
+  ///
+  /// 모드가 바뀌면 그 모드의 첫 탭이 규칙이지만, 주소에 탭이 적혀 있으면
+  /// 그 탭을 그대로 존중합니다.
+  void _applyLink(HomeLink? link) {
+    if (link == null) return;
+    _applyingLink = true;
+    final mode = link.mode;
+    if (mode != null && ref.read(modeProvider) != mode) {
+      ref.read(modeProvider.notifier).setMode(mode);
+    }
+    final menus = homeMenusFor(ref.read(modeProvider));
+    final int tab = link.tab ?? ref.read(navIndexProvider);
+    final int target = tab.clamp(0, menus.length - 1);
+    // 주소에서 온 값(mode·tab이 적힌 주소)은 그대로 '이미 적힌 주소'로 기억합니다.
+    // (되쓰기 방지. 주소에 아무것도 없던 첫 진입은 곧바로 적어 둡니다)
+    if (link.mode != null || link.tab != null) {
+      _lastLocation = HomeLink.locationFor(ref.read(modeProvider), target);
+    }
+    _snapInsteadOfAnimate = true;
+    ref.read(navIndexProvider.notifier).syncTo(target);
+    _snapInsteadOfAnimate = false;
+    _applyingLink = false;
+
+    // 첫 빌드·주소 변경 모두, 다음 프레임에 페이지를 그 자리로 옮깁니다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_controller.hasClients) return;
+      if (_controller.page?.round() == target) return;
+      _controller.jumpToPage(target);
+    });
+  }
+
+  /// 상태 → 주소. 탭·모드가 바뀔 때마다 브라우저 주소를 맞춥니다.
+  ///
+  /// 라우터를 다시 태우지 않고 주소만 남깁니다([HomeUrlSync]).
+  /// 그래야 탭 애니메이션과 화면 상태(스크롤·고른 날짜)가 끊기지 않습니다.
+  void _writeUrl({bool replace = false}) {
+    if (!mounted || _applyingLink) return;
+    final mode = ref.read(modeProvider);
+    final menus = homeMenusFor(mode);
+    final tab = ref.read(navIndexProvider).clamp(0, menus.length - 1);
+    final location = HomeLink.locationFor(mode, tab);
+    if (location == _lastLocation) return;
+    _lastLocation = location;
+    ref.read(homeUrlSyncProvider).update(location, replace: replace);
+  }
+
+  /// 모드가 바뀌었을 때: 그 모드의 **첫 탭**으로 갑니다.
+  /// (예전에는 같은 이름표를 가진 메뉴를 따라가서, 기술자로 바꾸면
+  ///  '일감'이 아니라 '내 스케줄'로 갔습니다 — 검수 0-2)
   void _onModeChanged(AppMode previous, AppMode next) {
-    final oldMenus = homeMenusFor(previous);
-    final newMenus = homeMenusFor(next);
-    final oldIndex = ref.read(navIndexProvider).clamp(0, oldMenus.length - 1);
-    final id = oldMenus[oldIndex].id;
-    final found = newMenus.indexWhere((menu) => menu.id == id);
-    final target = found >= 0 ? found : oldIndex.clamp(0, newMenus.length - 1);
+    final menus = homeMenusFor(next);
+    // 주소에 이미 이 모드의 탭이 적혀 있으면 그 탭을 따릅니다(깊은 링크).
+    final linkTab = widget.link?.mode == next ? widget.link?.tab : null;
+    final target = (linkTab ?? 0).clamp(0, menus.length - 1);
 
     _snapInsteadOfAnimate = true;
     ref.read(navIndexProvider.notifier).syncTo(target);
@@ -89,25 +177,41 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    // 모드 전환 → 메뉴 개수가 달라지므로 인덱스·페이지를 다시 맞춘다.
+    // 모드 전환 → 메뉴 개수가 달라지므로 첫 탭으로 맞춘다.
     ref.listen<AppMode>(modeProvider, (previous, next) {
       if (previous == null || previous == next) return;
       _onModeChanged(previous, next);
+      _writeUrl();
     });
 
-    // 탭에서 온 이동 → 페이지 애니메이션
+    // 탭에서 온 이동 → 페이지 애니메이션 + 주소 갱신
     ref.listen<int>(navIndexProvider, (previous, next) {
+      if (previous == next) return;
+      _writeUrl();
       if (_snapInsteadOfAnimate) return;
       if (!_controller.hasClients) return;
       final menus = homeMenusFor(ref.read(modeProvider));
       final target = next.clamp(0, menus.length - 1);
       final current = _controller.page?.round() ?? _controller.initialPage;
       if (current == target) return;
-      _controller.animateToPage(
-        target,
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
-      );
+      // 우리가 옮기는 동안에는 지나가는 페이지를 '스와이프'로 읽지 않습니다.
+      // (지나가는 페이지가 탭을 되돌려 놓는 것을 막습니다)
+      _programmaticPage = target;
+      _programmaticPage = target;
+      _controller
+          .animateToPage(
+            target,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+            _programmaticPage = null;
+            // 애니메이션이 중간에 끊기면(다시 그려질 때) 마지막에 제자리로 맞춥니다.
+            if (!mounted || !_controller.hasClients) return;
+            if (_controller.page?.round() != target) {
+              _controller.jumpToPage(target);
+            }
+          });
     });
 
     final mode = ref.watch(modeProvider);
@@ -125,8 +229,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           Expanded(
             child: PageView(
               controller: _controller,
-              onPageChanged: (i) =>
-                  ref.read(navIndexProvider.notifier).fromSwipe(i),
+              onPageChanged: (i) {
+                if (_programmaticPage != null) return;
+                ref.read(navIndexProvider.notifier).fromSwipe(i);
+              },
               children: [
                 for (final page in _pages(mode)) _KeepAlivePage(child: page),
               ],

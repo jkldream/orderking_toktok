@@ -17,7 +17,10 @@ import 'package:order_king/features/worker/team/application/team_workspace_provi
 /// - 스탬프 발자취 타임라인(`team_member_events`)
 /// - 팀원 화면에는 자기 일정·자기 일당·노임 장부만 보입니다.
 class TeamDashboardSection extends ConsumerWidget {
-  const TeamDashboardSection({super.key});
+  const TeamDashboardSection({super.key, this.onRemove});
+
+  /// 팀원 내보내기 — 팀장만 있습니다. null이면 내보내기 자리를 그리지 않습니다.
+  final ValueChanged<TeamMember>? onRemove;
 
   Future<void> _editWage(
     BuildContext context,
@@ -159,6 +162,20 @@ class TeamDashboardSection extends ConsumerWidget {
                     ),
                     child: const Text('단가 수정'),
                   ),
+                  if (onRemove != null)
+                    IconButton(
+                      key: Key('team-member-remove-${m.id}'),
+                      tooltip: '팀에서 내보내기',
+                      onPressed: () => onRemove!(m),
+                      iconSize: AppSpacing.iconMd,
+                      color: AppColors.textTertiary,
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(36, 36),
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.person_remove_outlined),
+                    ),
                 ],
               ),
             ),

@@ -108,7 +108,10 @@ void main() {
         ),
       );
 
-      expect(find.text('체결 14건 · 취소 1건 · 재고용 13건'), findsOneWidget);
+      // 사실 숫자는 항목별로 그려집니다 — 좁은 폭에서 중간이 잘리지 않게 (검수 3.1-1).
+      for (final fact in ['체결 14건', '취소 1건', '재고용 13건']) {
+        expect(find.text(fact), findsOneWidget, reason: fact);
+      }
       expect(find.textContaining('★'), findsNothing);
       expect(find.textContaining('평점'), findsNothing);
 

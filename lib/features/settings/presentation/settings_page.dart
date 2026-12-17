@@ -4,6 +4,7 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/constants/app_font_sizes.dart';
+import 'package:order_king/features/admin/application/operator_role_provider.dart';
 import 'package:order_king/features/settings/application/job_alert_provider.dart';
 import 'package:order_king/shared/providers/theme_mode_provider.dart';
 
@@ -18,6 +19,9 @@ class SettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
     final jobAlertOn = ref.watch(jobAlertProvider);
+    // 운영자 역할 — My의 '관리자' 행을 보일지 (스펙 2.4.2).
+    // 로그인이 붙기 전까지는 여기서 직접 켜고 끝니다(데모).
+    final isOperator = ref.watch(operatorRoleProvider);
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -84,11 +88,36 @@ class SettingsPage extends ConsumerWidget {
           _sectionLabel(textTheme, '알림'),
           // 새 구인 알림 — 켜고 끈 값을 이 기기에 기억합니다.
           _SwitchRow(
+            switchKey: const ValueKey<String>('job-alert-switch'),
             icon: Icons.notifications_none_rounded,
             label: '새 구인 알림',
             hint: jobAlertOn ? '켜짐 · 새 구인 공고 알림을 받습니다' : '꺼짐 · 알림을 받지 않습니다',
             value: jobAlertOn,
             onChanged: (v) => ref.read(jobAlertProvider.notifier).setEnabled(v),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          _sectionLabel(textTheme, '운영자'),
+          // 관리자 화면 진입 — 운영자 역할일 때만 My에 '관리자' 행이 생깁니다.
+          // 진입 자체는 숫자 네 자리 잠금으로 한 번 더 막습니다(이중 잠금).
+          _SwitchRow(
+            key: const Key('settings-operator-role'),
+            switchKey: const ValueKey<String>('operator-role-switch'),
+            icon: Icons.admin_panel_settings_outlined,
+            label: '운영자 역할',
+            hint: isOperator
+                ? '커졌음 · My에 [관리자] 행이 보입니다'
+                : '꺼짐 · 일반 사용자 화면(관리자 행 없음)',
+            value: isOperator,
+            onChanged: (v) => ref.read(operatorRoleProvider.notifier).state = v,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+            child: Text(
+              '계정의 관리자 권한이 확인되면 자동으로 켜집니다. '
+              '지금은 여기서 직접 켜고 끝니다. 진입은 숫자 네 자리 잠금으로 한 번 더 막힙니다.',
+              style: textTheme.bodySmall,
+            ),
           ),
           const SizedBox(height: AppSpacing.lg),
           _sectionLabel(textTheme, '앱 정보'),
@@ -209,12 +238,17 @@ class _ColorOption extends StatelessWidget {
 /// 켜고 끄는 줄 — 이름 아래 한 줄 안내가 붙습니다.
 class _SwitchRow extends StatelessWidget {
   const _SwitchRow({
+    super.key,
     required this.icon,
     required this.label,
     required this.hint,
     required this.value,
     required this.onChanged,
+    this.switchKey,
   });
+
+  /// 줄 안의 스위치에 붙일 이름표 — 테스트가 정확히 그 스위치를 누르게.
+  final Key? switchKey;
 
   final IconData icon;
   final String label;
@@ -250,7 +284,7 @@ class _SwitchRow extends StatelessWidget {
             ),
           ),
           Switch(
-            key: const ValueKey<String>('job-alert-switch'),
+            key: switchKey,
             value: value,
             onChanged: onChanged,
             activeTrackColor: AppColors.gold,

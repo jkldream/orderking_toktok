@@ -387,6 +387,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(navLabel('팀'));
       await tester.pumpAndSettle();
+      // 받은 초대·팀원 초대는 [공고·초대] 하위 탭에 있습니다 (검수 3.4-1).
+      await tester.tap(find.byKey(const Key('team-tab-jobs')));
+      await tester.pumpAndSettle();
 
       final teamList = find.byKey(const Key('team-scroll'));
       final scrollable = find

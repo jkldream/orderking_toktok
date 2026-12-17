@@ -68,13 +68,35 @@ class NicknameBundle extends StatelessWidget {
                   ),
                   if (!compact) ...[
                     const SizedBox(height: AppSpacing.hairline),
-                    Text(
-                      data.headline,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall!.copyWith(
-                        color: AppColors.textSecondary,
+                    // 사실 숫자는 항목 사이에서만 줄을 바꿉니다 — 좁은 카드에서도
+                    // "…품 · 누적"처럼 숫자 묶음 중간이 잘리지 않습니다.
+                    // (2026-12-17 구름이 1차 검수: "품·누적"만 다음 줄로 떨어짐)
+                    Wrap(
+                      key: ValueKey<String>(
+                        'nickname-facts-${data.profileId}',
                       ),
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpacing.xxs,
+                      runSpacing: 0,
+                      children: [
+                        for (final (i, fact)
+                            in data.headlineFacts.indexed) ...[
+                          if (i > 0)
+                            Text(
+                              '·',
+                              style: textTheme.bodySmall!.copyWith(
+                                color: AppColors.textTertiary,
+                              ),
+                            ),
+                          Text(
+                            fact,
+                            maxLines: 1,
+                            style: textTheme.bodySmall!.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ],

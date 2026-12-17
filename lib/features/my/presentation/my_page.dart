@@ -6,6 +6,7 @@ import 'package:order_king/core/constants/app_mode.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/features/admin/application/operator_role_provider.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/common/notifications/presentation/notification_page.dart';
 import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
@@ -153,6 +154,8 @@ class MyPage extends ConsumerWidget {
     final mode = ref.watch(modeProvider);
     final textTheme = Theme.of(context).textTheme;
     final isWorker = mode == AppMode.worker;
+    // 운영자 역할일 때만 '관리자' 행을 보입니다 (스펙 2.4.2·3.5).
+    final isOperator = ref.watch(operatorRoleProvider);
 
     final worker = ref.watch(workerProfileProvider);
     final company = ref.watch(companyProfileProvider);
@@ -392,12 +395,16 @@ class MyPage extends ConsumerWidget {
             },
           ),
         // 모드 전환 — 업체 ↔ 기술자 (헤더 스위처와 같은 동작)
+        // 지금 모드와 전환 대상을 함께 적어, 탭 수만 보고 헷갈리지 않게 합니다.
+        // (2026-12-17 구름이 1차 검수 3.5-2)
         _menuRow(
           context,
           key: const Key('my-mode-switch'),
           icon: Icons.swap_horiz_rounded,
           label: isWorker ? '업체 모드로 전환' : '기술자 모드로 전환',
-          detail: isWorker ? '업체 4탭으로 보기' : '기술자 5탭으로 보기',
+          detail: isWorker
+              ? '지금 기술자 5탭 · 누르면 업체 4탭'
+              : '지금 업체 4탭 · 누르면 기술자 5탭',
           onTap: () => ref
               .read(modeProvider.notifier)
               .setMode(isWorker ? AppMode.order : AppMode.worker),
@@ -480,13 +487,18 @@ class MyPage extends ConsumerWidget {
         const Divider(height: 1),
         const SizedBox(height: AppSpacing.sm),
         // 관리자는 탭이 아니라 My 맨 아래 행으로 들어갑니다. (숫자 네 자리 잠금)
-        _menuRow(
-          context,
-          icon: Icons.admin_panel_settings_outlined,
-          label: '관리자',
-          detail: '운영자 전용',
-          onTap: () => context.push('/admin'),
-        ),
+        // 운영자 역할이 아닐 때는 행 자체를 그리지 않습니다 — 일반 사용자에게
+        // '운영자 전용' 메뉴가 보이면 안 됩니다 (스펙 2.4.2·3.5).
+        if (isOperator) ...[
+          _menuRow(
+            context,
+            key: const Key('my-admin'),
+            icon: Icons.admin_panel_settings_outlined,
+            label: '관리자',
+            detail: '운영자 전용 · 숫자 네 자리 잠금',
+            onTap: () => context.push('/admin'),
+          ),
+        ],
         _menuRow(
           context,
           icon: Icons.logout_rounded,

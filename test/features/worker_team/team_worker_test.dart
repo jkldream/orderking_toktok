@@ -31,6 +31,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// 팀 화면의 하위 탭 — [정산 | 팀원 | 일정 | 공고·초대] (검수 3.4-1).
+  Future<void> openTeamTab(WidgetTester tester, String tabName) async {
+    await tapAt(tester, find.byKey(Key('team-tab-$tabName')));
+  }
+
   Future<ProviderContainer> pumpWorkerTeam(
     WidgetTester tester, {
     List<Override> overrides = const [],
@@ -316,32 +321,61 @@ void main() {
   });
 
   group('팀 화면', () {
-    testWidgets('오픈 이벤트 무료 표기 · 팀장 월 달력 토글 · 대시보드가 보인다', (tester) async {
+    testWidgets('팀 화면 — 하위 탭 4개와 각 탭 내용(달력·단가·공고·해산)', (tester) async {
       await pumpWorkerTeam(tester);
 
+      // 팀 이름과 무료 표기는 어느 탭에서나 위에 보인다.
       expect(find.text('오픈 이벤트 무료 이용 중 — 팀 기능 포함 전원 무료'), findsOneWidget);
       expect(find.textContaining('봉담 목수팀 · 팀장 봉담 목수'), findsOneWidget);
-      expect(find.text('팀장 월 달력'), findsOneWidget);
-      expect(find.text('팀원 단가·발자취'), findsOneWidget);
-      expect(find.text('팀장 전용'), findsOneWidget);
-      expect(find.text('팀 공고'), findsOneWidget);
-      expect(find.text('팀장 탈퇴 · 해산'), findsWidgets);
       expect(find.textContaining('팀 만들기 자리는 준비 중'), findsNothing);
 
+      // 하위 탭 네 개 — 한 페이지에 몰지 않고 나눠 둔다.
+      expect(find.byKey(const Key('team-sub-tabs')), findsOneWidget);
+      for (final label in ['정산', '팀원', '일정', '공고·초대']) {
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('team-sub-tabs')),
+            matching: find.text(label),
+          ),
+          findsOneWidget,
+        );
+      }
+
+      // 첫 탭은 정산 — 확인 진행 카드가 바로 보인다.
+      expect(find.text('확인 진행'), findsOneWidget);
+      expect(find.text('팀장 월 달력'), findsNothing);
+
+      // 일정 탭 — 팀장 월 달력
+      await openTeamTab(tester, 'schedule');
+      expect(find.text('팀장 월 달력'), findsOneWidget);
+      expect(find.text('확인 진행'), findsNothing);
       // 달력 칸은 폰에서도, 넓은 화면에서도 과하게 커지지 않는 높이(52)로 그린다.
       final cellSize = tester.getSize(find.byKey(const Key('team-cal-day-10')));
       expect(cellSize.height, lessThanOrEqualTo(60));
       expect(cellSize.height, greaterThanOrEqualTo(48));
-
       // 현장별 → 팀원별 토글
       expect(find.text('봉담 단독주택 목공'), findsWidgets);
       await tapAt(tester, find.byKey(const Key('team-calendar-member')));
       expect(find.byKey(const Key('team-member-row-m1')), findsOneWidget);
       expect(find.byKey(const Key('team-member-row-m4')), findsOneWidget);
+
+      // 팀원 탭 — 내부 단가·발자취 (팀장 전용)
+      await openTeamTab(tester, 'members');
+      expect(find.text('팀원 단가·발자취'), findsOneWidget);
+      expect(find.text('팀장 전용'), findsOneWidget);
+      expect(find.byKey(const Key('team-wage-edit-m1')), findsOneWidget);
+      expect(find.text('팀장 월 달력'), findsNothing);
+
+      // 공고·초대 탭 — 팀 공고 · 초대 · 나가기/해산
+      await openTeamTab(tester, 'jobs');
+      expect(find.text('팀 공고'), findsOneWidget);
+      expect(find.byKey(const Key('team-invite-button')), findsOneWidget);
+      expect(find.text('팀장 탈퇴 · 해산'), findsWidgets);
     });
 
     testWidgets('팀원별 목록 짧게 누르면 토글, 길게 누르면 색상 변경', (tester) async {
       final container = await pumpWorkerTeam(tester);
+      await openTeamTab(tester, 'schedule');
       await tapAt(tester, find.byKey(const Key('team-calendar-member')));
 
       final row = find.byKey(const Key('team-member-row-m1'));
@@ -381,6 +415,7 @@ void main() {
 
     testWidgets('펑크 교체 — 용병으로 교체하면 기록과 업체 알림이 남는다', (tester) async {
       final container = await pumpWorkerTeam(tester);
+      await openTeamTab(tester, 'schedule');
 
       final replaceButtons = find.text('교체');
       expect(replaceButtons, findsWidgets);
@@ -399,6 +434,7 @@ void main() {
 
     testWidgets('팀 공고 지원 → 체결된 공고 달력에 팀원 배치 → 업체 카드 노출 범위', (tester) async {
       final container = await pumpWorkerTeam(tester);
+      await openTeamTab(tester, 'jobs');
 
       await tapAt(tester, find.byKey(const Key('team-job-apply-team-job-1')));
       expect(
@@ -472,6 +508,7 @@ void main() {
 
     testWidgets('팀원 단가 수정 — 다이얼로그에서 바꾸면 단가·기록·알림이 갱신된다', (tester) async {
       final container = await pumpWorkerTeam(tester);
+      await openTeamTab(tester, 'members');
 
       await tapAt(tester, find.byKey(const Key('team-wage-edit-m1')));
       expect(find.text('김성호 님 내부 일당'), findsOneWidget);
@@ -494,6 +531,7 @@ void main() {
 
     testWidgets('진행 중인 팀 계약이 있으면 팀장 탈퇴·해산이 막히고 안내한다', (tester) async {
       await pumpWorkerTeam(tester);
+      await openTeamTab(tester, 'jobs');
 
       expect(find.byKey(const Key('team-leave-blockers')), findsOneWidget);
       expect(find.textContaining('진행 중인 팀 계약 1건'), findsOneWidget);
@@ -524,6 +562,7 @@ void main() {
       );
 
       expect(find.byKey(const Key('team-leave-blockers')), findsNothing);
+      await openTeamTab(tester, 'jobs');
       await tapAt(tester, find.byKey(const Key('team-leave-button')));
       expect(find.byKey(const Key('team-leave-delegate')), findsOneWidget);
       await tapAt(tester, find.byKey(const Key('team-leave-disband')));
@@ -556,6 +595,7 @@ void main() {
         ],
       );
 
+      await openTeamTab(tester, 'jobs');
       await tapAt(tester, find.byKey(const Key('team-leave-button')));
       await tapAt(tester, find.byKey(const Key('team-leave-delegate')));
       expect(find.text('새 팀장 고르기'), findsOneWidget);

@@ -180,8 +180,8 @@ void main() {
     await tester.tap(find.text('최민재 님이 팀 초대를 수락했습니다'));
     await tester.pumpAndSettle();
 
-    // 팀은 기술자 모드 메뉴 — 모드까지 따라가서 팀 정산이 열린다.
-    expect(find.text('팀 정산'), findsOneWidget);
+    // 팀은 기술자 모드 메뉴 — 모드까지 따라가서 팀 화면(하위 탭)이 열린다.
+    expect(find.byKey(const Key('team-sub-tabs')), findsOneWidget);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       2,
@@ -249,6 +249,9 @@ void main() {
 
     await tester.tap(navLabel('팀'));
     await tester.pumpAndSettle();
+    // 초대 자리는 [공고·초대] 하위 탭 한 곳에 있습니다 (검수 3.4-1).
+    await tester.tap(find.byKey(const Key('team-tab-jobs')));
+    await tester.pumpAndSettle();
 
     final inviteButton = find.text('팀원 초대');
     await tester.scrollUntilVisible(
@@ -267,7 +270,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // 상대를 '팀원'으로 만들지 않고 '초대 대기'까지만.
-    expect(find.text('초대 대기'), findsNWidgets(2));
+    // 초대 상태는 [팀원] 하위 탭의 명단에 남습니다 (검수 3.4-1).
+    await tester.ensureVisible(find.byKey(const Key('team-tab-members')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('team-tab-members')));
+    await tester.pumpAndSettle();
+    expect(find.text('초대 대기'), findsWidgets);
     expect(center.items, hasLength(1));
     expect(center.items.first.kind, AlertKind.teamInvite);
     expect(center.items.first.title, contains('정민규'));

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:order_king/core/router/home_link.dart';
 import 'package:order_king/features/admin/presentation/admin_employer_view_page.dart';
 import 'package:order_king/features/admin/presentation/admin_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/site_dispatch_page.dart';
@@ -24,6 +25,8 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>();
 ///
 /// 네·다섯 메뉴(업체: 스케줄·구인·인맥·My / 기술자: 일감·내 스케쥴·팀·인맥·My)는
 /// 경로가 아니라 [HomeShell]의 PageView가 맡습니다.
+/// 지금 보고 있는 모드·탭은 주소의 `?mode=...&tab=...` 에 함께 적혀,
+/// 탭을 옮기면 주소가 바뀌고 북마크·공유·뒤로 가기가 됩니다 (0-1).
 /// 경로는 전체 화면으로 덮는 화면(등록·인력배치·공종·설정)만 둡니다.
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -34,7 +37,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/home',
         // 시작 화면을 지났는지에 따라 홈 또는 시작 화면을 그립니다. (입구)
-        builder: (context, state) => const StartGate(child: HomeShell()),
+        // 주소의 `?mode=...&tab=...` 는 그대로 홈에 넘겨, 북마크·공유·뒤로 가기로
+        // 그 탭이 바로 열리게 합니다 (0-1).
+        builder: (context, state) =>
+            StartGate(child: HomeShell(link: HomeLink.fromUri(state.uri))),
       ),
       GoRoute(
         path: '/settings',

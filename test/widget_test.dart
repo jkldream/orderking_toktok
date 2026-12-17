@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:order_king/app.dart';
 import 'package:order_king/core/constants/app_colors.dart';
-import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/shared/widgets/app_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -90,8 +89,13 @@ void main() {
         .map((d) => (d as NavigationDestination).label)
         .toList();
     expect(labels, ['일감', '내 스케줄', '팀', '인맥', 'My']);
-    // 업체 '스케줄'에서 모드를 바꾸면 기술자 '내 스케줄'로 따라온다.
-    expect(find.text('이번 달 수입'), findsOneWidget);
+    // 업체 '스케줄'에서 모드를 바꾸면 기술자 **첫 탭 '일감'** 으로 간다 (검수 0-2).
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      0,
+    );
+    expect(find.textContaining('구인공고'), findsWidgets);
+    expect(find.text('이번 달 수입'), findsNothing);
     expect(tester.takeException(), isNull);
 
     // 첫 메뉴 '일감'은 구인공고 목록 — 등록 버튼은 기술자 모드에 없다.
@@ -116,7 +120,8 @@ void main() {
     // 팀은 세 번째(2) — 인맥보다 앞으로 옮겼다(2026-12-17 형님 확정).
     await tester.tap(navLabel('팀'));
     await tester.pumpAndSettle();
-    expect(find.text('팀 정산'), findsOneWidget);
+    // 팀 화면은 하위 탭 4개(정산·팀원·일정·공고·초대)로 나뉘어 있습니다.
+    expect(find.byKey(const Key('team-sub-tabs')), findsOneWidget);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       2,
@@ -143,61 +148,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('모드를 바꿔도 보던 메뉴에 그대로 머문다', (tester) async {
+  testWidgets('모드를 바꾸면 그 모드의 첫 탭으로 간다 (업체 스케줄·기술자 일감)', (tester) async {
     await pumpApp(tester);
 
-    // 업체 My(네 번째) → 기술자 모드에서도 My(다섯 번째)
+    // 업체 My(네 번째)에서 기술자로 — '내 스케줄'이 아니라 첫 탭 '일감'.
     await tester.tap(navLabel('My'));
     await tester.pumpAndSettle();
     expect(find.text('세무 내보내기'), findsOneWidget);
 
     await switchMode(tester, '기술자');
-    expect(find.text('안심 서류'), findsOneWidget);
-    expect(find.text('팀 정산'), findsNothing);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      4,
+      0,
     );
+    expect(find.textContaining('구인공고'), findsWidgets);
+    expect(find.text('이번 달 수입'), findsNothing);
 
-    // 기술자 일감(첫 번째) → 업체 구인(두 번째)
-    await tester.tap(navLabel('일감'));
-    await tester.pumpAndSettle();
-    await switchMode(tester, '업체');
-    expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      1,
-    );
-    expect(find.text('구인공고 추가'), findsOneWidget);
-
-    // 업체 스케줄(첫 번째) → 기술자 내 스케줄(두 번째)
-    await tester.tap(navLabel('스케줄'));
-    await tester.pumpAndSettle();
-    await switchMode(tester, '기술자');
-    expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      1,
-    );
-    expect(find.text('이번 달 수입'), findsOneWidget);
-
-    // 기술자 팀(세 번째) → 업체 모드에는 팀이 없어 같은 자리(인맥)로 간다.
-    await tester.tap(navLabel('팀'));
-    await tester.pumpAndSettle();
-    expect(find.text('팀 정산'), findsOneWidget);
-    expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      2,
-    );
-
-    await switchMode(tester, '업체');
-    expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      2,
-    );
-    expect(find.text('${Mocks.directory.length}명 저장'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-
-    // 기술자 My(다섯 번째)에서 업체로 — 메뉴가 하나 줄어도 인덱스가 넘치지 않는다.
-    await switchMode(tester, '기술자');
+    // 기술자 My(다섯 번째)에서 업체로 — 첫 탭 '스케줄'.
     await tester.tap(navLabel('My'));
     await tester.pumpAndSettle();
     expect(find.text('안심 서류'), findsOneWidget);
@@ -205,9 +172,11 @@ void main() {
     await switchMode(tester, '업체');
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      3,
+      0,
     );
-    expect(find.text('세무 내보내기'), findsOneWidget);
+    // 업체 스케줄 = 월 달력
+    expect(find.byIcon(Icons.chevron_left), findsOneWidget);
+    expect(find.text('세무 내보내기'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -249,7 +218,7 @@ void main() {
     await tester.tap(navLabel('팀'));
     await tester.pumpAndSettle();
 
-    expect(find.text('팀 정산'), findsOneWidget);
+    expect(find.byKey(const Key('team-sub-tabs')), findsOneWidget);
     expect(find.text('정산 전'), findsWidgets);
 
     await tester.tap(find.text('전체 정산 확인'));
@@ -302,17 +271,18 @@ void main() {
     await tester.tap(navLabel('팀'));
     await tester.pumpAndSettle();
 
-    // 소속 배지와 정산 상태가 따로 보인다.
-    expect(find.text('초대 대기'), findsOneWidget);
-    expect(find.text('나감'), findsOneWidget);
+    // 정산 탭 — 팀원 4명만 '정산 전'.
     expect(find.text('정산 전'), findsNWidgets(4));
 
     // 팀원 4명 합계만 — 초대 대기(한지훈), 나감(오세영)은 빠진다.
     expect(find.text('7,480,000원'), findsWidgets);
     expect(find.text('960,000원'), findsNothing);
 
-    // 초대 대기 카드에는 정산 버튼이 없다.
-    expect(find.textContaining('상대가 오케이하면'), findsOneWidget);
+    // 소속 상태는 [팀원] 탭에서 — 초대 대기·나감이 함께 보인다.
+    await tester.tap(find.byKey(const Key('team-tab-members')));
+    await tester.pumpAndSettle();
+    expect(find.text('초대 대기'), findsOneWidget);
+    expect(find.text('나감'), findsOneWidget);
   });
 
   testWidgets('팀장이 내보내면 그 사람은 정산에서 빠진다', (tester) async {
@@ -321,7 +291,9 @@ void main() {
     await tester.tap(navLabel('팀'));
     await tester.pumpAndSettle();
 
-    // 첫 팀원(김성호) 내보내기 → 확인 시트
+    // 내보내기는 [팀원] 탭 — 첫 팀원(김성호) → 확인 시트
+    await tester.tap(find.byKey(const Key('team-tab-members')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.person_remove_outlined).first);
     await tester.pumpAndSettle();
     expect(find.text('팀에서 내보낼까요?'), findsOneWidget);
@@ -330,7 +302,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('내보냄'), findsOneWidget);
-    // 7,480,000 - 3,120,000
+    // 정산 탭으로 돌아오면 합계에서 빠져 있다: 7,480,000 - 3,120,000
+    await tester.tap(find.byKey(const Key('team-tab-settlement')));
+    await tester.pumpAndSettle();
     expect(find.text('4,360,000원'), findsWidgets);
     expect(find.text('7,480,000원'), findsNothing);
   });

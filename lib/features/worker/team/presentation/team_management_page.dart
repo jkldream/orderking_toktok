@@ -7,6 +7,7 @@ import 'package:order_king/features/common/notifications/application/notificatio
 import 'package:order_king/core/constants/app_font_sizes.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
+import 'package:order_king/features/worker/team/application/team_tab_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
 import 'package:order_king/features/worker/team/presentation/widgets/team_dashboard_section.dart';
 import 'package:order_king/features/worker/team/presentation/widgets/team_jobs_section.dart';
@@ -64,6 +65,11 @@ class TeamManagementPage extends ConsumerWidget {
     final isEmptyTeam = members.isEmpty && invitedCount == 0;
     final now = DateTime.now();
 
+    final tab = ref.watch(teamTabProvider);
+    // 팀원이 아닌 사람(초대 대기·나감·내보냄) — [팀원] 하위 탭에 상태로만 보여 줍니다.
+    final nonMembers =
+        team.where((m) => !m.membership.isMember).toList();
+
     return Column(
       children: [
         Expanded(
@@ -78,122 +84,192 @@ class TeamManagementPage extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '팀 정산',
-                      style: textTheme.headlineSmall!.copyWith(
-                        fontWeight: FontWeight.w700,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '팀',
+                        style: textTheme.headlineSmall!.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
+                      const Spacer(),
+                      Flexible(
+                        child: Text(
+                          '${now.month}월 · 팀원 ${members.length}명'
+                          '${invitedCount > 0 ? ' · 초대 $invitedCount' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 팀 이름 + 무료 이용 표기 — 어느 하위 탭에서나 위에 보입니다.
+                _teamSummaryCard(context, info),
+                const SizedBox(height: AppSpacing.sm),
+
+                // 하위 탭 — [정산 | 팀원 | 일정 | 공고·초대]
+                // (한 페이지에 몰려 있던 기능을 나눠, 스크롤 없이 바로 닿게)
+                _subTabBar(context, ref, tab),
+                const SizedBox(height: AppSpacing.sm),
+
+                // ── 정산 ────────────────────────────────────────────
+                if (tab == TeamTab.settlement) ...[
+                  if (isEmptyTeam)
+                    const OkEmptyState(
+                      message: '아직 팀원이 없습니다.',
+                      hint:
+                          '[공고·초대]에서 함께 일하는 사람을 부르면, '
+                          '수락한 사람부터 이번 달 정산에 들어갑니다.',
+                      icon: Icons.groups_outlined,
+                    )
+                  else ...[
+                    _progressCard(
+                      context,
+                      memberCount: members.length,
+                      doneCount: doneCount,
+                      anyBefore: anyBefore,
+                      allDone: allDone,
+                      onConfirmAll: notifier.confirmAllLeader,
                     ),
-                    const Spacer(),
-                    Flexible(
+                    const SizedBox(height: AppSpacing.sm),
+                    for (final m in members) ...[
+                      _memberCard(
+                        context,
+                        member: m,
+                        now: now,
+                        onLeaderConfirm: () => notifier.confirmLeader(m.id),
+                        onMemberConfirm: () => notifier.confirmMember(m.id),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xxs,
+                      ),
                       child: Text(
-                        '${now.month}월 · 팀원 ${members.length}명'
-                        '${invitedCount > 0 ? ' · 초대 $invitedCount' : ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
+                        '합계는 날짜마다 그날의 일당으로 계산합니다. (월 중간에 일당이 바뀌면 날짜별 금액이 다릅니다)\n'
+                        '팀장이 정산을 확인하면 ‘팀원 확인 대기’가 되고, 팀원이 확인하면 ‘확인 완료’로 끝납니다. '
+                        '팀장 확인 뒤 7일 동안 팀원이 확인하지 않으면 자동 확인 완료가 됩니다.\n'
+                        '팀원별 내부 일당 수정과 내보내기는 [팀원] 탭에서 합니다.',
                         style: textTheme.bodySmall,
                       ),
                     ),
                   ],
-                ),
-              ),
-              _teamSummaryCard(context, info),
-              const SizedBox(height: AppSpacing.xs),
-              if (isEmptyTeam)
-                const OkEmptyState(
-                  message: '아직 팀원이 없습니다.',
-                  hint:
-                      '[팀원 초대]로 함께 일하는 사람을 부르면, '
-                      '수락한 사람부터 이번 달 정산에 들어갑니다.',
-                  icon: Icons.groups_outlined,
-                )
-              else ...[
-                _progressCard(
-                  context,
-                  memberCount: members.length,
-                  doneCount: doneCount,
-                  anyBefore: anyBefore,
-                  allDone: allDone,
-                  onConfirmAll: notifier.confirmAllLeader,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                for (final m in team) ...[
-                  _memberCard(
-                    context,
-                    member: m,
-                    now: now,
-                    onLeaderConfirm: () => notifier.confirmLeader(m.id),
-                    onMemberConfirm: () => notifier.confirmMember(m.id),
-                    onRemove: () => _confirmRemove(context, notifier, m),
+                ],
+
+                // ── 팀원 ────────────────────────────────────────────
+                if (tab == TeamTab.members) ...[
+                  TeamDashboardSection(
+                    onRemove: (member) =>
+                        _confirmRemove(context, notifier, member),
                   ),
+                  if (nonMembers.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      '팀원이 아닌 사람',
+                      style: textTheme.titleSmall!.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    for (final m in nonMembers)
+                      _nonMemberRow(context, m),
+                  ],
                   const SizedBox(height: AppSpacing.sm),
-                ],
-              ],
-              const SizedBox(height: AppSpacing.lg),
-              const TeamMonthCalendarSection(),
-              const SizedBox(height: AppSpacing.lg),
-              const TeamDashboardSection(),
-              const SizedBox(height: AppSpacing.lg),
-              const TeamJobsSection(),
-              const SizedBox(height: AppSpacing.lg),
-              // 받은 초대 — **나에게** 온 팀 초대. 수락하면 그 팀의 팀원이 되고,
-              // 팀장에게 '수락했습니다' 알림이 남습니다. 이미 들어간 팀은 여기서 나갑니다.
-              if (invites.isNotEmpty) ...[
-                _inviteSectionHeader(context, invites),
-                for (final invite in invites) ...[
-                  _inviteCard(context, invite, inviteNotifier),
-                  const SizedBox(height: AppSpacing.sm),
-                ],
-              ],
-              // 팀원 초대 — 목록 맨 끝. 초대장을 보내면 상대는 '초대 대기'가 되고,
-              // 보낸 사실이 내 알림에 남습니다.
-              SizedBox(
-                height: AppSpacing.xxl,
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () => _openInviteSheet(context, notifier, team),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.gold,
-                    side: BorderSide(color: AppColors.gold),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: AppRadii.borderSm,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xxs,
+                    ),
+                    child: Text(
+                      '한 번에 1팀에만 소속할 수 있고, 초대는 7일 뒤 만료됩니다. '
+                      '팀원은 언제든 스스로 팀을 나갈 수 있고(팀원 화면의 ‘팀 나가기’), '
+                      '팀장은 여기서 내보낼 수 있습니다.',
+                      style: textTheme.bodySmall,
                     ),
                   ),
-                  icon: const Icon(
-                    Icons.person_add_alt_1_rounded,
-                    size: AppSpacing.iconMd,
+                ],
+
+                // ── 일정 ────────────────────────────────────────────
+                if (tab == TeamTab.schedule) ...[
+                  const TeamMonthCalendarSection(),
+                  const SizedBox(height: AppSpacing.sm),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xxs,
+                    ),
+                    child: Text(
+                      '팀 계약을 체결한 뒤 팀장이 달력에서 팀원을 배치하면, '
+                      '팀원 달력과 팀 정산에 바로 반영됩니다. '
+                      '못 오게 된 팀원은 그날만 다른 팀원이나 용병으로 교체합니다.',
+                      style: textTheme.bodySmall,
+                    ),
                   ),
-                  label: const Text(
-                    '팀원 초대',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                ],
+
+                // ── 공고·초대 ────────────────────────────────────────
+                if (tab == TeamTab.jobs) ...[
+                  const TeamJobsSection(),
+                  const SizedBox(height: AppSpacing.lg),
+                  // 받은 초대 — **나에게** 온 팀 초대. 수락하면 그 팀의 팀원이 되고,
+                  // 팀장에게 '수락했습니다' 알림이 남습니다. 이미 들어간 팀은 여기서 나갑니다.
+                  if (invites.isNotEmpty) ...[
+                    _inviteSectionHeader(context, invites),
+                    for (final invite in invites) ...[
+                      _inviteCard(context, invite, inviteNotifier),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                  ],
+                  // 팀원 초대 — 초대 자리는 **여기 한 곳**입니다.
+                  SizedBox(
+                    height: AppSpacing.xxl,
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      key: const Key('team-invite-button'),
+                      onPressed: () =>
+                          _openInviteSheet(context, notifier, team),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.gold,
+                        side: BorderSide(color: AppColors.gold),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadii.borderSm,
+                        ),
+                      ),
+                      icon: const Icon(
+                        Icons.person_add_alt_1_rounded,
+                        size: AppSpacing.iconMd,
+                      ),
+                      label: const Text(
+                        '팀원 초대',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
-                child: Text(
-                  '합계는 날짜마다 그날의 일당으로 계산합니다. (월 중간에 일당이 바뀌면 날짜별 금액이 다릅니다)\n'
-                  '팀장이 정산을 확인하면 ‘팀원 확인 대기’가 되고, 팀원이 확인하면 ‘확인 완료’로 끝납니다. '
-                  '팀장 확인 뒤 7일 동안 팀원이 확인하지 않으면 자동 확인 완료가 됩니다.\n'
-                  '팀원은 언제든 스스로 팀을 나갈 수 있고(팀원 화면의 ‘팀 나가기’), 팀장은 이 화면에서 내보낼 수 있습니다.\n'
-                  '한 번에 1팀에만 소속할 수 있고, 초대는 7일 뒤 만료됩니다.',
-                  style: textTheme.bodySmall,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              const TeamLeaveSection(),
+                  const SizedBox(height: AppSpacing.sm),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xxs,
+                    ),
+                    child: Text(
+                      '초대장을 보내면 상대는 ‘초대 대기’가 되고, 수락하면 그때부터 정산에 들어갑니다.',
+                      style: textTheme.bodySmall,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  // 나가기·해산 — 팀장은 여기서 위임/해산, 팀원은 받은 초대 카드에서 나갑니다.
+                  const TeamLeaveSection(),
+                ],
               ],
             ),
           ),
         ),
-        if (!isEmptyTeam)
+        if (tab == TeamTab.settlement && !isEmptyTeam)
           _totalBar(
             context,
             total: total,
@@ -201,6 +277,114 @@ class TeamManagementPage extends ConsumerWidget {
             doneSum: doneSum,
           ),
       ],
+    );
+  }
+
+  /// 하위 탭 줄 — [정산 | 팀원 | 일정 | 공고·초대].
+  ///
+  /// 폰 폭(360dp)에서도 네 칸이 넘치지 않게 같은 너비로 나눠 그립니다.
+  Widget _subTabBar(BuildContext context, WidgetRef ref, TeamTab current) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      key: const Key('team-sub-tabs'),
+      padding: const EdgeInsets.all(AppSpacing.n3),
+      decoration: BoxDecoration(
+        color: AppColors.navySurface,
+        borderRadius: AppRadii.borderMd,
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Row(
+        children: [
+          for (final tab in TeamTab.values)
+            Expanded(
+              child: GestureDetector(
+                key: Key('team-tab-${tab.name}'),
+                onTap: () =>
+                    ref.read(teamTabProvider.notifier).state = tab,
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.xs,
+                    horizontal: AppSpacing.hairline,
+                  ),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: tab == current
+                        ? AppColors.gold
+                        : Colors.transparent,
+                    borderRadius: AppRadii.borderSm,
+                  ),
+                  child: Text(
+                    tab.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelMedium!.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: tab == current
+                          ? AppColors.textOnGold
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 팀원이 아닌 사람 한 줄 — 초대 대기 / 나감 / 내보냄 (상태만 보여 줍니다).
+  Widget _nonMemberRow(BuildContext context, TeamMember member) {
+    final textTheme = Theme.of(context).textTheme;
+    final (label, color) = switch (member.membership) {
+      TeamMembership.member => ('팀원', AppColors.textSecondary),
+      TeamMembership.invited => ('초대 대기', AppColors.warning),
+      TeamMembership.left => ('나감', AppColors.textTertiary),
+      TeamMembership.removed => ('내보냄', AppColors.error),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.navySurface,
+          borderRadius: AppRadii.borderMd,
+          border: Border.all(color: AppColors.divider),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${member.name} · ${member.trade}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.titleSmall,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: AppSpacing.n5,
+              ),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.16),
+                borderRadius: AppRadii.borderPill,
+              ),
+              child: Text(
+                label,
+                style: textTheme.labelSmall!.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -730,7 +914,6 @@ class TeamManagementPage extends ConsumerWidget {
     required DateTime now,
     required VoidCallback onLeaderConfirm,
     required VoidCallback onMemberConfirm,
-    required VoidCallback onRemove,
   }) {
     final textTheme = Theme.of(context).textTheme;
     final isMember = member.membership.isMember;
@@ -920,30 +1103,7 @@ class TeamManagementPage extends ConsumerWidget {
                 ),
               ),
             ],
-            // 팀장 동작 자리 — 확인 시트까지 (2026-12-15: 팀원은 언제든 나갈 수 있고,
-            // 팀장은 언제든 내보낼 수 있음)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: onRemove,
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.textTertiary,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs,
-                  ),
-                  minimumSize: const Size(0, 36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                icon: const Icon(
-                  Icons.person_remove_outlined,
-                  size: AppSpacing.iconSm,
-                ),
-                label: const Text(
-                  '팀에서 내보내기',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ),
+            // 내보내기는 [팀원] 하위 탭에서 합니다 — 정산 카드는 정산만 보여 줍니다.
           ] else
             Text(switch (member.membership) {
               TeamMembership.invited =>

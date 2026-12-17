@@ -40,6 +40,17 @@ class WorkerMonthCalendar extends StatelessWidget {
   static String siteKeyOf(WorkerShiftMock shift) =>
       '${shift.companyName}|${shift.siteName}';
 
+  /// 달력 막대의 공통 색 뜻 — 범례와 달력이 같은 말을 쓰도록 한 곳에 둡니다.
+  static const barColorLegend = '막대 색 = 현장 (현장마다 다른 색)';
+
+  /// 같은 날 두 현장이면 막대가 위아래 두 줄로 쌓입니다.
+  static const overlapLegend = '막대가 두 줄 = 같은 날 두 현장';
+
+  static String _dayKey(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -106,6 +117,9 @@ class WorkerMonthCalendar extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             for (final weekStart in weeks)
               _WorkerWeekRow(
+                // 주마다 붙는 이름표 — 막대가 날짜 숫자 **아래**에 있는지
+                // 테스트가 바로 확인합니다.
+                key: ValueKey<String>('worker-week-${_dayKey(weekStart)}'),
                 weekStart: weekStart,
                 focusedMonth: focusedMonth,
                 selectedDate: selectedDate,
@@ -122,6 +136,7 @@ class WorkerMonthCalendar extends StatelessWidget {
 
 class _WorkerWeekRow extends StatelessWidget {
   const _WorkerWeekRow({
+    super.key,
     required this.weekStart,
     required this.focusedMonth,
     required this.selectedDate,
@@ -151,40 +166,10 @@ class _WorkerWeekRow extends StatelessWidget {
                       MonthCalendarMetrics.barGap) +
               AppSpacing.xxs;
 
+    // 날짜 숫자 **아래로** 막대가 붙습니다 — 업체 스케줄 달력과 같은 규칙
+    // (막대가 숫자 위에 있으면 앞 주 일정으로 읽혀서, 2026-12-17 구름이 1차 검수).
     return Column(
       children: [
-        SizedBox(
-          height: barsHeight,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final cellWidth = constraints.maxWidth / 7;
-              return Stack(
-                children: [
-                  for (final segment in segments)
-                    Positioned(
-                      left: segment.startCol * cellWidth + AppSpacing.hairline,
-                      width:
-                          (segment.endCol - segment.startCol + 1) * cellWidth -
-                          AppSpacing.hairline * 2,
-                      top:
-                          segment.lane *
-                          (MonthCalendarMetrics.barHeight +
-                              MonthCalendarMetrics.barGap),
-                      height: MonthCalendarMetrics.barHeight,
-                      child: Container(
-                        key: ValueKey<String>('worker-bar-lane${segment.lane}'),
-                        decoration: BoxDecoration(
-                          color: segment.color,
-                          borderRadius: BorderRadius.zero,
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: MonthCalendarMetrics.dayToBarGap),
         SizedBox(
           height: MonthCalendarMetrics.dayCellHeight,
           child: Row(
@@ -219,6 +204,41 @@ class _WorkerWeekRow extends StatelessWidget {
                 ),
               );
             }),
+          ),
+        ),
+        const SizedBox(height: MonthCalendarMetrics.dayToBarGap),
+        SizedBox(
+          key: ValueKey<String>(
+            'worker-week-bars-${WorkerMonthCalendar._dayKey(weekStart)}',
+          ),
+          height: barsHeight,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final cellWidth = constraints.maxWidth / 7;
+              return Stack(
+                children: [
+                  for (final segment in segments)
+                    Positioned(
+                      left: segment.startCol * cellWidth + AppSpacing.hairline,
+                      width:
+                          (segment.endCol - segment.startCol + 1) * cellWidth -
+                          AppSpacing.hairline * 2,
+                      top:
+                          segment.lane *
+                          (MonthCalendarMetrics.barHeight +
+                              MonthCalendarMetrics.barGap),
+                      height: MonthCalendarMetrics.barHeight,
+                      child: Container(
+                        key: ValueKey<String>('worker-bar-lane${segment.lane}'),
+                        decoration: BoxDecoration(
+                          color: segment.color,
+                          borderRadius: BorderRadius.zero,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
         const SizedBox(height: MonthCalendarMetrics.weekBottomGap),
