@@ -10,7 +10,7 @@ import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
 
-/// 팀원 단가·스탬프 대시보드 — **팀장 전용** (스펙 3.4).
+/// 팀원 단가·스탬프 대시보드 — **팀장 전용** (스펙 3.3).
 ///
 /// - 팀원 색상 변경은 [TeamMonthCalendarSection]의 팀원별 목록 길게 누르기에서 합니다.
 /// - 내부 일당 수정 → 팀원에게 알림 + 기록(`team_member_wage_history`)

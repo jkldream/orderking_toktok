@@ -5,7 +5,7 @@ import 'package:order_king/features/worker/team/application/team_models.dart';
 
 /// 팀 작업 공간 — 팀 정보·월 달력·단가/발자취·팀 공고·탈퇴/해산.
 ///
-/// 스펙 3.4 확정 사항을 화면에서 쓸 수 있게 목업 단계로 옮긴 저장소입니다.
+/// 스펙 3.3 확정 사항을 화면에서 쓸 수 있게 목업 단계로 옮긴 저장소입니다.
 /// Supabase 연결 때 이 파일의 상태들이 `teams`·`team_members`·`team_settlements`·
 /// `team_member_wage_history`·`team_member_events`·`contracts(TEAM/TEAM_MEMBER)`로
 /// 그대로 옮겨집니다.
@@ -61,7 +61,7 @@ class TeamInfoNotifier extends StateNotifier<TeamInfo> {
     return true;
   }
 
-  /// 팀장 위임 — 진행 중인 팀 계약이 없을 때만 (스펙 3.4).
+  /// 팀장 위임 — 진행 중인 팀 계약이 없을 때만 (스펙 3.3).
   bool delegateTo(String memberName) {
     if (state.disbanded || memberName.trim().isEmpty) return false;
     state = state.copyWith(delegatedTo: memberName.trim());
@@ -75,7 +75,7 @@ class TeamInfoNotifier extends StateNotifier<TeamInfo> {
     return true;
   }
 
-  /// 팀 해산 — 진행 중인 팀 계약이 없을 때만 (스펙 3.4).
+  /// 팀 해산 — 진행 중인 팀 계약이 없을 때만 (스펙 3.3).
   bool disband() {
     if (state.disbanded) return false;
     state = state.copyWith(disbanded: true, disbandedAt: _clock());
@@ -90,7 +90,7 @@ class TeamInfoNotifier extends StateNotifier<TeamInfo> {
   }
 }
 
-/// 팀장 탈퇴·해산을 막는 **진행 중인 팀 계약** (스펙 3.4).
+/// 팀장 탈퇴·해산을 막는 **진행 중인 팀 계약** (스펙 3.3).
 /// 오늘([today])이 계약 기간 안에 있는 팀 계약을 돌려줍니다.
 List<TeamContract> leaderLeaveBlockers(
   List<TeamContract> contracts, {
@@ -255,7 +255,7 @@ class TeamCalendarNotifier extends StateNotifier<TeamCalendarState> {
 
   /// 팀원 배치 확정 — 팔레트(팀원 색)로 달력에 칠한 날들을 한 번에 넣습니다.
   ///
-  /// 스펙 3.4: 확정 시 팀원에게 **알림만 가고 수락/거절은 없습니다.**
+  /// 스펙 3.3: 확정 시 팀원에게 **알림만 가고 수락/거절은 없습니다.**
   /// 팀장↔팀원 계약(TEAM_MEMBER)이 자동 생성되고 달력·팀 정산에 반영됩니다.
   /// 돌려주는 값: 만들어진 배정 줄 수
   int placeTeam({
@@ -327,7 +327,7 @@ class TeamCalendarNotifier extends StateNotifier<TeamCalendarState> {
   }
 
   /// 팀원 펑크 교체 — 그날 그 팀원만 빼고 다른 팀원 또는 **용병(일반 구인)**으로.
-  /// 교체 사실은 기록으로 남고 업체에 알림이 갑니다 (스펙 3.4).
+  /// 교체 사실은 기록으로 남고 업체에 알림이 갑니다 (스펙 3.3).
   TeamReplacement? replaceAssignment(
     String assignmentId, {
     String? withMemberId,
@@ -442,7 +442,7 @@ class TeamJobsNotifier extends StateNotifier<List<TeamJob>> {
     return null;
   }
 
-  /// 팀 공고 지원 — **팀장 단독** (스펙 3.4). 지원 시점에는 등록 팀원 수를
+  /// 팀 공고 지원 — **팀장 단독** (스펙 3.3). 지원 시점에는 등록 팀원 수를
   /// 업체에 보여 주지 않습니다.
   bool apply(String jobId) {
     final index = state.indexWhere((j) => j.id == jobId);

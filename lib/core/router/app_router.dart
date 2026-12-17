@@ -22,8 +22,9 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// 앱 라우터.
 ///
-/// 다섯 메뉴(스케줄·구인·인맥·팀·My)는 경로가 아니라 [HomeShell]의 PageView가
-/// 맡습니다. 경로는 전체 화면으로 덮는 화면(등록·인력배치·공종·설정)만 둡니다.
+/// 네·다섯 메뉴(업체: 스케줄·구인·인맥·My / 기술자: 일감·내 스케쥴·팀·인맥·My)는
+/// 경로가 아니라 [HomeShell]의 PageView가 맡습니다.
+/// 경로는 전체 화면으로 덮는 화면(등록·인력배치·공종·설정)만 둡니다.
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: _rootNavigatorKey,

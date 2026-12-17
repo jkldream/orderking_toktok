@@ -50,7 +50,7 @@ const employerMenus = <HomeMenu>[
 ];
 
 /// 기술자 모드 아래 메뉴 다섯 개 — 팀(팀 정산)은 기술자 모드에 있습니다.
-/// (2026-12-15 형님 확정: 일감 · 내 스케줄 · 인맥 · 팀 · My)
+/// (2026-12-17 형님 확정: 일감 · 내 스케줄 · 팀 · 인맥 · My — 3번 팀, 4번 인맥)
 const workerMenus = <HomeMenu>[
   HomeMenu(
     id: 'jobs',
@@ -65,16 +65,16 @@ const workerMenus = <HomeMenu>[
     activeIcon: Icons.calendar_month,
   ),
   HomeMenu(
-    id: 'contacts',
-    label: '인맥',
-    icon: Icons.people_outline_rounded,
-    activeIcon: Icons.people_rounded,
-  ),
-  HomeMenu(
     id: 'team',
     label: '팀',
     icon: Icons.groups_outlined,
     activeIcon: Icons.groups_rounded,
+  ),
+  HomeMenu(
+    id: 'contacts',
+    label: '인맥',
+    icon: Icons.people_outline_rounded,
+    activeIcon: Icons.people_rounded,
   ),
   HomeMenu(
     id: 'my',

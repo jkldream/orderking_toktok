@@ -8,7 +8,7 @@ import 'package:order_king/features/worker/team/application/team_settlement_prov
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
 
 /// 팀장 탈퇴·해산 — 진행 중인 팀 계약이 있으면 막고, 없으면 **위임 또는 해산** 선택.
-/// (스펙 3.4: 진행 중인 팀 계약이 있으면 팀장 탈퇴·팀 해산은 불가하고, 위임하거나
+/// (스펙 3.3: 진행 중인 팀 계약이 있으면 팀장 탈퇴·팀 해산은 불가하고, 위임하거나
 /// 계약이 종료된 뒤에만 가능하다)
 class TeamLeaveSection extends ConsumerWidget {
   const TeamLeaveSection({super.key});

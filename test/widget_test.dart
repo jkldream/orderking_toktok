@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:order_king/app.dart';
 import 'package:order_king/core/constants/app_colors.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/shared/widgets/app_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -71,17 +72,24 @@ void main() {
     expect(find.text('구인공고 추가'), findsOneWidget);
   });
 
-  testWidgets('기술자 모드는 다섯 메뉴(일감·내 스케줄·인맥·팀·My)로 바뀐다', (tester) async {
+  testWidgets('기술자 모드는 다섯 메뉴(일감·내 스케줄·팀·인맥·My)로 바뀐다', (tester) async {
     await pumpApp(tester);
     await switchMode(tester, '기술자');
 
-    for (final label in ['일감', '내 스케줄', '인맥', '팀', 'My']) {
+    for (final label in ['일감', '내 스케줄', '팀', '인맥', 'My']) {
       expect(navLabel(label), findsOneWidget, reason: label);
     }
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).destinations,
       hasLength(5),
     );
+    // 순서까지 — 왼쪽부터 일감 · 내 스케줄 · 팀 · 인맥 · My (2026-12-17 형님 확정).
+    final labels = tester
+        .widget<NavigationBar>(find.byType(NavigationBar))
+        .destinations
+        .map((d) => (d as NavigationDestination).label)
+        .toList();
+    expect(labels, ['일감', '내 스케줄', '팀', '인맥', 'My']);
     // 업체 '스케줄'에서 모드를 바꾸면 기술자 '내 스케줄'로 따라온다.
     expect(find.text('이번 달 수입'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -92,12 +100,28 @@ void main() {
     expect(find.textContaining('구인공고'), findsWidgets);
     expect(find.text('구인공고 추가'), findsNothing);
 
-    // 인맥은 기술자 쪽 장부(사람만)를 쓴다 — 업체 장부 데이터가 새어 들어오지 않는다.
+    // 인맥은 네 번째(3) — 기술자 쪽 장부(사람만)를 쓴다. 업체 장부 데이터가 새어 들어오지 않는다.
     await tester.tap(navLabel('인맥'));
     await tester.pumpAndSettle();
     expect(find.text('내가 부르거나 함께 일한 기술자·팀원만 저장합니다.'), findsOneWidget);
     expect(find.text('6명 저장'), findsOneWidget);
     expect(find.text('성실한목수'), findsNothing);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      3,
+      reason: '기술자 네 번째 탭(인맥)',
+    );
+    expect(tester.takeException(), isNull);
+
+    // 팀은 세 번째(2) — 인맥보다 앞으로 옮겼다(2026-12-17 형님 확정).
+    await tester.tap(navLabel('팀'));
+    await tester.pumpAndSettle();
+    expect(find.text('팀 정산'), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      2,
+      reason: '기술자 세 번째 탭(팀)',
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -155,17 +179,21 @@ void main() {
     );
     expect(find.text('이번 달 수입'), findsOneWidget);
 
-    // 기술자 팀(네 번째) → 업체 모드에서는 그 자리(My)
+    // 기술자 팀(세 번째) → 업체 모드에는 팀이 없어 같은 자리(인맥)로 간다.
     await tester.tap(navLabel('팀'));
     await tester.pumpAndSettle();
     expect(find.text('팀 정산'), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      2,
+    );
 
     await switchMode(tester, '업체');
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      3,
+      2,
     );
-    expect(find.text('세무 내보내기'), findsOneWidget);
+    expect(find.text('${Mocks.directory.length}명 저장'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     // 기술자 My(다섯 번째)에서 업체로 — 메뉴가 하나 줄어도 인덱스가 넘치지 않는다.

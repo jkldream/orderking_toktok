@@ -183,7 +183,8 @@ void main() {
     expect(find.text('팀 정산'), findsOneWidget);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      3,
+      2,
+      reason: '기술자 세 번째 탭(팀)',
     );
     // 읽음 처리 → 배지 없음
     expect(center.unreadCount, 0);

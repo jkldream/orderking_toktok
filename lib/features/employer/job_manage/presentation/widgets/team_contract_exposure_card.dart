@@ -6,7 +6,7 @@ import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
 
-/// 업체가 보는 **팀 계약 카드** — 노출 범위는 스펙 3.4·1.5(확정)를 그대로 따릅니다.
+/// 업체가 보는 **팀 계약 카드** — 노출 범위는 스펙 3.3·1.5(확정)를 그대로 따릅니다.
 ///
 /// - 체결 직후: **팀(팀장·인원수)만** 보입니다.
 /// - 팀장 배치 확정 후: 실제 팀원의 **이름·등급·투입 날짜만** 보입니다.

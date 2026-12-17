@@ -4,13 +4,13 @@
 /// before(정산 전) → leaderOk(팀장 확인 · 팀원 확인 대기) → memberOk(확인 완료)
 ///
 /// 팀장 확인 뒤 **7일 동안 팀원이 확인하지 않으면 자동 확인 완료**입니다
-/// (스펙 1.4·3.4 — 분쟁 자동종결이 아니라 팀 내부 정산 확인 편의용).
+/// (스펙 1.4·3.3 — 분쟁 자동종결이 아니라 팀 내부 정산 확인 편의용).
 enum PayStage { before, leaderOk, memberOk }
 
-/// 팀원 확인을 기다리는 기한 — 팀장 확인 시각 + 7일 (스펙 3.4)
+/// 팀원 확인을 기다리는 기한 — 팀장 확인 시각 + 7일 (스펙 3.3)
 const Duration kTeamAutoConfirmAfter = Duration(days: 7);
 
-/// 팀 초대 유효 기한 — 보낸 시각 + 7일 (스펙 3.4)
+/// 팀 초대 유효 기한 — 보낸 시각 + 7일 (스펙 3.3)
 const Duration kTeamInviteExpiry = Duration(days: 7);
 
 /// 팀 소속 상태 — 정산 상태([PayStage])와는 별개입니다.
@@ -62,7 +62,7 @@ class TeamMember {
   /// 기술 등급 (초공/준공/기공) — 업체에 보이는 팀 카드에 이름·등급만 노출됩니다.
   final String techTier;
 
-  /// 팀 달력에서 쓰는 **고유 색상** 순번 (0~19, 스펙 3.4).
+  /// 팀 달력에서 쓰는 **고유 색상** 순번 (0~19, 스펙 3.3).
   /// 팀원마다 한 번 정해지면 그 색으로 달력에 칠해집니다 — 바꾸면 기록이 남습니다.
   final int memberColorIndex;
 
@@ -171,7 +171,7 @@ class TeamInviteCandidate {
 /// 이 모델은 **받는 사람 쪽**입니다. 기술자 모드 '팀' 탭의 [받은 초대]에 뜨고,
 /// [수락]하면 그 팀의 팀원이 됩니다. (스키마: team_invitations)
 ///
-/// 초대는 **7일 뒤 만료**되고(스펙 3.4), 수락한 팀원은 **한 번에 1팀에만**
+/// 초대는 **7일 뒤 만료**되고(스펙 3.3), 수락한 팀원은 **한 번에 1팀에만**
 /// 소속될 수 있습니다.
 class TeamInvite {
   const TeamInvite({
@@ -220,7 +220,7 @@ class TeamInvite {
   /// 아직 답하지 않은 초대인가
   bool get isWaiting => status == TeamInviteStatus.waiting;
 
-  /// 초대 만료 시각 — 보낸 시각 + 7일 (스펙 3.4)
+  /// 초대 만료 시각 — 보낸 시각 + 7일 (스펙 3.3)
   DateTime get expiresAt => sentAt.add(kTeamInviteExpiry);
 
   /// [now] 기준으로 7일이 지났는가
@@ -290,7 +290,7 @@ class TeamInfo {
   final DateTime? freeUntil;
   final DateTime? premiumExpiresAt;
 
-  /// 팀 해산 여부 (스펙 3.4 `teams.is_active`·`disbanded_at`)
+  /// 팀 해산 여부 (스펙 3.3 `teams.is_active`·`disbanded_at`)
   final bool disbanded;
   final DateTime? disbandedAt;
 
@@ -322,7 +322,7 @@ class TeamInfo {
   );
 }
 
-/// 팀장 대시보드의 스탬프 발자취 한 줄 (`team_member_events`, 스펙 3.4)
+/// 팀장 대시보드의 스탬프 발자취 한 줄 (`team_member_events`, 스펙 3.3)
 class TeamActivity {
   const TeamActivity({
     required this.id,
@@ -401,7 +401,7 @@ class TeamAssignment {
   );
 }
 
-/// 팀 계약 — 팀 공고에 체결되어 진행 중인 팀 현장 (스펙 3.4 `contracts.contract_type=TEAM`).
+/// 팀 계약 — 팀 공고에 체결되어 진행 중인 팀 현장 (스펙 3.3 `contracts.contract_type=TEAM`).
 class TeamContract {
   const TeamContract({
     required this.id,
@@ -450,7 +450,7 @@ class TeamContract {
   );
 }
 
-/// 팀원 펑크 교체 기록 (스펙 3.4 — 교체 사실은 기록으로 남습니다)
+/// 팀원 펑크 교체 기록 (스펙 3.3 — 교체 사실은 기록으로 남습니다)
 class TeamReplacement {
   const TeamReplacement({
     required this.id,
@@ -485,7 +485,7 @@ enum TeamJobStage {
   final String label;
 }
 
-/// 팀 공고 한 건 — 팀은 **1인당 일당 × 인원**으로 등록합니다 (스펙 3.4).
+/// 팀 공고 한 건 — 팀은 **1인당 일당 × 인원**으로 등록합니다 (스펙 3.3).
 class TeamJob {
   const TeamJob({
     required this.id,

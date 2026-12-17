@@ -8,7 +8,7 @@ import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
 
-/// 팀장 월 달력 — `[현장별 | 팀원별]` 토글 (스펙 3.4).
+/// 팀장 월 달력 — `[현장별 | 팀원별]` 토글 (스펙 3.3).
 ///
 /// - 팀원 고유 색상 고정 — **짧게 누르면 달력 표시 토글, 길게 누르면 색상 변경**.
 /// - 현장별: 현장 색으로 그날 배정된 현장을 보여 줍니다.

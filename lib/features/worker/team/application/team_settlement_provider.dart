@@ -82,7 +82,7 @@ class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
   }
 
   /// 팀장 '정산 확인' — 정산 전인 팀원을 모두 '팀원 확인 대기'로.
-  /// 팀장 확인 시각을 남겨 **7일 뒤 자동 확인 완료** 기한을 시작합니다 (스펙 3.4).
+  /// 팀장 확인 시각을 남겨 **7일 뒤 자동 확인 완료** 기한을 시작합니다 (스펙 3.3).
   void confirmAllLeader() {
     final targets = state.where(_isPayable).toList();
     if (targets.isEmpty) return;
@@ -129,7 +129,7 @@ class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
   }
 
   /// 팀장 확인 뒤 7일이 지난 '팀원 확인 대기'를 자동 확인 완료로 바꿉니다.
-  /// (스펙 1.4·3.4 — 분쟁 자동종결이 아니라 팀 내부 정산 확인 편의용)
+  /// (스펙 1.4·3.3 — 분쟁 자동종결이 아니라 팀 내부 정산 확인 편의용)
   /// 돌려주는 값: 이번에 자동 완료가 된 팀원 수
   int autoConfirmDue({DateTime? now}) {
     final t = now ?? _clock();
@@ -160,7 +160,7 @@ class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
   }
 
   /// 팀원 내부 일당 수정 — 확정 시 알림만 가고 팀원에게 수락 절차는 없습니다.
-  /// (스펙 3.4: 수정하면 알림과 기록을 남긴다)
+  /// (스펙 3.3: 수정하면 알림과 기록을 남긴다)
   bool setWage(String id, int wage) {
     final index = state.indexWhere((m) => m.id == id);
     if (index < 0) return false;
@@ -182,7 +182,7 @@ class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
     return true;
   }
 
-  /// 팀원 고유 색상 변경 (0~19) — 달력 색이 바뀌고 기록이 남습니다 (스펙 3.4).
+  /// 팀원 고유 색상 변경 (0~19) — 달력 색이 바뀌고 기록이 남습니다 (스펙 3.3).
   bool setColor(String id, int colorIndex) {
     final index = state.indexWhere((m) => m.id == id);
     if (index < 0) return false;
@@ -286,7 +286,7 @@ class TeamInviteNotifier extends StateNotifier<List<TeamInvite>> {
     return null;
   }
 
-  /// 지금 소속된 팀 (한 번에 1팀에만 소속 — 스펙 3.4)
+  /// 지금 소속된 팀 (한 번에 1팀에만 소속 — 스펙 3.3)
   TeamInvite? get currentMembership {
     for (final invite in state) {
       if (invite.isMember) return invite;
@@ -294,7 +294,7 @@ class TeamInviteNotifier extends StateNotifier<List<TeamInvite>> {
     return null;
   }
 
-  /// 초대가 만료되었는가 — 7일 기준 (스펙 3.4)
+  /// 초대가 만료되었는가 — 7일 기준 (스펙 3.3)
   bool isExpired(TeamInvite invite) => invite.isExpiredAt(_clock());
 
   /// 이 초대를 지금 수락할 수 없는 까닭 — 수락할 수 있으면 null
@@ -311,7 +311,7 @@ class TeamInviteNotifier extends StateNotifier<List<TeamInvite>> {
   }
 
   /// 받은 초대를 수락 — 그 팀의 팀원이 되고, 팀장에게 알림이 남습니다.
-  /// 한 번에 1팀에만 소속될 수 있고, 7일이 지난 초대는 만료됩니다 (스펙 3.4).
+  /// 한 번에 1팀에만 소속될 수 있고, 7일이 지난 초대는 만료됩니다 (스펙 3.3).
   bool accept(String id) {
     final invite = byId(id);
     if (invite == null || !invite.isWaiting) return false;

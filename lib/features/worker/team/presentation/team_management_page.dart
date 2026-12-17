@@ -204,7 +204,7 @@ class TeamManagementPage extends ConsumerWidget {
     );
   }
 
-  /// 팀 기능 v1 전원 무료 표기 + 내 팀 정보 (스펙 1.11·3.4).
+  /// 팀 기능 v1 전원 무료 표기 + 내 팀 정보 (스펙 1.11·3.3).
   /// 유료 전환용 기한 필드는 [TeamInfo.freeUntil]·[TeamInfo.premiumExpiresAt]에
   /// 확보해 두었습니다.
   Widget _teamSummaryCard(BuildContext context, TeamInfo info) {

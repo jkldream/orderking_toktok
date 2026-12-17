@@ -9,7 +9,7 @@ import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
 
-/// 팀 공고 — 팀장 단독 지원 → 체결 후 팀원 달력 배치 (스펙 3.4).
+/// 팀 공고 — 팀장 단독 지원 → 체결 후 팀원 달력 배치 (스펙 3.3).
 ///
 /// - 팀은 **1인당 일당 × 인원**으로 등록합니다(개인 공고와 같은 산식).
 /// - 지원 시점에는 등록 팀원 수를 업체에 보여 주지 않습니다.
@@ -191,7 +191,7 @@ class TeamJobsSection extends ConsumerWidget {
     TeamJobStage.placed => AppColors.success,
   };
 
-  /// 업체에 보이는 팀 카드 — 노출 범위 확인용 (스펙 3.4·1.5).
+  /// 업체에 보이는 팀 카드 — 노출 범위 확인용 (스펙 3.3·1.5).
   Widget _employerCard(
     BuildContext context,
     List<TeamJob> jobs,
@@ -356,7 +356,7 @@ class _TeamPlacementSheetState extends ConsumerState<_TeamPlacementSheet> {
       });
       return;
     }
-    // 중복 투입 경고 (스펙 3.4) — 그 팀원이 그날 다른 팀 현장에 이미 배정돼 있으면
+    // 중복 투입 경고 (스펙 3.3) — 그 팀원이 그날 다른 팀 현장에 이미 배정돼 있으면
     // 경고하고, 그래도 넣을지는 팀장에게 묻습니다.
     final clash = ref
         .read(teamCalendarProvider)

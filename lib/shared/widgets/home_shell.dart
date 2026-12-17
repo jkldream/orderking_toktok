@@ -18,7 +18,7 @@ import 'package:order_king/shared/widgets/ok_fab.dart';
 /// 모드별 메뉴를 좌우 스와이프로 넘기는 홈.
 ///
 /// - 업체 모드: 스케줄 · 구인 · 인맥 · My (네 개)
-/// - 기술자 모드: 일감 · 내 스케줄 · 인맥 · 팀 · My (다섯 개)
+/// - 기술자 모드: 일감 · 내 스케줄 · 팀 · 인맥 · My (다섯 개)
 /// - 스와이프: [PageView]가 메뉴를 넘깁니다. (달력 안에서 밀어도 같습니다)
 /// - 탭: 아래 탭바가 같은 [PageController]를 움직입니다.
 /// - 월 이동은 달력 상단 ‹ › 버튼만 씁니다. (달력은 가로 제스처를 잡지 않음)
@@ -52,8 +52,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         ? const [
             JobBoardPage(),
             WorkerDashboardPage(),
-            WorkerContactsPage(),
             TeamManagementPage(),
+            WorkerContactsPage(),
             MyPage(),
           ]
         : const [

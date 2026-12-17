@@ -648,7 +648,7 @@ abstract final class Mocks {
           SiteCommentMock(id: 'c5', authorNickname: '도장곰', content: '비계 설치됨?'),
         ],
       ),
-      // 팀으로 구하는 공고 — 팀장 단독 지원, 체결 뒤 달력 배치 (스펙 3.4).
+      // 팀으로 구하는 공고 — 팀장 단독 지원, 체결 뒤 달력 배치 (스펙 3.3).
       // 업체 지원자 관리에서 팀 카드(팀장·인원수 → 배치 후 이름·등급·날짜만)를 봅니다.
       JobPostingMock(
         id: 'team-job-2',
