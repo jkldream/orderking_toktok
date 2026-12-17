@@ -381,7 +381,7 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
                     AppSpacing.md,
                     AppSpacing.xs,
                     AppSpacing.md,
-                    AppSpacing.xxl,
+                    AppSpacing.xxl + AppSpacing.xxl,
                   ),
                   itemCount: list.length,
                   separatorBuilder: (_, _) =>
