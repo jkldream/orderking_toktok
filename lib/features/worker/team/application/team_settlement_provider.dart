@@ -20,11 +20,17 @@ final teamSettlementProvider =
     });
 
 class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
-  TeamSettlementNotifier({this.notifications, List<TeamMember>? initial})
-    : super(List<TeamMember>.from(initial ?? Mocks.teamMembers));
+  TeamSettlementNotifier({
+    this.notifications,
+    List<TeamMember>? initial,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now,
+       super(List<TeamMember>.from(initial ?? Mocks.teamMembers));
 
   /// 알림 창구 — 없으면(테스트 등) 알림 없이 상태만 바꿉니다.
   final NotificationCenter? notifications;
+
+  final DateTime Function() _clock;
 
   static String _won(int value) {
     final s = value.abs().toString();
@@ -76,13 +82,17 @@ class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
   }
 
   /// 팀장 '정산 확인' — 정산 전인 팀원을 모두 '팀원 확인 대기'로.
+  /// 팀장 확인 시각을 남겨 **7일 뒤 자동 확인 완료** 기한을 시작합니다 (스펙 3.4).
   void confirmAllLeader() {
     final targets = state.where(_isPayable).toList();
     if (targets.isEmpty) return;
+    final now = _clock();
 
     state = [
       for (final m in state)
-        _isPayable(m) ? m.copyWith(stage: PayStage.leaderOk) : m,
+        _isPayable(m)
+            ? m.copyWith(stage: PayStage.leaderOk, leaderConfirmedAt: now)
+            : m,
     ];
 
     final sum = targets.fold<int>(0, (s, m) => s + m.amount);
@@ -100,21 +110,91 @@ class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
     final index = state.indexWhere((m) => m.id == id);
     if (index < 0 || !_isPayable(state[index])) return;
     final target = state[index];
+    final now = _clock();
 
     state = [
       for (final m in state)
         (m.id == id && _isPayable(m))
-            ? m.copyWith(stage: PayStage.leaderOk)
+            ? m.copyWith(stage: PayStage.leaderOk, leaderConfirmedAt: now)
             : m,
     ];
 
     notifications?.emit(
       kind: AlertKind.settlementConfirm,
       title: '${target.name} 정산 확인 요청',
-      body: '${_won(target.amount)} · 팀원 확인을 기다립니다',
+      body: '${_won(target.amount)} · 팀원 확인을 기다립니다 (7일 뒤 자동 완료)',
       targetRoute: 'team',
       actionLabel: '확인하러 가기',
     );
+  }
+
+  /// 팀장 확인 뒤 7일이 지난 '팀원 확인 대기'를 자동 확인 완료로 바꿉니다.
+  /// (스펙 1.4·3.4 — 분쟁 자동종결이 아니라 팀 내부 정산 확인 편의용)
+  /// 돌려주는 값: 이번에 자동 완료가 된 팀원 수
+  int autoConfirmDue({DateTime? now}) {
+    final t = now ?? _clock();
+    var count = 0;
+    final next = [
+      for (final m in state)
+        if (m.membership.isMember &&
+            m.stage == PayStage.leaderOk &&
+            m.autoConfirmAt != null &&
+            !m.autoConfirmAt!.isAfter(t))
+          (() {
+            count++;
+            return m.copyWith(stage: PayStage.memberOk, autoConfirmed: true);
+          })()
+        else
+          m,
+    ];
+    if (count == 0) return 0;
+    state = next;
+    notifications?.emit(
+      kind: AlertKind.settlementConfirm,
+      title: '팀원 $count명 정산 확인 자동 완료',
+      body: '팀원이 7일 동안 확인하지 않아 자동으로 확인 완료되었습니다',
+      targetRoute: 'team',
+      actionLabel: '팀 보기',
+    );
+    return count;
+  }
+
+  /// 팀원 내부 일당 수정 — 확정 시 알림만 가고 팀원에게 수락 절차는 없습니다.
+  /// (스펙 3.4: 수정하면 알림과 기록을 남긴다)
+  bool setWage(String id, int wage) {
+    final index = state.indexWhere((m) => m.id == id);
+    if (index < 0) return false;
+    final target = state[index];
+    if (!target.membership.isMember || wage <= 0 || target.dailyWage == wage) {
+      return false;
+    }
+    state = [
+      for (final m in state)
+        m.id == id ? m.copyWith(dailyWage: wage) : m,
+    ];
+    notifications?.emit(
+      kind: AlertKind.system,
+      title: '${target.name} 님 일당이 수정되었습니다',
+      body: '${_won(target.dailyWage)} → ${_won(wage)}',
+      targetRoute: 'team',
+      actionLabel: '팀 보기',
+    );
+    return true;
+  }
+
+  /// 팀원 고유 색상 변경 (0~19) — 달력 색이 바뀌고 기록이 남습니다 (스펙 3.4).
+  bool setColor(String id, int colorIndex) {
+    final index = state.indexWhere((m) => m.id == id);
+    if (index < 0) return false;
+    final target = state[index];
+    if (!target.membership.isMember) return false;
+    final normalized = colorIndex % 20;
+    if (target.memberColorIndex == normalized) return false;
+    state = [
+      for (final m in state)
+        m.id == id ? m.copyWith(memberColorIndex: normalized) : m,
+    ];
+    return true;
   }
 
   /// 팀원 확인 — '팀원 확인 대기'일 때만 완료로.
@@ -187,11 +267,17 @@ final teamInvitesProvider =
     });
 
 class TeamInviteNotifier extends StateNotifier<List<TeamInvite>> {
-  TeamInviteNotifier({this.notifications, List<TeamInvite>? initial})
-    : super(List<TeamInvite>.from(initial ?? Mocks.receivedTeamInvites));
+  TeamInviteNotifier({
+    this.notifications,
+    List<TeamInvite>? initial,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now,
+       super(List<TeamInvite>.from(initial ?? Mocks.receivedTeamInvites));
 
   /// 알림 창구 — 없으면(테스트 등) 알림 없이 상태만 바꿉니다.
   final NotificationCenter? notifications;
+
+  final DateTime Function() _clock;
 
   TeamInvite? byId(String id) {
     for (final invite in state) {
@@ -200,17 +286,51 @@ class TeamInviteNotifier extends StateNotifier<List<TeamInvite>> {
     return null;
   }
 
+  /// 지금 소속된 팀 (한 번에 1팀에만 소속 — 스펙 3.4)
+  TeamInvite? get currentMembership {
+    for (final invite in state) {
+      if (invite.isMember) return invite;
+    }
+    return null;
+  }
+
+  /// 초대가 만료되었는가 — 7일 기준 (스펙 3.4)
+  bool isExpired(TeamInvite invite) => invite.isExpiredAt(_clock());
+
+  /// 이 초대를 지금 수락할 수 없는 까닭 — 수락할 수 있으면 null
+  String? acceptBlockReason(String id) {
+    final invite = byId(id);
+    if (invite == null || !invite.isWaiting) return '이미 답한 초대입니다.';
+    if (isExpired(invite)) return '초대가 만료되었습니다 (보낸 날부터 7일).';
+    final current = currentMembership;
+    if (current != null && current.id != id) {
+      return '이미 ${current.teamName} 팀에 소속되어 있습니다. '
+          '한 번에 1팀에만 소속할 수 있어, 먼저 그 팀을 나가야 합니다.';
+    }
+    return null;
+  }
+
   /// 받은 초대를 수락 — 그 팀의 팀원이 되고, 팀장에게 알림이 남습니다.
+  /// 한 번에 1팀에만 소속될 수 있고, 7일이 지난 초대는 만료됩니다 (스펙 3.4).
   bool accept(String id) {
     final invite = byId(id);
     if (invite == null || !invite.isWaiting) return false;
+    if (isExpired(invite)) {
+      state = [
+        for (final i in state)
+          i.id == id ? i.copyWith(status: TeamInviteStatus.expired) : i,
+      ];
+      return false;
+    }
+    final current = currentMembership;
+    if (current != null && current.id != id) return false;
 
     state = [
       for (final i in state)
         i.id == id
             ? i.copyWith(
                 status: TeamInviteStatus.member,
-                answeredAt: DateTime.now(),
+                answeredAt: _clock(),
               )
             : i,
     ];
@@ -235,7 +355,7 @@ class TeamInviteNotifier extends StateNotifier<List<TeamInvite>> {
         i.id == id
             ? i.copyWith(
                 status: TeamInviteStatus.declined,
-                answeredAt: DateTime.now(),
+                answeredAt: _clock(),
               )
             : i,
     ];

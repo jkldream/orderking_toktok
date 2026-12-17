@@ -29,7 +29,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('구인공고 6건'), findsOneWidget);
+    expect(find.text('구인공고 7건'), findsOneWidget);
     expect(find.byType(JobCard), findsWidgets);
     expect(find.textContaining('분당'), findsOneWidget);
   });

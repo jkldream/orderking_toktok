@@ -1,5 +1,6 @@
 // UI에 보이는 필드 = 이후 DB 스키마 후보.
 // 지금은 목업 전용 DTO이며 Supabase와 연결하지 않습니다.
+import 'package:flutter/foundation.dart';
 
 /// 닉네임 덩어리의 주체 — 업체는 입금·품수, 기술자는 체결·취소·재고용 (스펙 1.9)
 enum BundleRole {
@@ -33,6 +34,7 @@ class NicknameBundleData {
     this.internalScoreAvg,
     this.internalScoreCount = 0,
     this.monthAvailability = const <ScheduleDayMark>[],
+    this.historyStamps = const <BundleHistoryStamp>[],
   });
 
   /// 프로필 ID (스키마 후보: profiles.id)
@@ -75,6 +77,10 @@ class NicknameBundleData {
   /// 이번 달 달력 가용 표시 (스펙 1.9) — 일정 내용은 없이, 있는 날/빈 날만
   final List<ScheduleDayMark> monthAvailability;
 
+  /// 이력 타임스탬프 — 공개로 둔 사람만 상세 팝오버에 활동 시각을 보여 줍니다
+  /// (스펙 3.5 이력 타임스탬프 공개/비공개 선택)
+  final List<BundleHistoryStamp> historyStamps;
+
   /// 가용 달력만 갈아 끼우기 — 내 달력(내 스케줄)과 같은 출처로 맞춥니다.
   /// (스펙 3.2: 가용일 표시는 업체가 보는 닉네임 덩어리 달력과 일관되게)
   NicknameBundleData withAvailability(List<ScheduleDayMark> marks) =>
@@ -93,6 +99,27 @@ class NicknameBundleData {
         internalScoreAvg: internalScoreAvg,
         internalScoreCount: internalScoreCount,
         monthAvailability: marks,
+        historyStamps: historyStamps,
+      );
+
+  /// 이력 타임스탬프만 갈아 끼우기 — 공개로 둔 사람에게만 넘깁니다 (스펙 3.5)
+  NicknameBundleData withHistory(List<BundleHistoryStamp> stamps) =>
+      NicknameBundleData(
+        profileId: profileId,
+        nickname: nickname,
+        role: role,
+        paidCompletedCount: paidCompletedCount,
+        unpaidCount: unpaidCount,
+        monthRecruitPoom: monthRecruitPoom,
+        totalPoom: totalPoom,
+        contractCount: contractCount,
+        cancelCount: cancelCount,
+        rehireCount: rehireCount,
+        statsMonth: statsMonth,
+        internalScoreAvg: internalScoreAvg,
+        internalScoreCount: internalScoreCount,
+        monthAvailability: monthAvailability,
+        historyStamps: stamps,
       );
 
   static String _poom(double value) => value == value.roundToDouble()
@@ -118,6 +145,15 @@ class NicknameBundleData {
           (label: '취소 (최근 1년)', value: '$cancelCount건'),
           (label: '재고용', value: '$rehireCount건'),
         ];
+}
+
+/// 닉네임 덩어리 상세에 보여 주는 이력 타임스탬프 한 줄 (스펙 3.5)
+@immutable
+class BundleHistoryStamp {
+  const BundleHistoryStamp({required this.at, required this.label});
+
+  final DateTime at;
+  final String label;
 }
 
 /// 기술 등급 (초공 / 준공 / 기공)
@@ -950,6 +986,31 @@ class EmployerSiteMock {
     awaitingPayment: awaitingPayment,
     jobId: jobId ?? this.jobId,
   );
+}
+
+/// 기술자 본인의 외부 일감(직접 받은 일감) 한 줄 — 세무 장부에 함께 산입합니다.
+/// (스펙 3.2: 외부 일감은 세무 장부에 산입한다 · 내 스케줄의 일정 3종 중 하나)
+@immutable
+class ExternalJobMock {
+  const ExternalJobMock({
+    required this.id,
+    required this.siteName,
+    required this.trade,
+    required this.date,
+    required this.poom,
+    required this.dailyWage,
+    this.memo = '',
+  });
+
+  final String id;
+  final String siteName;
+  final String trade;
+  final DateTime date;
+  final double poom;
+  final int dailyWage;
+  final String memo;
+
+  int get amount => (poom * dailyWage).round();
 }
 
 /// 기술자 본인의 출역 한 줄 — "그날 어느 업체·현장에서 얼마나 일했나".

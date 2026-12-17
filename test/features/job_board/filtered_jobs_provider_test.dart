@@ -9,7 +9,7 @@ void main() {
     addTearDown(container.dispose);
 
     final jobs = container.read(filteredJobsProvider);
-    expect(jobs.length, 6);
+    expect(jobs.length, 7);
   });
 
   test('trade 필터 시 해당 공정만 남는다', () {

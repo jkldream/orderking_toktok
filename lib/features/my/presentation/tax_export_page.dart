@@ -6,6 +6,7 @@ import 'package:order_king/core/constants/app_mode.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/utils/money_format.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/features/my/application/tax_export.dart';
@@ -66,6 +67,7 @@ class _TaxExportPageState extends ConsumerState<TaxExportPage> {
       contracts: contracts,
       sites: sites,
       workerSide: workerSide,
+      externalJobs: workerSide ? Mocks.workerExternalJobs : const [],
     );
 
     return Scaffold(
@@ -92,7 +94,7 @@ class _TaxExportPageState extends ConsumerState<TaxExportPage> {
         children: [
           Text(
             workerSide
-                ? '내 스케줄의 출역·정산 장부를 세무 자료로 내보냅니다.'
+                ? '내 스케줄의 출역·외부 일감·정산 장부를 세무 자료로 내보냅니다.'
                 : '업체가 지급한 노임 정산 장부를 세무 자료로 내보냅니다.',
             style: textTheme.bodyMedium,
           ),

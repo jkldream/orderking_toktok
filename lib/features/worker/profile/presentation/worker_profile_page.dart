@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
@@ -29,6 +30,7 @@ class _WorkerProfilePageState extends ConsumerState<WorkerProfilePage> {
   late final TextEditingController _introController;
 
   late String _trade;
+  late String _tier;
   late String _sido;
   late String _sigungu;
   int _careerYears = 0;
@@ -44,6 +46,7 @@ class _WorkerProfilePageState extends ConsumerState<WorkerProfilePage> {
     _phoneController = TextEditingController(text: profile.phone);
     _introController = TextEditingController(text: profile.intro);
     _trade = profile.trade;
+    _tier = profile.skillTier;
     _sido = profile.sido;
     _sigungu = profile.sigungu;
     _careerYears = profile.careerYears;
@@ -59,9 +62,11 @@ class _WorkerProfilePageState extends ConsumerState<WorkerProfilePage> {
   }
 
   Future<void> _save() async {
-    final next = WorkerProfile(
+    final current = ref.read(workerProfileProvider);
+    final next = current.copyWith(
       name: _nameController.text,
       trade: _trade,
+      skillTier: _tier,
       careerYears: _careerYears,
       sido: _sido,
       sigungu: _sigungu,
@@ -77,7 +82,6 @@ class _WorkerProfilePageState extends ConsumerState<WorkerProfilePage> {
     }
 
     // 닉네임(이름)은 가입 후 30일 내 1회만 변경 가능 (스펙 0.2)
-    final current = ref.read(workerProfileProvider);
     final nameChanged = next.name.trim() != current.name.trim();
     if (nameChanged &&
         !ref.read(nicknameChangeProvider.notifier).requestChange()) {
@@ -157,6 +161,26 @@ class _WorkerProfilePageState extends ConsumerState<WorkerProfilePage> {
             },
           ),
           const SizedBox(height: AppSpacing.sm),
+          DropdownButtonFormField<String>(
+            key: const Key('worker-profile-tier'),
+            initialValue: const ['초공', '준공', '기공'].contains(_tier)
+                ? _tier
+                : '기공',
+            decoration: const InputDecoration(labelText: '등급'),
+            items: const ['초공', '준공', '기공']
+                .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                .toList(),
+            onChanged: (v) {
+              if (v == null) return;
+              setState(() => _tier = v);
+            },
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            '공종·등급은 지원할 때 확인합니다. 자기 신고로 등록됩니다.',
+            style: textTheme.labelSmall,
+          ),
+          const SizedBox(height: AppSpacing.sm),
           TextField(
             key: const Key('worker-profile-career'),
             controller: _careerController,
@@ -205,6 +229,8 @@ class _WorkerProfilePageState extends ConsumerState<WorkerProfilePage> {
               hintText: '예) 붙박이장·몰딩 주력입니다. 중문도 같이 봅니다.',
             ),
           ),
+          const SizedBox(height: AppSpacing.md),
+          _safetySummary(context, textTheme, ref.watch(workerProfileProvider)),
           const SizedBox(height: AppSpacing.lg),
           SizedBox(
             height: AppSpacing.xxl,
@@ -224,6 +250,64 @@ class _WorkerProfilePageState extends ConsumerState<WorkerProfilePage> {
             '* 이름과 전화번호는 필수입니다. 나머지는 채울수록 지원이 잘 붙습니다.\n'
             '입력한 내용은 이 기기에 저장됩니다.',
             style: textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 안심 서류 요약 — 기초안전교육 이수·보유 자격(체크/텍스트)만 표시합니다.
+  /// 서류 이미지는 서버에 저장하지 않고 앱에 올리지도 않습니다 (스펙 1.10·3.5).
+  Widget _safetySummary(
+    BuildContext context,
+    TextTheme textTheme,
+    WorkerProfile profile,
+  ) {
+    final certs = profile.certifications.trim();
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppColors.navySurface,
+        borderRadius: AppRadii.borderMd,
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.verified_user_outlined,
+                size: AppSpacing.iconMd,
+                color: AppColors.gold,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  '안심 서류',
+                  style: textTheme.titleSmall!.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              TextButton(
+                key: const Key('worker-profile-safety-edit'),
+                onPressed: () => context.push('/my/safety-docs'),
+                child: const Text('편집'),
+              ),
+            ],
+          ),
+          Text(
+            '기초안전교육 ${profile.safetyTrainingDone ? '이수' : '미이수'} · '
+            '보유 자격 ${certs.isEmpty ? '없음' : certs}',
+            style: textTheme.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            '서류 이미지는 서버에 저장하지 않습니다. 체결 후 당사자끼리 직접 전달합니다.',
+            style: textTheme.labelSmall!.copyWith(
+              color: AppColors.textTertiary,
+            ),
           ),
         ],
       ),

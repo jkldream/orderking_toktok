@@ -278,6 +278,34 @@ class NicknameBundleDetail extends StatelessWidget {
                 ],
               ),
             ],
+            if (data.historyStamps.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text('이력 타임스탬프', style: textTheme.titleSmall),
+              const SizedBox(height: AppSpacing.xxs),
+              for (final stamp in data.historyStamps)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: AppSpacing.n7,
+                        height: AppSpacing.n7,
+                        decoration: BoxDecoration(
+                          color: AppColors.gold,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          '${stamp.at.year}.${stamp.at.month}.${stamp.at.day} · ${stamp.label}',
+                          style: textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
             const SizedBox(height: AppSpacing.md),
             Text(
               '정상 이력은 영구 유지하고, 실수 기록(취소·노쇼)은 1년이 지나면 '

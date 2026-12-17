@@ -1,0 +1,542 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/features/common/notifications/application/notification_center.dart';
+import 'package:order_king/features/worker/team/application/team_models.dart';
+
+/// 팀 작업 공간 — 팀 정보·월 달력·단가/발자취·팀 공고·탈퇴/해산.
+///
+/// 스펙 3.4 확정 사항을 화면에서 쓸 수 있게 목업 단계로 옮긴 저장소입니다.
+/// Supabase 연결 때 이 파일의 상태들이 `teams`·`team_members`·`team_settlements`·
+/// `team_member_wage_history`·`team_member_events`·`contracts(TEAM/TEAM_MEMBER)`로
+/// 그대로 옮겨집니다.
+
+DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+// ─────────────────────────────────────────────────────────────────────
+// 1. 팀 정보 — 이름·팀장·무료 기한(유료 전환 대비 필드)·해산/위임
+// ─────────────────────────────────────────────────────────────────────
+
+TeamInfo initialTeamInfo(DateTime now) => TeamInfo(
+  name: '봉담 목수팀',
+  leaderName: Mocks.myProfile.nickname,
+  createdAt: now.subtract(const Duration(days: 90)),
+  freeUntil: null, // v1 전원 무료 — 유료 전환 대비 필드 (스펙 1.11)
+  premiumExpiresAt: null,
+);
+
+final teamInfoProvider =
+    StateNotifierProvider<TeamInfoNotifier, TeamInfo>((ref) {
+      return TeamInfoNotifier(
+        notifications: ref.read(notificationCenterProvider.notifier),
+      );
+    });
+
+class TeamInfoNotifier extends StateNotifier<TeamInfo> {
+  TeamInfoNotifier({
+    this.notifications,
+    TeamInfo? initial,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now,
+       super(initial ?? initialTeamInfo(clock?.call() ?? DateTime.now()));
+
+  final NotificationCenter? notifications;
+  final DateTime Function() _clock;
+
+  /// 팀 만들기 — 해산했거나 팀이 없을 때 이름을 받아 새 팀을 시작합니다.
+  bool createTeam(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return false;
+    state = TeamInfo(
+      name: trimmed,
+      leaderName: Mocks.myProfile.nickname,
+      createdAt: _clock(),
+    );
+    notifications?.emit(
+      kind: AlertKind.system,
+      title: '팀을 만들었습니다',
+      body: '$trimmed · 팀원을 초대해 함께 일해 보세요',
+      targetRoute: 'team',
+      actionLabel: '팀 보기',
+    );
+    return true;
+  }
+
+  /// 팀장 위임 — 진행 중인 팀 계약이 없을 때만 (스펙 3.4).
+  bool delegateTo(String memberName) {
+    if (state.disbanded || memberName.trim().isEmpty) return false;
+    state = state.copyWith(delegatedTo: memberName.trim());
+    notifications?.emit(
+      kind: AlertKind.teamInvite,
+      title: '팀장을 ${memberName.trim()} 님에게 위임했습니다',
+      body: '${state.name} · 진행 중인 계약과 팀 정산을 함께 넘깁니다',
+      targetRoute: 'team',
+      actionLabel: '팀 보기',
+    );
+    return true;
+  }
+
+  /// 팀 해산 — 진행 중인 팀 계약이 없을 때만 (스펙 3.4).
+  bool disband() {
+    if (state.disbanded) return false;
+    state = state.copyWith(disbanded: true, disbandedAt: _clock());
+    notifications?.emit(
+      kind: AlertKind.system,
+      title: '${state.name} 팀을 해산했습니다',
+      body: '계약·정산 기록은 그대로 남고, 팀원에게 해산을 알렸습니다',
+      targetRoute: 'team',
+      actionLabel: '팀 보기',
+    );
+    return true;
+  }
+}
+
+/// 팀장 탈퇴·해산을 막는 **진행 중인 팀 계약** (스펙 3.4).
+/// 오늘([today])이 계약 기간 안에 있는 팀 계약을 돌려줍니다.
+List<TeamContract> leaderLeaveBlockers(
+  List<TeamContract> contracts, {
+  DateTime? today,
+}) {
+  final t = _dateOnly(today ?? DateTime.now());
+  return contracts.where((c) => c.isOngoingOn(t)).toList();
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// 2. 팀장 월 달력 — [현장별 | 팀원별], 팀원 고유 색상, 배치·펑크 교체
+// ─────────────────────────────────────────────────────────────────────
+
+class TeamCalendarState {
+  const TeamCalendarState({
+    required this.contracts,
+    required this.assignments,
+    required this.replacements,
+  });
+
+  final List<TeamContract> contracts;
+  final List<TeamAssignment> assignments;
+  final List<TeamReplacement> replacements;
+
+  /// 그날 배정된 줄들 (날짜 순, id 순)
+  List<TeamAssignment> assignmentsOn(DateTime day) {
+    final d = _dateOnly(day);
+    final list = assignments
+        .where((a) => a.day == d)
+        .toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+    return list;
+  }
+
+  /// 이번 달 배정일 수 — 팀원별 보기의 목록에 씁니다.
+  int daysForMember(String memberId, DateTime month) => assignments
+      .where(
+        (a) =>
+            a.memberId == memberId &&
+            a.day.year == month.year &&
+            a.day.month == month.month,
+      )
+      .map((a) => a.day)
+      .toSet()
+      .length;
+
+  TeamCalendarState copyWith({
+    List<TeamContract>? contracts,
+    List<TeamAssignment>? assignments,
+    List<TeamReplacement>? replacements,
+  }) => TeamCalendarState(
+    contracts: contracts ?? this.contracts,
+    assignments: assignments ?? this.assignments,
+    replacements: replacements ?? this.replacements,
+  );
+}
+
+TeamCalendarState initialTeamCalendar(DateTime now) {
+  final today = _dateOnly(now);
+  final ongoingStart = today.subtract(const Duration(days: 3));
+  final ongoingEnd = today.add(const Duration(days: 2));
+  final endedStart = today.subtract(const Duration(days: 12));
+  final endedEnd = today.subtract(const Duration(days: 9));
+
+  final contracts = <TeamContract>[
+    TeamContract(
+      id: 'team-contract-1',
+      siteName: '봉담 단독주택 목공',
+      trade: '목공',
+      employerName: '봉담 인테리어',
+      startDate: ongoingStart,
+      endDate: ongoingEnd,
+      headcount: 4,
+      dailyWage: 270000,
+      siteColorIndex: 18,
+      placementConfirmed: true,
+    ),
+    TeamContract(
+      id: 'team-contract-2',
+      siteName: '동탄 빌라 목공',
+      trade: '목공',
+      employerName: '대성인테리어',
+      startDate: endedStart,
+      endDate: endedEnd,
+      headcount: 3,
+      dailyWage: 260000,
+      siteColorIndex: 15,
+      placementConfirmed: true,
+    ),
+  ];
+
+  final assignments = <TeamAssignment>[];
+  // 진행 중 팀 계약 — 김성호·박정수·이현우·최민재를 날짜별로 배치
+  const ongoingMembers = ['m1', 'm2', 'm3', 'm4'];
+  var seq = 0;
+  for (
+    var d = ongoingStart;
+    !d.isAfter(ongoingEnd);
+    d = d.add(const Duration(days: 1))
+  ) {
+    final count = d.weekday == DateTime.saturday ? 2 : 4;
+    for (var i = 0; i < count; i++) {
+      assignments.add(
+        TeamAssignment(
+          id: 'ta-${seq++}',
+          jobId: 'team-contract-1',
+          siteName: '봉담 단독주택 목공',
+          date: d,
+          memberId: ongoingMembers[i],
+          siteColorIndex: 18,
+        ),
+      );
+    }
+  }
+  // 끝난 팀 계약 — 이현우·최민재만
+  for (
+    var d = endedStart;
+    !d.isAfter(endedEnd);
+    d = d.add(const Duration(days: 1))
+  ) {
+    for (final memberId in const ['m3', 'm4']) {
+      assignments.add(
+        TeamAssignment(
+          id: 'ta-${seq++}',
+          jobId: 'team-contract-2',
+          siteName: '동탄 빌라 목공',
+          date: d,
+          memberId: memberId,
+          siteColorIndex: 15,
+        ),
+      );
+    }
+  }
+
+  return TeamCalendarState(
+    contracts: contracts,
+    assignments: assignments,
+    replacements: const <TeamReplacement>[],
+  );
+}
+
+final teamCalendarProvider =
+    StateNotifierProvider<TeamCalendarNotifier, TeamCalendarState>((ref) {
+      return TeamCalendarNotifier(
+        notifications: ref.read(notificationCenterProvider.notifier),
+      );
+    });
+
+class TeamCalendarNotifier extends StateNotifier<TeamCalendarState> {
+  TeamCalendarNotifier({
+    this.notifications,
+    TeamCalendarState? initial,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now,
+       super(
+         initial ?? initialTeamCalendar(clock?.call() ?? DateTime.now()),
+       );
+
+  final NotificationCenter? notifications;
+  final DateTime Function() _clock;
+  int _seq = 0;
+
+  /// 팀원 배치 확정 — 팔레트(팀원 색)로 달력에 칠한 날들을 한 번에 넣습니다.
+  ///
+  /// 스펙 3.4: 확정 시 팀원에게 **알림만 가고 수락/거절은 없습니다.**
+  /// 팀장↔팀원 계약(TEAM_MEMBER)이 자동 생성되고 달력·팀 정산에 반영됩니다.
+  /// 돌려주는 값: 만들어진 배정 줄 수
+  int placeTeam({
+    required TeamJob job,
+    required Map<String, Set<DateTime>> memberDays,
+  }) {
+    final cleaned = <String, Set<DateTime>>{};
+    for (final entry in memberDays.entries) {
+      final days = entry.value.map(_dateOnly).toSet();
+      if (days.isNotEmpty) cleaned[entry.key] = days;
+    }
+    if (cleaned.isEmpty) return 0;
+
+    final now = _clock();
+    final newContracts = [
+      for (final c in state.contracts)
+        if (c.id != job.id) c,
+    ];
+    final existing = state.contracts.where((c) => c.id == job.id);
+    final contract = existing.isNotEmpty
+        ? existing.first.copyWith(placementConfirmed: true)
+        : TeamContract(
+            id: job.id,
+            siteName: job.siteName,
+            trade: job.trade,
+            employerName: job.employerName,
+            startDate: _dateOnly(job.startDate),
+            endDate: _dateOnly(job.endDate),
+            headcount: job.headcount,
+            dailyWage: job.dailyWage,
+            siteColorIndex: job.siteColorIndex,
+            placementConfirmed: true,
+          );
+    newContracts.add(contract);
+
+    final kept = state.assignments.where((a) => a.jobId != job.id).toList();
+    final added = <TeamAssignment>[];
+    var total = 0;
+    for (final entry in cleaned.entries) {
+      final sortedDays = entry.value.toList()..sort();
+      for (final day in sortedDays) {
+        added.add(
+          TeamAssignment(
+            id: 'ta-${now.microsecondsSinceEpoch}-${_seq++}',
+            jobId: job.id,
+            siteName: job.siteName,
+            date: day,
+            memberId: entry.key,
+            siteColorIndex: job.siteColorIndex,
+          ),
+        );
+        total++;
+      }
+    }
+
+    state = state.copyWith(
+      contracts: newContracts,
+      assignments: [...kept, ...added],
+    );
+
+    notifications?.emit(
+      kind: AlertKind.system,
+      title: '팀원 ${cleaned.length}명에게 배치 알림을 보냈습니다',
+      body: '${job.siteName} · 확정과 동시에 팀원 달력·정산에 반영됩니다',
+      targetRoute: 'team',
+      actionLabel: '팀 보기',
+    );
+    return total;
+  }
+
+  /// 팀원 펑크 교체 — 그날 그 팀원만 빼고 다른 팀원 또는 **용병(일반 구인)**으로.
+  /// 교체 사실은 기록으로 남고 업체에 알림이 갑니다 (스펙 3.4).
+  TeamReplacement? replaceAssignment(
+    String assignmentId, {
+    String? withMemberId,
+    String? mercenaryName,
+    required String fromMemberName,
+    required String toLabel,
+  }) {
+    final index = state.assignments.indexWhere((a) => a.id == assignmentId);
+    if (index < 0) return null;
+    final target = state.assignments[index];
+    if (withMemberId == null && (mercenaryName == null || mercenaryName.trim().isEmpty)) {
+      return null;
+    }
+    final isMercenary = withMemberId == null;
+    final updated = target.copyWith(
+      memberId: withMemberId ?? '',
+      isMercenary: isMercenary,
+      mercenaryName: isMercenary ? mercenaryName!.trim() : '',
+    );
+    final next = [...state.assignments];
+    next[index] = updated;
+    final now = _clock();
+    final record = TeamReplacement(
+      id: 'rep-${now.microsecondsSinceEpoch}-${_seq++}',
+      at: now,
+      siteName: target.siteName,
+      date: target.date,
+      fromMemberName: fromMemberName,
+      toLabel: toLabel,
+      isMercenary: isMercenary,
+    );
+    state = state.copyWith(
+      assignments: next,
+      replacements: [record, ...state.replacements],
+    );
+
+    notifications?.emit(
+      kind: AlertKind.system,
+      title: '팀원 교체 — 업체에 알렸습니다',
+      body: '${target.siteName} ${target.date.month}/${target.date.day} · '
+          '$fromMemberName → $toLabel',
+      targetRoute: 'team',
+      actionLabel: '팀 보기',
+    );
+    return record;
+  }
+
+  /// 그날 이미 배정된 팀원 id
+  Set<String> assignedMemberIdsOn(DateTime day) => state
+      .assignmentsOn(day)
+      .map((a) => a.memberId)
+      .where((id) => id.isNotEmpty)
+      .toSet();
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// 3. 팀 공고 — 팀장 단독 지원 → 체결 후 달력 배치
+// ─────────────────────────────────────────────────────────────────────
+
+List<TeamJob> initialTeamJobs(DateTime now) {
+  final today = _dateOnly(now);
+  return [
+    TeamJob(
+      id: 'team-job-1',
+      siteName: '광교 신축 빌라 목공',
+      trade: '목공',
+      region: '수원 영통',
+      employerName: '하늘인테리어',
+      startDate: today.add(const Duration(days: 3)),
+      endDate: today.add(const Duration(days: 8)),
+      headcount: 4,
+      dailyWage: 270000,
+      stage: TeamJobStage.open,
+      siteColorIndex: 8,
+    ),
+    TeamJob(
+      id: 'team-job-2',
+      siteName: '영통 상가 목공',
+      trade: '목공',
+      region: '수원 영통',
+      employerName: '영통종합인테리어',
+      startDate: today.subtract(const Duration(days: 2)),
+      endDate: today.add(const Duration(days: 4)),
+      headcount: 3,
+      dailyWage: 280000,
+      stage: TeamJobStage.hired,
+      siteColorIndex: 16,
+    ),
+  ];
+}
+
+final teamJobsProvider =
+    StateNotifierProvider<TeamJobsNotifier, List<TeamJob>>((ref) {
+      return TeamJobsNotifier(
+        notifications: ref.read(notificationCenterProvider.notifier),
+      );
+    });
+
+class TeamJobsNotifier extends StateNotifier<List<TeamJob>> {
+  TeamJobsNotifier({
+    this.notifications,
+    List<TeamJob>? initial,
+    DateTime Function()? clock,
+  }) : super(initial ?? initialTeamJobs(clock?.call() ?? DateTime.now()));
+
+  final NotificationCenter? notifications;
+
+  TeamJob? byId(String id) {
+    for (final job in state) {
+      if (job.id == id) return job;
+    }
+    return null;
+  }
+
+  /// 팀 공고 지원 — **팀장 단독** (스펙 3.4). 지원 시점에는 등록 팀원 수를
+  /// 업체에 보여 주지 않습니다.
+  bool apply(String jobId) {
+    final index = state.indexWhere((j) => j.id == jobId);
+    if (index < 0 || state[index].stage != TeamJobStage.open) return false;
+    final job = state[index];
+    state = [
+      for (final j in state)
+        j.id == jobId ? j.copyWith(stage: TeamJobStage.applied) : j,
+    ];
+    notifications?.emit(
+      kind: AlertKind.offerSent,
+      title: '팀 공고에 지원했습니다',
+      body: '${job.siteName} · ${job.employerName} · '
+          '팀원 수는 업체에 보이지 않습니다',
+      targetRoute: 'team',
+      actionLabel: '팀 보기',
+    );
+    return true;
+  }
+
+  /// 달력 배치 완료 표시
+  void markPlaced(String jobId) {
+    state = [
+      for (final j in state)
+        j.id == jobId && j.stage == TeamJobStage.hired
+            ? j.copyWith(stage: TeamJobStage.placed)
+            : j,
+    ];
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// 4. 팀장 대시보드 — 스탬프 발자취 타임라인
+// ─────────────────────────────────────────────────────────────────────
+
+List<TeamActivity> initialTeamActivities(DateTime now) => [
+  TeamActivity(
+    id: 'act-1',
+    at: now.subtract(const Duration(hours: 3)),
+    summary: '봉담 단독주택 목공 · 팀원 4명 배치 확정',
+    kind: TeamActivityKind.placement,
+  ),
+  TeamActivity(
+    id: 'act-2',
+    at: now.subtract(const Duration(days: 1)),
+    summary: '박정수 · 내부 일당 250,000원 확정',
+    memberId: 'm2',
+    kind: TeamActivityKind.wage,
+  ),
+  TeamActivity(
+    id: 'act-3',
+    at: now.subtract(const Duration(days: 2)),
+    summary: '최민재 팀 합류',
+    memberId: 'm4',
+    kind: TeamActivityKind.join,
+  ),
+  TeamActivity(
+    id: 'act-4',
+    at: now.subtract(const Duration(days: 3)),
+    summary: '이현우 · 달력 색상 변경',
+    memberId: 'm3',
+    kind: TeamActivityKind.color,
+  ),
+];
+
+final teamActivityProvider =
+    StateNotifierProvider<TeamActivityNotifier, List<TeamActivity>>((ref) {
+      return TeamActivityNotifier();
+    });
+
+class TeamActivityNotifier extends StateNotifier<List<TeamActivity>> {
+  TeamActivityNotifier({
+    List<TeamActivity>? initial,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now,
+       super(initial ?? initialTeamActivities(clock?.call() ?? DateTime.now()));
+
+  final DateTime Function() _clock;
+  int _seq = 0;
+
+  TeamActivity log(
+    String summary, {
+    String memberId = '',
+    TeamActivityKind kind = TeamActivityKind.note,
+  }) {
+    final now = _clock();
+    final item = TeamActivity(
+      id: 'act-${now.microsecondsSinceEpoch}-${_seq++}',
+      at: now,
+      summary: summary,
+      memberId: memberId,
+      kind: kind,
+    );
+    state = [item, ...state];
+    return item;
+  }
+}

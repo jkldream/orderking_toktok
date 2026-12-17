@@ -7,7 +7,11 @@ import 'package:order_king/shared/models/ui_models.dart';
 enum DirectoryEventType {
   gradeChanged('등급 변경'),
   memoChanged('메모 수정'),
-  proposalSent('일 제안');
+  proposalSent('일 제안'),
+  registered('인맥 등록'),
+  hidden('숨김'),
+  shown('숨김 해제'),
+  teamInvite('팀 초대');
 
   const DirectoryEventType(this.label);
 

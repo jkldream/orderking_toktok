@@ -390,7 +390,14 @@ abstract final class Mocks {
     '기타',
   ];
 
-  static const regionOptions = ['서울 마포', '서울 강남', '서울 송파', '경기 성남', '인천 연수'];
+  static const regionOptions = [
+    '서울 마포',
+    '서울 강남',
+    '서울 송파',
+    '경기 성남',
+    '인천 연수',
+    '수원 영통',
+  ];
 
   /// 업체 닉네임 덩어리 — 스펙 1.9 사실 숫자만 (별점·평점 없음)
   static final employers = [
@@ -448,6 +455,48 @@ abstract final class Mocks {
     rehireCount: 4,
     statsMonth: '2026-12',
   );
+
+  /// 내 이력 타임스탬프 — 닉네임 덩어리 상세에 보여 줄 활동 시각 (스펙 3.5).
+  /// My에서 공개/비공개를 고를 수 있고, 비공개면 상세에 넣지 않습니다.
+  static List<BundleHistoryStamp> get myWorkerHistoryStamps {
+    final t = DateTime.now();
+    return [
+      BundleHistoryStamp(
+        at: DateTime(t.year, t.month, t.day).subtract(const Duration(days: 2)),
+        label: '체결 · 봉담 단독주택 목공',
+      ),
+      BundleHistoryStamp(
+        at: DateTime(t.year, t.month, t.day).subtract(const Duration(days: 9)),
+        label: '입금 확인 완료 · 동탄 빌라 목공',
+      ),
+    ];
+  }
+
+  /// 기술자가 직접 받은 외부 일감 — 세무 장부에 함께 산입합니다 (스펙 3.2).
+  static List<ExternalJobMock> get workerExternalJobs {
+    final t = DateTime.now();
+    final month = DateTime(t.year, t.month);
+    return [
+      ExternalJobMock(
+        id: 'ext-1',
+        siteName: '수원 영통 빌라 목공 (외부)',
+        trade: '목공',
+        date: month,
+        poom: 1.0,
+        dailyWage: 250000,
+        memo: '직접 받은 외부 일감',
+      ),
+      ExternalJobMock(
+        id: 'ext-2',
+        siteName: '오산 상가 문틀 (외부)',
+        trade: '목공',
+        date: month.add(const Duration(days: 5)),
+        poom: 1.0,
+        dailyWage: 260000,
+        memo: '직접 받은 외부 일감',
+      ),
+    ];
+  }
 
   /// 업체 기본 지급 방식 — 인맥 바로 제안 시트에 미리 채워 둡니다 (스펙 1.8)
   static const employerDefaultPayMethod = '당일';
@@ -598,6 +647,27 @@ abstract final class Mocks {
         comments: const [
           SiteCommentMock(id: 'c5', authorNickname: '도장곰', content: '비계 설치됨?'),
         ],
+      ),
+      // 팀으로 구하는 공고 — 팀장 단독 지원, 체결 뒤 달력 배치 (스펙 3.4).
+      // 업체 지원자 관리에서 팀 카드(팀장·인원수 → 배치 후 이름·등급·날짜만)를 봅니다.
+      JobPostingMock(
+        id: 'team-job-2',
+        siteName: '영통 상가 목공',
+        tradeName: '목공',
+        region: '수원 영통',
+        skillLevel: SkillLevel.senior,
+        headcount: 3,
+        dailyWage: 280000,
+        workStartDate: now.subtract(const Duration(days: 2)),
+        workEndDate: now.add(const Duration(days: 4)),
+        description: '상가 목공 팀 단위 모집. 팀장이 팀원 일정을 잡아 옵니다.',
+        equipmentNeeded: const ['우마'],
+        employer: employers[2],
+        recruitAsTeam: true,
+        employerName: '영통종합인테리어',
+        employerPhone: '010-2345-6789',
+        viewCount: 41,
+        supportCount: 0,
       ),
     ];
   }
@@ -914,6 +984,8 @@ abstract final class Mocks {
     id: 'm1',
     name: '김성호',
     trade: '목공',
+    techTier: '기공',
+    memberColorIndex: 0,
     days: 12,
     poom: 1.0,
     dailyWage: 260000,
@@ -922,6 +994,8 @@ abstract final class Mocks {
     id: 'm2',
     name: '박정수',
     trade: '문틀·중문',
+    techTier: '기공',
+    memberColorIndex: 1,
     days: 9,
     poom: 1.0,
     dailyWage: 250000,
@@ -930,6 +1004,8 @@ abstract final class Mocks {
     id: 'm3',
     name: '이현우',
     trade: '목공',
+    techTier: '준공',
+    memberColorIndex: 2,
     days: 7,
     poom: 0.5,
     dailyWage: 260000,
@@ -938,6 +1014,8 @@ abstract final class Mocks {
     id: 'm4',
     name: '최민재',
     trade: '집기',
+    techTier: '준공',
+    memberColorIndex: 3,
     days: 5,
     poom: 1.0,
     dailyWage: 240000,
@@ -948,6 +1026,8 @@ abstract final class Mocks {
     id: 'm5',
     name: '한지훈',
     trade: '전기',
+    techTier: '준공',
+    memberColorIndex: 4,
     days: 0,
     poom: 1.0,
     dailyWage: 270000,
@@ -959,6 +1039,8 @@ abstract final class Mocks {
     id: 'm6',
     name: '오세영',
     trade: '도배',
+    techTier: '초공',
+    memberColorIndex: 5,
     days: 4,
     poom: 1.0,
     dailyWage: 240000,
@@ -980,6 +1062,7 @@ abstract final class Mocks {
     leaderName: '한빛소장',
     teamName: '한빛건설',
     trade: '목공',
+    techTier: '기공',
     dailyWage: 270000,
     sentAt: DateTime.now().subtract(const Duration(hours: 5)),
   );
@@ -990,6 +1073,7 @@ abstract final class Mocks {
     leaderName: '박팀장',
     teamName: '대성인테리어',
     trade: '문틀·중문',
+    techTier: '준공',
     dailyWage: 260000,
     sentAt: DateTime.now().subtract(const Duration(days: 1)),
   );
@@ -1000,6 +1084,7 @@ abstract final class Mocks {
     leaderName: '이소장',
     teamName: '영통종합인테리어',
     trade: '목공',
+    techTier: '기공',
     dailyWage: 250000,
     sentAt: DateTime.now().subtract(const Duration(days: 3)),
     status: TeamInviteStatus.member,
@@ -1017,6 +1102,7 @@ abstract final class Mocks {
       trade: '목공',
       techTier: '기공',
       dailyWage: 270000,
+      phone: '010-5100-2231',
     ),
     TeamInviteCandidate(
       id: 'cand-2',
@@ -1024,6 +1110,7 @@ abstract final class Mocks {
       trade: '문틀·중문',
       techTier: '준공',
       dailyWage: 250000,
+      phone: '010-2847-6610',
     ),
     TeamInviteCandidate(
       id: 'cand-3',
@@ -1031,6 +1118,7 @@ abstract final class Mocks {
       trade: '타일',
       techTier: '준공',
       dailyWage: 240000,
+      phone: '010-9012-4478',
     ),
   ];
 

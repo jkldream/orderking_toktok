@@ -16,6 +16,8 @@ import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_chip.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:order_king/features/employer/job_manage/presentation/widgets/team_contract_exposure_card.dart';
+
 
 /// 업체 — **지원자 관리** (스펙 2.2·1.2·1.8).
 ///
@@ -359,6 +361,10 @@ class _ApplicantManagementPageState
                               ),
                         ],
                       ),
+                      if (job.recruitAsTeam) ...[
+                        const SizedBox(height: AppSpacing.xxs),
+                        TeamContractExposureCard(jobId: job.id),
+                      ],
                       const SizedBox(height: AppSpacing.xs),
                       Row(
                         children: [

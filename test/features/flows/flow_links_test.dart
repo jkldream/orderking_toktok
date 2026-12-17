@@ -276,15 +276,25 @@ void main() {
   });
 
   group('X3 팀 초대가 실제로 팀원이 된다', () {
-    test('받은 초대를 수락하면 팀원이 되고 팀장에게 알림이 남는다', () {
+    test('받은 초대를 수락하면 팀원이 되고, 팀장에게 알림이 남는다', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
       final notifier = container.read(teamInvitesProvider.notifier);
-      final waiting = container
-          .read(teamInvitesProvider)
-          .firstWhere((i) => i.isWaiting);
+      final invites = container.read(teamInvitesProvider);
+      final waiting = invites.firstWhere((i) => i.isWaiting);
+      final currentMember = invites.firstWhere((i) => i.isMember);
 
+      // 한 번에 1팀에만 소속 (스펙 3.4) — 이미 팀원인 팀이 있으면 수락이 막힙니다.
+      expect(notifier.accept(waiting.id), isFalse);
+      expect(
+        container.read(teamInvitesProvider).firstWhere((i) => i.id == waiting.id).status,
+        TeamInviteStatus.waiting,
+      );
+      expect(notifier.acceptBlockReason(waiting.id), contains('한 번에 1팀'));
+
+      // 지금 팀을 나가면 수락할 수 있습니다.
+      expect(notifier.leave(currentMember.id), isTrue);
       expect(notifier.accept(waiting.id), isTrue);
 
       final accepted = container
@@ -381,6 +391,22 @@ void main() {
       final scrollable = find
           .descendant(of: teamList, matching: find.byType(Scrollable))
           .first;
+
+      // 이미 영통종합인테리어의 팀원 — 한 번에 1팀에만 소속할 수 있어 먼저 나갑니다.
+      final leaveCurrent = find.byKey(
+        const ValueKey<String>('invite-leave-invite-3'),
+      );
+      await tester.scrollUntilVisible(
+        leaveCurrent,
+        200,
+        scrollable: scrollable,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(leaveCurrent);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('나가기'));
+      await tester.pumpAndSettle();
+
       final acceptButton = find.byKey(
         const ValueKey<String>('invite-accept-invite-1'),
       );
@@ -409,8 +435,8 @@ void main() {
       expect(find.text('팀을 나갈까요?'), findsOneWidget);
       await tester.tap(find.text('나가기'));
       await tester.pumpAndSettle();
-      expect(find.text('나감 · 본인 탈퇴'), findsOneWidget);
-      expect(find.textContaining('본인 탈퇴로 나갔습니다'), findsOneWidget);
+      expect(find.text('나감 · 본인 탈퇴'), findsWidgets);
+      expect(find.textContaining('본인 탈퇴로 나갔습니다'), findsWidgets);
     });
   });
 }

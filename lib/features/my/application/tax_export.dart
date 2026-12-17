@@ -10,7 +10,8 @@ enum LedgerStatus {
   confirmed('입금 확인 완료'),
   sentAwaitingConfirm('입금 완료 · 확인 대기'),
   due('입금 대기'),
-  scheduled('체결 예정');
+  scheduled('체결 예정'),
+  selfReported('외부 일감 · 자기 신고');
 
   const LedgerStatus(this.label);
 
@@ -60,6 +61,7 @@ List<TaxLedgerRow> buildTaxLedger({
   required List<EmployerSiteMock> sites,
   required bool workerSide,
   DateTime? today,
+  List<ExternalJobMock> externalJobs = const <ExternalJobMock>[],
 }) {
   final now = today ?? DateTime.now();
   final todayDate = DateTime(now.year, now.month, now.day);
@@ -92,6 +94,24 @@ List<TaxLedgerRow> buildTaxLedger({
           poom: poom,
           amountWon: (poom * c.dailyWage).round(),
           status: status.label,
+        ),
+      );
+    }
+  }
+
+  // 외부 일감(직접 받은 일)은 기술자 세무 장부에만 산입합니다 (스펙 3.2).
+  if (workerSide) {
+    for (final e in externalJobs) {
+      final d = DateTime(e.date.year, e.date.month, e.date.day);
+      rows.add(
+        TaxLedgerRow(
+          date: d,
+          siteName: e.siteName,
+          trade: e.trade,
+          workerName: Mocks.myProfile.nickname,
+          poom: e.poom,
+          amountWon: e.amount,
+          status: LedgerStatus.selfReported.label,
         ),
       );
     }

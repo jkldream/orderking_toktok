@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/features/worker/profile/application/worker_profile_provider.dart';
 
 /// 안심 서류 안내 (스펙 1.10·3.5, 확정).
 ///
@@ -9,21 +11,45 @@ import 'package:order_king/core/constants/app_spacing.dart';
 /// 프로필에는 기초안전교육 이수 여부와 보유 자격을 체크/텍스트로만 표시하고,
 /// 서류는 체결 후 당사자끼리 직접 전달합니다.
 /// (서류 이미지 업로드·Storage 버킷은 v1에서 만들지 않습니다)
-class SafetyDocsPage extends StatefulWidget {
+///
+/// 여기서 저장한 값은 기술자 프로필([workerProfileProvider])에 함께 남아
+/// 프로필 요약과 닉네임 덩어리 상세에 보입니다.
+class SafetyDocsPage extends ConsumerStatefulWidget {
   const SafetyDocsPage({super.key});
 
   @override
-  State<SafetyDocsPage> createState() => _SafetyDocsPageState();
+  ConsumerState<SafetyDocsPage> createState() => _SafetyDocsPageState();
 }
 
-class _SafetyDocsPageState extends State<SafetyDocsPage> {
+class _SafetyDocsPageState extends ConsumerState<SafetyDocsPage> {
   bool _safetyTrainingDone = false;
-  final TextEditingController _certController = TextEditingController();
+  late final TextEditingController _certController;
+
+  @override
+  void initState() {
+    super.initState();
+    final profile = ref.read(workerProfileProvider);
+    _safetyTrainingDone = profile.safetyTrainingDone;
+    _certController = TextEditingController(text: profile.certifications);
+  }
 
   @override
   void dispose() {
     _certController.dispose();
     super.dispose();
+  }
+
+  Future<void> _save() async {
+    await ref
+        .read(workerProfileProvider.notifier)
+        .saveSafetyDocs(
+          trainingDone: _safetyTrainingDone,
+          certifications: _certController.text,
+        );
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('안심 서류 정보를 저장했습니다.')));
   }
 
   @override
@@ -98,7 +124,7 @@ class _SafetyDocsPageState extends State<SafetyDocsPage> {
                 border: Border.all(color: AppColors.divider),
               ),
               child: Column(
-              children: [
+                children: [
                   CheckboxListTile(
                     key: const Key('safety-training-check'),
                     value: _safetyTrainingDone,
@@ -125,6 +151,18 @@ class _SafetyDocsPageState extends State<SafetyDocsPage> {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            height: AppSpacing.xxl,
+            child: ElevatedButton(
+              key: const Key('safety-save'),
+              onPressed: _save,
+              child: const Text(
+                '안심 서류 정보 저장',
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ),

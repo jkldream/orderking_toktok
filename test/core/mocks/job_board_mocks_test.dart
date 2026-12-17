@@ -6,7 +6,7 @@ void main() {
     test('Mocks.jobPostings는 1건 이상이고 필수 필드가 있다', () {
       final jobs = Mocks.jobPostings;
       expect(jobs.length, greaterThanOrEqualTo(1));
-      expect(jobs.length, 6);
+      expect(jobs.length, 7);
 
       final first = jobs.first;
       expect(first.siteName, isNotEmpty);

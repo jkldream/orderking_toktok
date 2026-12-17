@@ -177,10 +177,16 @@ class MyPage extends ConsumerWidget {
     ];
 
     final phone = isWorker ? worker.phone : company.phone;
+    final availabilityBundle = Mocks.myWorkerBundle.withAvailability(
+      _workerAvailability(ref),
+    );
     final bundle = isWorker
         // 내 가용 달력은 내 스케줄(출역)과 같은 출처 — 업체가 보는 닉네임 덩어리
         // 달력과 같은 날이 '일정 있음'으로 잡힙니다 (스펙 3.2).
-        ? Mocks.myWorkerBundle.withAvailability(_workerAvailability(ref))
+        // 이력 타임스탬프는 공개로 둔 사람에게만 상세에 보입니다 (스펙 3.5).
+        ? (worker.historyPublic
+              ? availabilityBundle.withHistory(Mocks.myWorkerHistoryStamps)
+              : availabilityBundle)
         : Mocks.myEmployerBundle;
 
     return ListView(
@@ -357,10 +363,34 @@ class MyPage extends ConsumerWidget {
           context,
           icon: isWorker ? Icons.badge_outlined : Icons.storefront_outlined,
           label: isWorker ? '내 프로필' : '회사 정보',
-          detail: isWorker ? '이름 · 공종 · 지역' : '회사명 · 담당자',
+          detail: isWorker ? '이름 · 공종 · 등급 · 지역' : '회사명 · 담당자',
           onTap: () =>
               context.push(isWorker ? '/worker/profile' : '/employer/company'),
         ),
+        if (isWorker)
+          _menuSwitchRow(
+            context,
+            key: const Key('my-history-public'),
+            icon: Icons.schedule_outlined,
+            label: '이력 타임스탬프 공개',
+            detail: worker.historyPublic
+                ? '닉네임 덩어리 상세에 활동 시각을 보여 줍니다'
+                : '비공개 · 닉네임 덩어리에 활동 시각을 숨깁니다',
+            value: worker.historyPublic,
+            onChanged: (v) async {
+              await ref
+                  .read(workerProfileProvider.notifier)
+                  .setHistoryPublic(v);
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    v ? '이력 타임스탬프를 공개로 바꿨습니다.' : '이력 타임스탬프를 비공개로 바꿨습니다.',
+                  ),
+                ),
+              );
+            },
+          ),
         // 모드 전환 — 업체 ↔ 기술자 (헤더 스위처와 같은 동작)
         _menuRow(
           context,
@@ -405,7 +435,7 @@ class MyPage extends ConsumerWidget {
             key: const Key('my-safety-docs'),
             icon: Icons.verified_user_outlined,
             label: '안심 서류',
-            detail: '서버 미저장 · 안내',
+            detail: '기초안전교육 · 보유 자격 · 서버 미저장',
             onTap: () => context.push('/my/safety-docs'),
           ),
         _menuRow(
@@ -532,6 +562,76 @@ class MyPage extends ConsumerWidget {
                     Icons.chevron_right_rounded,
                     size: AppSpacing.iconMd,
                     color: AppColors.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 켜고 끄는 메뉴 행 — 이력 타임스탬프 공개/비공개 (스펙 3.5).
+  Widget _menuSwitchRow(
+    BuildContext context, {
+    Key? key,
+    required IconData icon,
+    required String label,
+    required String detail,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    final textTheme = Theme.of(context).textTheme;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        key: key,
+        borderRadius: AppRadii.borderMd,
+        onTap: () => onChanged(!value),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          child: Ink(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.navySurface,
+              borderRadius: AppRadii.borderMd,
+              border: Border.all(color: AppColors.divider),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: AppSpacing.iconMd + 3,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(label, style: textTheme.titleSmall),
+                        const SizedBox(height: AppSpacing.hairline),
+                        Text(
+                          detail,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    key: const Key('my-history-public-switch'),
+                    value: value,
+                    activeThumbColor: AppColors.gold,
+                    onChanged: onChanged,
                   ),
                 ],
               ),

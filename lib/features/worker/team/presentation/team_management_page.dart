@@ -7,6 +7,11 @@ import 'package:order_king/features/common/notifications/application/notificatio
 import 'package:order_king/core/constants/app_font_sizes.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
+import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
+import 'package:order_king/features/worker/team/presentation/widgets/team_dashboard_section.dart';
+import 'package:order_king/features/worker/team/presentation/widgets/team_jobs_section.dart';
+import 'package:order_king/features/worker/team/presentation/widgets/team_leave_section.dart';
+import 'package:order_king/features/worker/team/presentation/widgets/team_month_calendar_section.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
 /// 팀 정산 — 팀장 확인 → 팀원 확인 2단계.
@@ -40,6 +45,7 @@ class TeamManagementPage extends ConsumerWidget {
     final notifier = ref.read(teamSettlementProvider.notifier);
     final invites = ref.watch(teamInvitesProvider);
     final inviteNotifier = ref.read(teamInvitesProvider.notifier);
+    final info = ref.watch(teamInfoProvider);
     final textTheme = Theme.of(context).textTheme;
 
     // 정산은 수락해서 팀원이 된 사람만 — 초대 대기·나감·내보냄은 빠집니다.
@@ -61,7 +67,7 @@ class TeamManagementPage extends ConsumerWidget {
     return Column(
       children: [
         Expanded(
-          child: ListView(
+          child: SingleChildScrollView(
             key: const Key('team-scroll'),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
@@ -69,7 +75,9 @@ class TeamManagementPage extends ConsumerWidget {
               AppSpacing.md,
               AppSpacing.md,
             ),
-            children: [
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                 child: Row(
@@ -95,12 +103,13 @@ class TeamManagementPage extends ConsumerWidget {
                   ],
                 ),
               ),
+              _teamSummaryCard(context, info),
+              const SizedBox(height: AppSpacing.xs),
               if (isEmptyTeam)
                 const OkEmptyState(
                   message: '아직 팀원이 없습니다.',
                   hint:
-                      '팀 만들기 자리는 준비 중입니다.\n'
-                      '지금은 아래 [팀원 초대]로 함께 일하는 사람을 부르면, '
+                      '[팀원 초대]로 함께 일하는 사람을 부르면, '
                       '수락한 사람부터 이번 달 정산에 들어갑니다.',
                   icon: Icons.groups_outlined,
                 )
@@ -118,6 +127,7 @@ class TeamManagementPage extends ConsumerWidget {
                   _memberCard(
                     context,
                     member: m,
+                    now: now,
                     onLeaderConfirm: () => notifier.confirmLeader(m.id),
                     onMemberConfirm: () => notifier.confirmMember(m.id),
                     onRemove: () => _confirmRemove(context, notifier, m),
@@ -125,6 +135,13 @@ class TeamManagementPage extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.sm),
                 ],
               ],
+              const SizedBox(height: AppSpacing.lg),
+              const TeamMonthCalendarSection(),
+              const SizedBox(height: AppSpacing.lg),
+              const TeamDashboardSection(),
+              const SizedBox(height: AppSpacing.lg),
+              const TeamJobsSection(),
+              const SizedBox(height: AppSpacing.lg),
               // 받은 초대 — **나에게** 온 팀 초대. 수락하면 그 팀의 팀원이 되고,
               // 팀장에게 '수락했습니다' 알림이 남습니다. 이미 들어간 팀은 여기서 나갑니다.
               if (invites.isNotEmpty) ...[
@@ -163,12 +180,17 @@ class TeamManagementPage extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
                 child: Text(
                   '합계는 날짜마다 그날의 일당으로 계산합니다. (월 중간에 일당이 바뀌면 날짜별 금액이 다릅니다)\n'
-                  '팀장이 정산을 확인하면 ‘팀원 확인 대기’가 되고, 팀원이 확인하면 ‘확인 완료’로 끝납니다.\n'
-                  '팀원은 언제든 스스로 팀을 나갈 수 있고(팀원 화면의 ‘팀 나가기’), 팀장은 이 화면에서 내보낼 수 있습니다.',
+                  '팀장이 정산을 확인하면 ‘팀원 확인 대기’가 되고, 팀원이 확인하면 ‘확인 완료’로 끝납니다. '
+                  '팀장 확인 뒤 7일 동안 팀원이 확인하지 않으면 자동 확인 완료가 됩니다.\n'
+                  '팀원은 언제든 스스로 팀을 나갈 수 있고(팀원 화면의 ‘팀 나가기’), 팀장은 이 화면에서 내보낼 수 있습니다.\n'
+                  '한 번에 1팀에만 소속할 수 있고, 초대는 7일 뒤 만료됩니다.',
                   style: textTheme.bodySmall,
                 ),
               ),
-            ],
+              const SizedBox(height: AppSpacing.lg),
+              const TeamLeaveSection(),
+              ],
+            ),
           ),
         ),
         if (!isEmptyTeam)
@@ -179,6 +201,59 @@ class TeamManagementPage extends ConsumerWidget {
             doneSum: doneSum,
           ),
       ],
+    );
+  }
+
+  /// 팀 기능 v1 전원 무료 표기 + 내 팀 정보 (스펙 1.11·3.4).
+  /// 유료 전환용 기한 필드는 [TeamInfo.freeUntil]·[TeamInfo.premiumExpiresAt]에
+  /// 확보해 두었습니다.
+  Widget _teamSummaryCard(BuildContext context, TeamInfo info) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      key: const Key('team-free-event-banner'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.goldSoft,
+        borderRadius: AppRadii.borderMd,
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.celebration_outlined,
+            size: AppSpacing.iconMd,
+            color: AppColors.gold,
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '오픈 이벤트 무료 이용 중 — 팀 기능 포함 전원 무료',
+                  style: textTheme.bodySmall!.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.hairline),
+                Text(
+                  info.isActive
+                      ? '${info.name} · 팀장 ${info.currentLeader} · 한 번에 1팀'
+                      : '${info.name} · 해산됨',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelSmall!.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -335,12 +410,16 @@ class TeamManagementPage extends ConsumerWidget {
     TeamInviteNotifier notifier,
   ) {
     final textTheme = Theme.of(context).textTheme;
-    final (statusLabel, statusColor) = switch (invite.status) {
-      TeamInviteStatus.waiting => ('받은 초대', AppColors.warning),
-      TeamInviteStatus.member => ('팀원', AppColors.success),
-      TeamInviteStatus.declined => ('거절함', AppColors.textTertiary),
-      TeamInviteStatus.left => ('나감 · 본인 탈퇴', AppColors.textTertiary),
-    };
+    final expired = invite.isWaiting && invite.isExpiredAt(DateTime.now());
+    final (statusLabel, statusColor) = expired
+        ? ('만료됨', AppColors.textTertiary)
+        : switch (invite.status) {
+            TeamInviteStatus.waiting => ('받은 초대', AppColors.warning),
+            TeamInviteStatus.member => ('팀원', AppColors.success),
+            TeamInviteStatus.declined => ('거절함', AppColors.textTertiary),
+            TeamInviteStatus.left => ('나감 · 본인 탈퇴', AppColors.textTertiary),
+            TeamInviteStatus.expired => ('만료됨', AppColors.textTertiary),
+          };
 
     return Container(
       padding: const EdgeInsets.fromLTRB(
@@ -388,7 +467,8 @@ class TeamManagementPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: AppSpacing.hairline),
                     Text(
-                      '${invite.trade} · 일당 ${_won(invite.dailyWage)}',
+                      '${invite.trade}${invite.techTier.isEmpty ? '' : ' · ${invite.techTier}'} · '
+                      '일당 ${_won(invite.dailyWage)}',
                       style: textTheme.bodySmall,
                     ),
                   ],
@@ -418,8 +498,8 @@ class TeamManagementPage extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(_inviteNote(invite), style: textTheme.bodySmall),
-          if (invite.isWaiting || invite.isMember) ...[
+          Text(_inviteNote(invite, expired: expired), style: textTheme.bodySmall),
+          if ((invite.isWaiting && !expired) || invite.isMember) ...[
             const SizedBox(height: AppSpacing.xs),
             Row(
               children: [
@@ -503,14 +583,19 @@ class TeamManagementPage extends ConsumerWidget {
   }
 
   /// 초대 카드의 한 줄 설명 — 상태마다 다른 말
-  String _inviteNote(TeamInvite invite) {
+  String _inviteNote(TeamInvite invite, {bool expired = false}) {
+    if (expired) {
+      return '초대가 만료되었습니다 (보낸 날부터 7일). 다시 초대가 오면 그때 답할 수 있습니다.';
+    }
     return switch (invite.status) {
       TeamInviteStatus.waiting =>
-        '${relativeTimeLabel(invite.sentAt)} 도착 · 수락하면 이번 달 정산에 들어갑니다.',
+        '${relativeTimeLabel(invite.sentAt)} 도착 · 7일 뒤 만료 · 수락하면 이번 달 정산에 들어갑니다.',
       TeamInviteStatus.member =>
         '${invite.teamName} 팀원입니다. 나가면 이번 달 정산에서 빠집니다.',
       TeamInviteStatus.declined => '초대를 거절했습니다. 다시 초대가 오면 그때 답할 수 있습니다.',
       TeamInviteStatus.left => '본인 탈퇴로 나갔습니다. 이번 달 정산 합계에서 빠집니다.',
+      TeamInviteStatus.expired =>
+        '초대가 만료되었습니다 (보낸 날부터 7일). 다시 초대가 오면 그때 답할 수 있습니다.',
     };
   }
 
@@ -519,6 +604,15 @@ class TeamManagementPage extends ConsumerWidget {
     TeamInviteNotifier notifier,
     TeamInvite invite,
   ) {
+    final blocked = notifier.acceptBlockReason(invite.id);
+    if (blocked != null) {
+      notifier.accept(invite.id); // 만료 초대는 상태를 만료됨으로 정리
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(blocked)));
+      return;
+    }
     final done = notifier.accept(invite.id);
     if (!done || !context.mounted) return;
     ScaffoldMessenger.of(
@@ -633,6 +727,7 @@ class TeamManagementPage extends ConsumerWidget {
   Widget _memberCard(
     BuildContext context, {
     required TeamMember member,
+    required DateTime now,
     required VoidCallback onLeaderConfirm,
     required VoidCallback onMemberConfirm,
     required VoidCallback onRemove,
@@ -642,7 +737,10 @@ class TeamManagementPage extends ConsumerWidget {
     final (label, color) = switch (member.stage) {
       PayStage.before => ('정산 전', AppColors.textSecondary),
       PayStage.leaderOk => ('팀원 확인 대기', AppColors.info),
-      PayStage.memberOk => ('확인 완료', AppColors.success),
+      PayStage.memberOk => (
+        member.autoConfirmed ? '확인 완료 · 7일 자동' : '확인 완료',
+        AppColors.success,
+      ),
     };
     // 소속 상태는 정산 상태와 별개 배지로 보여 줍니다.
     final (membershipLabel, membershipColor) = switch (member.membership) {
@@ -789,7 +887,7 @@ class TeamManagementPage extends ConsumerWidget {
                 Expanded(
                   child: _stageButton(
                     label: member.stage == PayStage.memberOk
-                        ? '확인 완료'
+                        ? (member.autoConfirmed ? '자동 확인 완료' : '확인 완료')
                         : '팀원 확인',
                     enabled: member.stage == PayStage.leaderOk,
                     filled: true,
@@ -798,6 +896,30 @@ class TeamManagementPage extends ConsumerWidget {
                 ),
               ],
             ),
+            if (member.stage == PayStage.leaderOk) ...[
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                member.autoConfirmAt == null
+                    ? '팀원 확인 대기'
+                    : '7일 뒤 자동 확인 완료 · '
+                        '${member.autoConfirmAt!.month}/${member.autoConfirmAt!.day}까지 '
+                        '(${member.daysUntilAutoConfirm(now)}일 남음)',
+                style: textTheme.labelSmall!.copyWith(
+                  color: AppColors.info,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+            if (member.stage == PayStage.memberOk && member.autoConfirmed) ...[
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                '팀원이 7일 동안 확인하지 않아 자동 확인 완료되었습니다.',
+                style: textTheme.labelSmall!.copyWith(
+                  color: AppColors.success,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
             // 팀장 동작 자리 — 확인 시트까지 (2026-12-15: 팀원은 언제든 나갈 수 있고,
             // 팀장은 언제든 내보낼 수 있음)
             Align(
