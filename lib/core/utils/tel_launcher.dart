@@ -52,10 +52,10 @@ abstract final class TelLauncher {
 
     final uri = Uri(scheme: 'tel', path: digits);
 
-    // 웹은 tel: 이 조용히 무시되면서 launchUrl 이 true 를 돌려주는 경우가 많아
-    // (그래서 '버튼이 죽은 것'처럼 보였습니다) 브라우저에서는 안내를 **항상** 띄웁니다.
+    // 웹 브라우저는 tel: 을 조용히 무시하거나(launchUrl 이 true 를 돌려줌)
+    // 시도 자체가 끝나지 않아, 그대로 두면 버튼이 죽은 것처럼 보입니다.
+    // 그래서 웹에서는 tel: 을 부르지 않고 곧바로 번호 안내를 띄웁니다.
     if (kIsWeb) {
-      await _open(uri);
       if (!context.mounted) return false;
       await _showFallback(context, display, digits: digits, name: name);
       return false;
