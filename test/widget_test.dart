@@ -111,7 +111,8 @@ void main() {
     // 값은 Mocks.workerIncome 한 곳에서 온다 (12일 × 1품 × 260,000원)
     expect(find.text('이번 달 수입'), findsOneWidget);
     expect(find.text('3,120,000원'), findsOneWidget);
-    expect(find.text('입금 확인 완료'), findsOneWidget);
+    // 달력 범례에도 같은 말이 쓰입니다 (범례 + 카드).
+    expect(find.text('입금 확인 완료'), findsWidgets);
     expect(find.text('2,080,000원'), findsOneWidget);
     expect(find.text('체결 예정'), findsOneWidget);
     expect(find.text('1,040,000원'), findsOneWidget);

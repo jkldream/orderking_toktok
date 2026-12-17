@@ -10,7 +10,9 @@ import 'package:order_king/features/common/notifications/application/notificatio
 import 'package:order_king/features/common/notifications/presentation/notification_page.dart';
 import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
 import 'package:order_king/features/start/application/start_gate_provider.dart';
+import 'package:order_king/features/worker/dashboard/application/worker_schedule_notifier.dart';
 import 'package:order_king/features/worker/profile/application/worker_profile_provider.dart';
+import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
 import 'package:order_king/shared/providers/nav_provider.dart';
 import 'package:order_king/shared/widgets/nickname_bundle.dart';
@@ -27,6 +29,28 @@ const String kOrderKingSupportEmail = 'help@orderking.kr';
 /// 화면 색(밝게/어둡게)은 '설정' 안에서 바꿉니다.
 class MyPage extends ConsumerWidget {
   const MyPage({super.key});
+
+  /// 내 스케줄 달력과 같은 재료로 만든 한 달 가용 표시 (스펙 1.9·3.2).
+  /// 일정이 있는 날 = 출역(0품 제외) · 빈 날 = 가용일. 내용은 보여 주지 않습니다.
+  List<ScheduleDayMark> _workerAvailability(WidgetRef ref) {
+    final state = ref.watch(workerScheduleProvider);
+    final month = state.focusedMonth;
+    final lastDay = DateTime(month.year, month.month + 1, 0).day;
+    final worked = <int>{
+      for (final shift in state.shifts)
+        if (shift.poom > 0 &&
+            shift.date.year == month.year &&
+            shift.date.month == month.month)
+          shift.date.day,
+    };
+    return [
+      for (var day = 1; day <= lastDay; day++)
+        ScheduleDayMark(
+          date: DateTime(month.year, month.month, day),
+          isAvailable: !worked.contains(day),
+        ),
+    ];
+  }
 
   /// 로그아웃 — 시작 화면(둘러보기 처음)으로 돌아갑니다. 저장한 것은 지우지 않습니다.
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
@@ -154,7 +178,11 @@ class MyPage extends ConsumerWidget {
     ];
 
     final phone = isWorker ? worker.phone : company.phone;
-    final bundle = isWorker ? Mocks.myWorkerBundle : Mocks.myEmployerBundle;
+    final bundle = isWorker
+        // 내 가용 달력은 내 스케줄(출역)과 같은 출처 — 업체가 보는 닉네임 덩어리
+        // 달력과 같은 날이 '일정 있음'으로 잡힙니다 (스펙 3.2).
+        ? Mocks.myWorkerBundle.withAvailability(_workerAvailability(ref))
+        : Mocks.myEmployerBundle;
 
     return ListView(
       key: const Key('my-scroll'),

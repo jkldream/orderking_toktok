@@ -53,6 +53,10 @@ class WorkerProfile {
   /// (서로 연락할 수 있어야 구인이 성사되므로 이 둘만 필수로 둡니다)
   bool get canSave => name.trim().isNotEmpty && phone.trim().isNotEmpty;
 
+  /// 지원에 필요한 최소 정보가 있나 (스펙 0.3 — 지원 버튼에서만 확인).
+  /// 전화번호가 없으면 체결 뒤 연락할 길이 없어 지원 시점에 받습니다.
+  bool get isApplyReady => phone.trim().isNotEmpty;
+
   /// 데모 기본값 — 첫 화면이 비어 보이지 않게 목업 프로필로 시작합니다.
   factory WorkerProfile.demo() {
     final profile = Mocks.myProfile;

@@ -1193,6 +1193,42 @@ abstract final class Mocks {
         _monthDay(d): _monthDay(d).add(const Duration(hours: 19)),
     };
 
+    /// 데모 계약의 **체결 당시 조건 스냅샷** — 공고가 없어도 내 일감 현황의
+    /// 「조건 보기」가 비지 않게, 그때 약속한 조건을 담아 둡니다 (스펙 3.1).
+    JobConditionSnapshot snap({
+      required String siteName,
+      required String employer,
+      required String trade,
+      required DateTime start,
+      required DateTime end,
+      required String payMethod,
+      required int dailyWage,
+    }) => JobConditionSnapshot(
+      siteName: siteName,
+      trade: trade,
+      region: '화성 봉담',
+      addressDetail: '',
+      grades: [
+        GradeRequirement(
+          skillLevel: SkillLevel.senior,
+          headcount: 1,
+          dailyWageWon: dailyWage,
+        ),
+      ],
+      headcount: 1,
+      dailyWage: dailyWage,
+      workStartDate: start,
+      workEndDate: end,
+      workStartTime: '08:00',
+      workEndTime: '17:00',
+      payMethod: payMethod,
+      description: '체결 당시 공고 조건을 그대로 담아 두었습니다.',
+      equipmentNeeded: const ['우마', '전동드릴'],
+      employerName: employer,
+      round: 1,
+      takenAt: start,
+    );
+
     return [
       // 대성인테리어 · 동탄 — 1~4일 하루 1품, 나흘 모두 입금 확인 완료
       ContractMock(
@@ -1207,6 +1243,16 @@ abstract final class Mocks {
         dailyWage: 260000,
         employerName: '대성인테리어',
         employerPhone: '010-2345-6789',
+        payMethod: '당일',
+        snapshot: snap(
+          siteName: '동탄 신축 빌라 목공',
+          employer: '대성인테리어',
+          trade: '목공',
+          start: _monthDay(1),
+          end: _monthDay(4),
+          payMethod: '당일',
+          dailyWage: 260000,
+        ),
         workDays: {for (var d = 1; d <= 4; d++) _monthDay(d): 1.0},
         paidConfirmedAt: paid([1, 2, 3, 4]),
       ),
@@ -1224,6 +1270,16 @@ abstract final class Mocks {
         dailyWage: 260000,
         employerName: '한빛건설',
         employerPhone: '010-8877-1200',
+        payMethod: '익일',
+        snapshot: snap(
+          siteName: '봉담 단독주택 목공',
+          employer: '한빛건설',
+          trade: '목공',
+          start: _monthDay(7),
+          end: _monthDay(18),
+          payMethod: '익일',
+          dailyWage: 260000,
+        ),
         workDays: {
           _monthDay(7): 1.0,
           _monthDay(8): 0.5,
@@ -1247,6 +1303,16 @@ abstract final class Mocks {
         dailyWage: 260000,
         employerName: '영통종합인테리어',
         employerPhone: '010-4521-7788',
+        payMethod: '주급',
+        snapshot: snap(
+          siteName: '수원 영통 상가 인테리어',
+          employer: '영통종합인테리어',
+          trade: '문틀·중문',
+          start: _monthDay(8),
+          end: _monthDay(15),
+          payMethod: '주급',
+          dailyWage: 260000,
+        ),
         workDays: {
           _monthDay(8): 0.5,
           _monthDay(10): 1.0,
@@ -2485,16 +2551,18 @@ class WorkerIncomeMock {
       }
       final key =
           shift.date.year * 10000 + shift.date.month * 100 + shift.date.day;
-      days.add(key);
+      // 0품(우천·현장 사정)은 정산에서 빠지므로 출역 일수로도 세지 않습니다.
+      if (shift.poom > 0) days.add(key);
       poom += shift.poom;
       total += shift.amount;
-      if (shift.paid) {
+      if (shift.paid && shift.poom > 0) {
         paidDays.add(key);
         paid += shift.amount;
       }
     }
 
     final dayCount = days.length;
+    if (dayCount == 0) return empty;
     return WorkerIncomeMock(
       days: dayCount,
       poom: poom / dayCount,

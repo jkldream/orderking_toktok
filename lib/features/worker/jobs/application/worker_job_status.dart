@@ -1,0 +1,351 @@
+import 'package:flutter/foundation.dart';
+import 'package:order_king/features/common/applications/application/application_models.dart';
+import 'package:order_king/shared/models/ui_models.dart';
+
+/// 기술자 **내 일감 현황**의 네 단계 (스펙 3.1 확정).
+///
+/// `[지원·제안 | 체결확정 | 입금대기 | 완료]`
+/// — 원본은 `applications`·`contracts`·`contract_days` 그대로 두고, 화면이 보는
+/// 단계만 여기서 만듭니다 (DB의 조회 뷰 `post_view.stage`와 같은 구분).
+enum WorkerJobStage {
+  applied('지원·제안'),
+  hired('체결확정'),
+  paymentDue('입금대기'),
+  done('완료');
+
+  const WorkerJobStage(this.label);
+
+  final String label;
+
+  /// 계약의 정산 단계 → 내 일감 단계
+  static WorkerJobStage fromSettlement(ContractSettlement settlement) =>
+      switch (settlement) {
+        ContractSettlement.scheduled => WorkerJobStage.hired,
+        ContractSettlement.paymentDue => WorkerJobStage.paymentDue,
+        ContractSettlement.done => WorkerJobStage.done,
+        ContractSettlement.cancelled => WorkerJobStage.done,
+      };
+}
+
+/// 내 일감 한 줄 — 지원 한 건 또는 체결 한 건.
+///
+/// 화면은 이 값만 그리고, 상태를 바꾸는 일은 [ApplicationsNotifier]가 합니다.
+/// **공고가 마감·종료돼도 줄은 남습니다** — 지원·체결 당시 조건 스냅샷을 들고
+/// 있기 때문입니다 (스펙 3.1).
+@immutable
+class WorkerJobRow {
+  const WorkerJobRow({
+    required this.stage,
+    required this.id,
+    required this.jobId,
+    required this.siteName,
+    required this.employerName,
+    required this.trade,
+    required this.region,
+    required this.startDate,
+    required this.endDate,
+    required this.dailyWage,
+    required this.techTier,
+    this.applicationId,
+    this.contractId,
+    this.applicationStatus,
+    this.settlement,
+    this.snapshot,
+    this.poom = 0,
+    this.amount = 0,
+    this.paidDays = 0,
+    this.totalDays = 0,
+    this.overdueDays = 0,
+    this.employerPhone = '',
+    this.jobClosed = false,
+    this.jobStatusLabel = '',
+  });
+
+  final WorkerJobStage stage;
+
+  /// 목록 키 — 지원이면 지원 id, 체결이면 계약 id
+  final String id;
+
+  final String jobId;
+  final String? applicationId;
+  final String? contractId;
+
+  /// 지원 당시(지원 줄) 또는 체결 당시(체결 줄) 공고 조건 스냅샷
+  final JobConditionSnapshot? snapshot;
+
+  final String siteName;
+  final String employerName;
+
+  /// 공종 — UI 명칭은 '공종' 하나로 통일합니다.
+  final String trade;
+  final String region;
+  final DateTime startDate;
+  final DateTime endDate;
+  final int dailyWage;
+  final String techTier;
+
+  final ApplicationStatus? applicationStatus;
+  final ContractSettlement? settlement;
+
+  /// 계약 전 기간 누적 품수·금액 (체결 줄만)
+  final double poom;
+  final int amount;
+  final int paidDays;
+  final int totalDays;
+
+  /// 지급 기한이 지난 날 수 (스펙 1.4 — 기한 다음 날부터)
+  final int overdueDays;
+
+  /// 체결 뒤에만 채워집니다 (스펙 1.5)
+  final String employerPhone;
+
+  /// 공고가 마감됐거나 운영자가 내렸거나 사라졌나 — 스냅샷으로 계속 봅니다.
+  final bool jobClosed;
+
+  /// '공고 중' / '마감' / '정원 충족' / '공고 종료'
+  final String jobStatusLabel;
+
+  bool get isContract => contractId != null && contractId!.isNotEmpty;
+
+  bool get canCall => isContract && employerPhone.trim().isNotEmpty;
+
+  /// 기술자 [입금 확인] — 작업 종료일부터, 아직 확인 안 된 날이 있을 때만.
+  bool get canConfirmPayment =>
+      settlement == ContractSettlement.paymentDue && paidDays < totalDays;
+
+  bool get canAcceptOffer => applicationStatus == ApplicationStatus.offered;
+
+  bool get canDeclineOffer => applicationStatus == ApplicationStatus.offered;
+
+  bool get canCancelApplication => applicationStatus == ApplicationStatus.applied;
+
+  /// 배지 글자 — 색과 글자를 함께 씁니다 (스펙 1.15).
+  String get statusLabel {
+    if (settlement != null) {
+      if (settlement == ContractSettlement.paymentDue && overdueDays > 0) {
+        return '미확인 $overdueDays일';
+      }
+      return settlement!.label;
+    }
+    return applicationStatus?.label ?? '';
+  }
+}
+
+/// 내 일감 현황 전체 — 단계별 목록과 건수.
+@immutable
+class WorkerJobBoard {
+  const WorkerJobBoard({required this.rows, required this.today});
+
+  final List<WorkerJobRow> rows;
+  final DateTime today;
+
+  List<WorkerJobRow> of(WorkerJobStage stage) =>
+      rows.where((r) => r.stage == stage).toList();
+
+  int countOf(WorkerJobStage stage) =>
+      rows.where((r) => r.stage == stage).length;
+
+  bool get isEmpty => rows.isEmpty;
+
+  /// 열었을 때 먼저 볼 단계 — 손이 필요한 순서(입금대기 → 체결확정 → 지원·제안 → 완료)
+  WorkerJobStage get suggestedStage {
+    if (countOf(WorkerJobStage.paymentDue) > 0) return WorkerJobStage.paymentDue;
+    if (countOf(WorkerJobStage.hired) > 0) return WorkerJobStage.hired;
+    if (countOf(WorkerJobStage.applied) > 0) return WorkerJobStage.applied;
+    return WorkerJobStage.done;
+  }
+}
+
+/// 지원·계약·공고를 **내 일감 현황 4단계**로 묶습니다 (스펙 3.1).
+///
+/// - 지원·제안: 아직 체결 전인 지원(`applied`·`offered`)과 정리된 지원
+///   (`rejected`·`expired`) — 정리된 건은 맨 아래에 흐리게 둡니다.
+/// - 체결확정 / 입금대기 / 완료: 계약(`contracts`)의 정산 단계 그대로.
+///   날짜별 입금 확인(`contract_days`)이 모두 차면 '완료'로 넘어갑니다.
+///
+/// 공고가 없어져도(마감·숨김·삭제) 스냅샷으로 줄을 만듭니다.
+WorkerJobBoard buildWorkerJobBoard({
+  required List<JobApplication> applications,
+  required List<ContractMock> contracts,
+  required List<JobPostingMock> jobs,
+  required DateTime today,
+}) {
+  final jobById = <String, JobPostingMock>{for (final j in jobs) j.id: j};
+  final myContracts = contracts.where((c) => !c.isMockPlacement).toList();
+  final usedContracts = <String>{};
+  final rows = <WorkerJobRow>[];
+
+  JobPostingMock? jobOf(String jobId) =>
+      jobId.isEmpty ? null : jobById[jobId];
+
+  ContractMock? contractFor(JobApplication application) {
+    final byId = myContracts
+        .where((c) => c.id == 'contract-${application.id}')
+        .toList();
+    if (byId.isNotEmpty) return byId.first;
+    final byJob = myContracts
+        .where(
+          (c) =>
+              c.jobId.isNotEmpty &&
+              c.jobId == application.jobId &&
+              c.workerName == application.workerName,
+        )
+        .toList();
+    return byJob.isEmpty ? null : byJob.first;
+  }
+
+  WorkerJobRow contractRow(ContractMock contract, ContractSettlement settlement) {
+    final job = jobOf(contract.jobId);
+    final snapshot = contract.snapshot;
+    return WorkerJobRow(
+      stage: WorkerJobStage.fromSettlement(settlement),
+      id: contract.id,
+      jobId: contract.jobId,
+      contractId: contract.id,
+      snapshot: snapshot,
+      siteName: _siteName(snapshot, job, contract),
+      employerName: contract.employerName.isNotEmpty
+          ? contract.employerName
+          : (snapshot?.employerName ?? job?.employer.nickname ?? ''),
+      trade: contract.trade.isNotEmpty
+          ? contract.trade
+          : (snapshot?.trade ?? job?.tradeName ?? ''),
+      region: snapshot?.region ?? job?.region ?? '',
+      startDate: contract.startDate,
+      endDate: contract.endDate,
+      dailyWage: contract.dailyWage,
+      techTier: contract.techTier,
+      settlement: settlement,
+      applicationStatus: ApplicationStatus.hired,
+      poom: contract.totalPoom,
+      amount: contract.totalAmount,
+      paidDays: contract.confirmedPayDays.length,
+      totalDays: contract.payableDays.length,
+      overdueDays: settlement == ContractSettlement.paymentDue
+          ? contract.overdueDaysOn(today)
+          : 0,
+      employerPhone: contract.employerPhone.isNotEmpty
+          ? contract.employerPhone
+          : (job?.employerPhone ?? ''),
+      // 공고 없이 맺은 계약(직접 배정·데모)은 '공고 종료'가 아닙니다.
+      jobClosed: job != null
+          ? (!job.isOpen || job.isHidden)
+          : contract.jobId.isNotEmpty,
+      jobStatusLabel: job == null
+          ? (contract.jobId.isNotEmpty ? '공고 종료' : '')
+          : (job.isHidden ? '운영자 숨김' : job.status.label),
+    );
+  }
+
+  for (final application in applications) {
+    if (application.status.isHired) {
+      final contract = contractFor(application);
+      if (contract != null) {
+        usedContracts.add(contract.id);
+        rows.add(
+          contractRow(contract, contract.settlementOn(today)),
+        );
+      } else {
+        // 계약 행이 없는 확정 — 지원 시점 조건으로만 보여 줍니다.
+        final job = jobOf(application.jobId);
+        final snapshot = application.snapshot;
+        rows.add(
+          WorkerJobRow(
+            stage: WorkerJobStage.hired,
+            id: application.id,
+            jobId: application.jobId,
+            applicationId: application.id,
+            applicationStatus: application.status,
+            snapshot: snapshot,
+            siteName: _siteName(snapshot, job, null),
+            employerName:
+                snapshot?.employerName ?? job?.employer.nickname ?? '',
+            trade: application.trade,
+            region: snapshot?.region ?? job?.region ?? '',
+            startDate: snapshot?.workStartDate ?? job?.workStartDate ?? today,
+            endDate: snapshot?.workEndDate ?? job?.workEndDate ?? today,
+            dailyWage: job?.dailyWage ?? snapshot?.dailyWage ?? 0,
+            techTier: application.techTier,
+            jobClosed: job == null || !job.isOpen || job.isHidden,
+            jobStatusLabel: job == null ? '공고 종료' : job.status.label,
+          ),
+        );
+      }
+      continue;
+    }
+
+    final job = jobOf(application.jobId);
+    final snapshot = application.snapshot;
+    rows.add(
+      WorkerJobRow(
+        stage: WorkerJobStage.applied,
+        id: application.id,
+        jobId: application.jobId,
+        applicationId: application.id,
+        applicationStatus: application.status,
+        snapshot: snapshot,
+        siteName: _siteName(snapshot, job, null),
+        employerName: snapshot?.employerName ?? job?.employer.nickname ?? '',
+        trade: application.trade.isNotEmpty
+            ? application.trade
+            : (snapshot?.trade ?? job?.tradeName ?? ''),
+        region: snapshot?.region ?? job?.region ?? '',
+        startDate: snapshot?.workStartDate ?? job?.workStartDate ?? today,
+        endDate: snapshot?.workEndDate ?? job?.workEndDate ?? today,
+        dailyWage: snapshot?.dailyWage ?? job?.dailyWage ?? 0,
+        techTier: application.techTier,
+        jobClosed: job == null || !job.isOpen || job.isHidden,
+        jobStatusLabel: job == null
+            ? '공고 종료'
+            : (job.isHidden ? '운영자 숨김' : job.status.label),
+      ),
+    );
+  }
+
+  // 채용으로 생긴 계약이 아닌 내 계약(데모·직접 배정)도 내 일감입니다.
+  for (final contract in myContracts) {
+    if (usedContracts.contains(contract.id)) continue;
+    rows.add(contractRow(contract, contract.settlementOn(today)));
+  }
+
+  rows.sort(_rowOrder);
+  return WorkerJobBoard(rows: rows, today: today);
+}
+
+String _siteName(
+  JobConditionSnapshot? snapshot,
+  JobPostingMock? job,
+  ContractMock? contract,
+) {
+  if (snapshot != null && snapshot.siteName.isNotEmpty) return snapshot.siteName;
+  if (job != null && job.siteName.isNotEmpty) return job.siteName;
+  return contract?.trade ?? '현장 미정';
+}
+
+int _rowOrder(WorkerJobRow a, WorkerJobRow b) {
+  final byStage = a.stage.index.compareTo(b.stage.index);
+  if (byStage != 0) return byStage;
+
+  switch (a.stage) {
+    case WorkerJobStage.applied:
+      final byOpen = (b.canAcceptOffer ? 1 : 0).compareTo(
+        a.canAcceptOffer ? 1 : 0,
+      );
+      if (byOpen != 0) return byOpen;
+      final byLive = (b.applicationStatus?.isOpen == true ? 1 : 0).compareTo(
+        a.applicationStatus?.isOpen == true ? 1 : 0,
+      );
+      if (byLive != 0) return byLive;
+      return a.startDate.compareTo(b.startDate);
+    case WorkerJobStage.hired:
+      return a.startDate.compareTo(b.startDate);
+    case WorkerJobStage.paymentDue:
+      // 오래 묵은 미확인이 위로
+      if (a.overdueDays != b.overdueDays) {
+        return b.overdueDays.compareTo(a.overdueDays);
+      }
+      return a.endDate.compareTo(b.endDate);
+    case WorkerJobStage.done:
+      return b.endDate.compareTo(a.endDate);
+  }
+}

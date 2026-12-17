@@ -7,6 +7,7 @@ import 'package:order_king/features/common/applications/application/offer_rules.
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/worker/jobs/presentation/job_seeking_history_page.dart';
 import 'package:order_king/shared/widgets/app_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -410,10 +411,10 @@ void main() {
       await tester.tap(navLabel('일감'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('내 지원 현황'));
+      await tester.tap(find.text('전체 보기'));
       await tester.pumpAndSettle();
-      // 방금 보낸 제안 + 목업의 살아 있는 제안 한 건.
-      expect(find.textContaining('체결 요청 2건'), findsOneWidget);
+      // 방금 보낸 제안 + 목업의 살아 있는 제안 한 건 — 받은 제안 줄이 먼저.
+      expect(find.text('체결하기'), findsNWidgets(2));
 
       await tester.tap(find.text('체결하기').first);
       await tester.pumpAndSettle();
@@ -422,7 +423,13 @@ void main() {
 
       await tester.tap(find.text('확인'));
       await tester.pumpAndSettle();
-      expect(find.text('확정'), findsWidgets);
+      // 확정된 건은 '체결확정' 단계로 옮겨집니다 (입금 확인 전).
+      final page = find.byType(JobSeekingHistoryPage);
+      await tester.tap(
+        find.descendant(of: page, matching: find.text('체결확정')).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('체결 확정'), findsWidgets);
       expect(
         container.read(contractsProvider).where((c) => c.jobId.isNotEmpty),
         hasLength(1),
@@ -434,10 +441,10 @@ void main() {
       await switchMode(tester, '기술자');
       await tester.tap(navLabel('일감'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('내 지원 현황'));
+      await tester.tap(find.text('전체 보기'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(OutlinedButton, '거절'));
+      await tester.tap(find.widgetWithText(OutlinedButton, '거절').first);
       await tester.pumpAndSettle();
       expect(find.text('체결 제안 거절'), findsOneWidget);
 
@@ -462,7 +469,7 @@ void main() {
       await tester.tap(find.text('체결 요청 · 분당 아파트 도배').first);
       await tester.pumpAndSettle();
 
-      expect(find.text('내 지원 현황'), findsOneWidget);
+      expect(find.text('내 일감 현황'), findsWidgets);
       expect(find.text('체결 요청'), findsNWidgets(2)); // 강조 배지 두 장
       expect(find.text('체결하기'), findsNWidgets(2));
 
@@ -495,10 +502,10 @@ void main() {
       await switchMode(tester, '기술자');
       await tester.tap(navLabel('일감'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('내 지원 현황'));
+      await tester.tap(find.text('전체 보기'));
       await tester.pumpAndSettle();
       expect(find.text('체결하기'), findsWidgets);
-      expect(tester.takeException(), isNull, reason: '내 지원 현황');
+      expect(tester.takeException(), isNull, reason: '내 일감 현황');
     });
   });
 }

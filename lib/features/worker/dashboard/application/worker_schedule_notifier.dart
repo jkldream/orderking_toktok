@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/employer/calendar/application/poom_ledger_notifier.dart';
 import 'package:order_king/features/worker/dashboard/application/worker_shift_builder.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
@@ -62,10 +63,11 @@ class WorkerScheduleState {
       )
       .toList();
 
-  /// 이번 달 출역한 날 (하루에 두 현장이어도 1일)
+  /// 이번 달 출역한 날 (하루에 두 현장이어도 1일, **0품 휴무일은 제외**)
   List<DateTime> get monthDays {
     final keys = <int, DateTime>{};
     for (final shift in monthShifts) {
+      if (shift.poom <= 0) continue;
       keys[shift.date.year * 10000 + shift.date.month * 100 + shift.date.day] =
           shift.day;
     }
@@ -74,6 +76,21 @@ class WorkerScheduleState {
   }
 
   int get monthDayCount => monthDays.length;
+
+  /// 이번 달 **0품 휴무일** (우천·현장 사정) — 정산에서 빠지는 날
+  List<DateTime> get monthRestDays {
+    final keys = <int, DateTime>{};
+    for (final shift in monthShifts) {
+      if (shift.poom > 0) continue;
+      keys[shift.date.year * 10000 + shift.date.month * 100 + shift.date.day] =
+          shift.day;
+    }
+    return keys.values.toList()..sort();
+  }
+
+  /// 품수를 고친 날 (`*` 표시 대상)
+  List<WorkerShiftMock> get changedShifts =>
+      monthShifts.where((s) => s.changed).toList();
 
   /// 이번 달 품수 합계
   double get monthPoom => monthShifts.fold<double>(0, (sum, s) => sum + s.poom);
@@ -84,7 +101,7 @@ class WorkerScheduleState {
   /// 입금 확인 완료 — 날짜 수와 금액
   int get paidDayCount {
     final keys = <int>{};
-    for (final shift in monthShifts.where((s) => s.paid)) {
+    for (final shift in monthShifts.where((s) => s.paid && s.poom > 0)) {
       keys.add(
         shift.date.year * 10000 + shift.date.month * 100 + shift.date.day,
       );
@@ -137,16 +154,30 @@ class WorkerScheduleNotifier extends StateNotifier<WorkerScheduleState> {
 
   /// 계약이 바뀌면(채용·입금 확인) 출역을 다시 만듭니다.
   /// 현장 이름·색과 공고(업체명)도 함께 봅니다.
+  ///
+  /// 품수는 업체·팀장의 조정 장부([poomLedgerProvider])가 있으면 그 값을 씁니다
+  /// — 업체가 0.5품·우천 0품으로 고친 날이 내 달력에 ** 바로** 반영됩니다.
   void rebuild() {
     // 업체 현장 배치 목업(다른 기술자들)은 내 출역이 아닙니다.
     final myContracts = _ref
         .read(contractsProvider)
         .where((c) => !c.isMockPlacement)
         .toList();
+    final ledger = _ref.read(poomLedgerProvider);
+
+    // 계약 → (날짜 → 사유). 같은 날을 여러 번 고쳤다면 마지막(최근) 로그가 남습니다.
+    final reasons = <String, Map<int, String>>{};
+    for (final log in ledger.logs.reversed) {
+      reasons.putIfAbsent(log.contractId, () => {})[poomDayKey(log.day)] =
+          log.reason.label;
+    }
+
     final shifts = buildWorkerShifts(
       contracts: myContracts,
       sites: _ref.read(employerSitesProvider).sites,
       jobs: _ref.read(jobBoardJobsProvider),
+      poomValues: ledger.values,
+      poomReasons: reasons,
     );
     state = state.copyWith(shifts: shifts);
   }
@@ -193,6 +224,8 @@ final workerScheduleProvider =
       ref.listen(contractsProvider, (_, _) => notifier.rebuild());
       ref.listen(employerSitesProvider, (_, _) => notifier.rebuild());
       ref.listen(jobBoardJobsProvider, (_, _) => notifier.rebuild());
+      // 업체가 품수를 고치면(우천 0품·반나절) 내 달력에 즉시 반영합니다.
+      ref.listen(poomLedgerProvider, (_, _) => notifier.rebuild());
 
       return notifier;
     });

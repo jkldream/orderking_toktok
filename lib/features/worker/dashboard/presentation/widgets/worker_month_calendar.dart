@@ -209,6 +209,12 @@ class _WorkerWeekRow extends StatelessWidget {
                   hasWork: dayShifts.isNotEmpty,
                   paidAll:
                       dayShifts.isNotEmpty && dayShifts.every((s) => s.paid),
+                  // 0품(우천·결근)만 있는 날 — 일했지만 정산에서 빠진 휴무
+                  isRest:
+                      dayShifts.isNotEmpty &&
+                      dayShifts.every((s) => s.poom <= 0),
+                  // 업체·팀장이 품수를 고친 날 — `*` (스펙 1.4)
+                  changed: dayShifts.any((s) => s.changed),
                   onTap: () => onSelectDate(day),
                 ),
               );
@@ -230,6 +236,8 @@ class _WorkerDayCell extends StatelessWidget {
     required this.weekdayIndex,
     required this.hasWork,
     required this.paidAll,
+    required this.isRest,
+    required this.changed,
     required this.onTap,
   });
 
@@ -240,6 +248,12 @@ class _WorkerDayCell extends StatelessWidget {
   final int weekdayIndex;
   final bool hasWork;
   final bool paidAll;
+
+  /// 그날이 전부 0품(우천·현장 사정) — 정산에서 빠져요.
+  final bool isRest;
+
+  /// 품수가 고쳐진 날 — 날짜 옆에 `*`
+  final bool changed;
   final VoidCallback onTap;
 
   @override
@@ -271,17 +285,39 @@ class _WorkerDayCell extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              '${day.day}',
-              style: textTheme.labelMedium!.copyWith(
-                color: inMonth
-                    ? (selected ? AppColors.gold : weekdayColor)
-                    : AppColors.textTertiary.withValues(alpha: 0.4),
-                fontWeight: selected ? FontWeight.bold : null,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${day.day}',
+                  style: textTheme.labelMedium!.copyWith(
+                    color: inMonth
+                        ? (selected ? AppColors.gold : weekdayColor)
+                        : AppColors.textTertiary.withValues(alpha: 0.4),
+                    fontWeight: selected ? FontWeight.bold : null,
+                  ),
+                ),
+                // 품수를 고친 날 — `*` + 아이콘 (스펙 1.4)
+                if (changed && inMonth)
+                  Text(
+                    '*',
+                    style: textTheme.labelMedium!.copyWith(
+                      color: AppColors.warning,
+                      fontWeight: FontWeight.w900,
+                      height: 1,
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: AppSpacing.hairline),
-            if (hasWork)
+            if (isRest && inMonth)
+              Icon(
+                Icons.water_drop_outlined,
+                size: WorkerMonthCalendar.markSize,
+                color: AppColors.info,
+              )
+            else if (hasWork)
               Icon(
                 paidAll ? Icons.check_rounded : Icons.circle,
                 size: WorkerMonthCalendar.markSize,

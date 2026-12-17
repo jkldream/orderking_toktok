@@ -10,6 +10,9 @@ import 'package:order_king/features/common/job_board/application/job_board_jobs_
 import 'package:order_king/features/common/job_board/application/job_board_providers.dart';
 import 'package:order_king/features/common/job_board/presentation/widgets/site_comment_section.dart';
 import 'package:order_king/features/employer/job_register/presentation/widgets/urgent_job_sheet.dart';
+import 'package:order_king/features/worker/jobs/presentation/widgets/worker_apply_info_sheet.dart';
+import 'package:order_king/features/worker/jobs/presentation/widgets/worker_job_status_panel.dart';
+import 'package:order_king/features/worker/profile/application/worker_profile_provider.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
 import 'package:order_king/shared/widgets/job_card.dart';
@@ -40,10 +43,34 @@ class JobBoardPage extends ConsumerWidget {
     ).showSnackBar(SnackBar(content: Text('급구 공고를 올렸습니다: ${job.siteName}')));
   }
 
-  void _apply(BuildContext context, WidgetRef ref, JobPostingMock job) {
-    final outcome = ref.read(applicationsProvider.notifier).apply(job);
+  void _apply(BuildContext context, WidgetRef ref, JobPostingMock job) async {
+    final profile = ref.read(workerProfileProvider);
+
+    // 지원에는 전화번호·공종·등급만 있으면 됩니다 (스펙 0.3 — 이 순간에만 확인).
+    // 이미 있으면 시트 없이 바로 지원합니다.
+    var phone = profile.phone;
+    var tier = '';
+    if (!profile.isApplyReady) {
+      final info = await showWorkerApplyInfoSheet(
+        context,
+        job: job,
+        profile: profile,
+      );
+      if (info == null || !context.mounted) return;
+      phone = info.phone;
+      tier = info.techTier;
+      // 다음 지원부터는 묻게 하지 않도록 프로필에 남겨 둡니다.
+      await ref
+          .read(workerProfileProvider.notifier)
+          .save(profile.copyWith(phone: info.phone, trade: info.trade));
+      if (!context.mounted) return;
+    }
+
+    final outcome = ref
+        .read(applicationsProvider.notifier)
+        .apply(job, phone: phone, techTier: tier);
     final message = switch (outcome) {
-      ApplyOutcome.applied => '지원했습니다 · 내 지원 현황에서 확인할 수 있습니다',
+      ApplyOutcome.applied => '지원했습니다 · 내 일감 현황에 바로 올라갑니다',
       ApplyOutcome.alreadyApplied => '이미 지원한 공고입니다',
       ApplyOutcome.full => '정원이 차서 지원할 수 없습니다',
     };
@@ -117,8 +144,9 @@ class JobBoardPage extends ConsumerWidget {
       children: [
         // 업체 — 30초 급구 진입 (스펙 1.1·2.2: 구인 탭 상단)
         if (isEmployer) _UrgentEntry(onTap: () => _openUrgent(context, ref)),
-        // 기술자 — 내가 낸 지원으로 가는 줄 (탭 구성은 그대로, 진입점만 더합니다)
-        if (canApply) _MyApplicationsBar(applications: applications),
+        // 기술자 — 내 일감 현황 4단계 (페이지 이동 없이 바로) (스펙 3.1)
+        if (canApply) const WorkerJobStatusPanel(),
+        if (canApply) const _WorkerWelcomeLine(),
         if (!readOnly)
           OkFilterBar(
             filter: filter,
@@ -340,69 +368,37 @@ class _SortBar extends StatelessWidget {
   }
 }
 
-/// 기술자 일감 맨 위 — 내 지원 현황으로 가는 줄.
-class _MyApplicationsBar extends StatelessWidget {
-  const _MyApplicationsBar({required this.applications});
-
-  final List<JobApplication> applications;
+/// 기술자 일감 — 가입·구경은 자유, 지원할 때만 필요한 것을 확인한다는 한 줄 (스펙 0.3)
+class _WorkerWelcomeLine extends StatelessWidget {
+  const _WorkerWelcomeLine();
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final hired = applications.where((a) => a.status.isHired).length;
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
-        AppSpacing.xs,
+        AppSpacing.xxs,
         AppSpacing.md,
-        0,
+        AppSpacing.xxs,
       ),
-      child: Material(
-        color: AppColors.navySurface,
-        borderRadius: AppRadii.borderMd,
-        child: InkWell(
-          borderRadius: AppRadii.borderMd,
-          onTap: () => context.push('/jobs/my-applications'),
-          child: Container(
-            height: 52,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            decoration: BoxDecoration(
-              borderRadius: AppRadii.borderMd,
-              border: Border.all(color: AppColors.divider),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.assignment_turned_in_outlined,
-                  size: 20,
-                  color: AppColors.gold,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: Text(
-                    '내 지원 현황',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleSmall,
-                  ),
-                ),
-                Text(
-                  applications.isEmpty
-                      ? '아직 지원 없음'
-                      : '지원 ${applications.length} · 확정 $hired',
-                  style: textTheme.bodySmall,
-                ),
-                const SizedBox(width: AppSpacing.xxs),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: AppColors.textSecondary,
-                ),
-              ],
+      child: Row(
+        children: [
+          Icon(
+            Icons.info_outline_rounded,
+            size: AppSpacing.iconSm,
+            color: AppColors.textTertiary,
+          ),
+          const SizedBox(width: AppSpacing.xxs),
+          Expanded(
+            child: Text(
+              '가입은 자유 · 지원할 때 전화번호·공종·등급만 확인합니다',
+              style: textTheme.labelSmall!.copyWith(
+                color: AppColors.textTertiary,
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

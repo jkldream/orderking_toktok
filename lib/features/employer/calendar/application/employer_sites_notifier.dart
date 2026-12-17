@@ -1003,6 +1003,16 @@ class WorkLogsNotifier extends StateNotifier<List<WorkLogMock>> {
     state.where((l) => l.siteId == siteId).toList()
       ..sort((a, b) => b.date.compareTo(a.date)),
   );
+
+  /// 그 현장 그 날의 한 줄 메모 (없으면 null) — 같은 날은 하나만 남습니다.
+  /// 기술자 '내 스케줄'의 현장 일지도 이 저장소를 같이 씁니다 (양방향).
+  WorkLogMock? on(String siteId, DateTime date) {
+    final day = DateTime(date.year, date.month, date.day);
+    for (final log in state) {
+      if (log.siteId == siteId && log.date == day) return log;
+    }
+    return null;
+  }
 }
 
 final workLogsProvider =

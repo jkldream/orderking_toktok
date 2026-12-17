@@ -7,6 +7,7 @@ import 'package:order_king/features/common/applications/application/applications
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/worker/jobs/presentation/job_seeking_history_page.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/app_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -256,40 +257,52 @@ void main() {
       expect(find.text('지원함'), findsOneWidget);
       expect(container.read(applicationsProvider.notifier).hasApplied('job-5'),
           isTrue);
-      expect(find.text('지원했습니다 · 내 지원 현황에서 확인할 수 있습니다'),
+      expect(find.text('지원했습니다 · 내 일감 현황에 바로 올라갑니다'),
           findsOneWidget);
 
-      // 지원 현황 화면에도 남는다.
-      await tester.tap(find.text('내 지원 현황'));
+      // 내 일감 현황 전체 화면에도 남는다.
+      await tester.tap(find.text('전체 보기'));
       await tester.pumpAndSettle();
+      expect(find.text('내 일감 현황'), findsWidgets);
       expect(find.text('송도 카페 샷시'), findsOneWidget);
     });
 
-    testWidgets('내 지원 현황 — 상태 배지와 확정 시작일 한 줄', (tester) async {
+    testWidgets('내 일감 현황 — 4단계 탭과 상태 배지·입금 확인 한 줄', (tester) async {
       await pumpApp(tester);
       await switchMode(tester, '기술자');
       await tester.tap(navLabel('일감'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('내 지원 현황'));
+      await tester.tap(find.text('전체 보기'));
       await tester.pumpAndSettle();
 
-      expect(find.text('지원 10건 · 확정 2건'), findsOneWidget);
+      // 지원·제안 단계가 먼저 — 제안 받은 건에는 두 버튼이 있다.
+      expect(find.text('지원·제안'), findsWidgets);
       expect(find.text('망원동 오피스텔 인테리어'), findsWidgets);
-      // 확정이 맨 위 — 배지와 시작일 한 줄.
-      expect(find.text('확정'), findsNWidgets(2));
-      expect(find.textContaining('시작'), findsWidgets);
-      // 제안 받음 카드 — 강조 배지 + 두 버튼. '거절'은 그 버튼 하나와 거절 배지 하나.
-      expect(find.text('제안 받음'), findsOneWidget);
-      expect(find.text('체결하기'), findsOneWidget);
-      expect(find.text('거절'), findsNWidgets(2));
+      expect(find.text('제안 받음'), findsWidgets);
+      expect(find.text('체결하기'), findsWidgets);
+      expect(find.text('거절'), findsWidgets);
 
-      // 아래로 내리면 지원·만료 배지와 취소 버튼이 나온다.
-      await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+      // 체결확정 — 내 계약이 정산 단계별로 나뉜다.
+      // (아래 일감 탭에도 같은 4단계 탭이 살아 있으므로 이 화면 안에서 찾습니다)
+      final page = find.byType(JobSeekingHistoryPage);
+      Finder tab(String label) =>
+          find.descendant(of: page, matching: find.text(label));
+
+      await tester.tap(tab('체결확정').first);
       await tester.pumpAndSettle();
-      expect(find.text('지원'), findsWidgets);
-      expect(find.text('만료'), findsWidgets);
-      expect(find.text('지원 취소'), findsWidgets);
+      expect(find.textContaining('한빛건설'), findsWidgets);
+
+      // 입금대기 — 미확인 경과일과 [입금 확인] 버튼.
+      await tester.tap(tab('입금대기').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('영통종합인테리어'), findsWidgets);
+      expect(find.text('입금 확인'), findsWidgets);
+
+      // 완료 — 입금 확인을 마친 계약.
+      await tester.tap(tab('완료').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('대성인테리어'), findsWidgets);
     });
 
     testWidgets('업체 지원자 관리 — 연락처는 숫자로 뜨지 않고 전화 버튼만', (tester) async {
@@ -337,10 +350,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: '일감');
 
-      await tester.tap(find.text('내 지원 현황'));
+      await tester.tap(find.text('전체 보기'));
       await tester.pumpAndSettle();
-      expect(find.text('지원 10건 · 확정 2건'), findsOneWidget);
-      expect(tester.takeException(), isNull, reason: '내 지원 현황');
+      expect(find.text('내 일감 현황'), findsWidgets);
+      expect(tester.takeException(), isNull, reason: '내 일감 현황');
 
       await tester.tap(find.byTooltip('뒤로'));
       await tester.pumpAndSettle();

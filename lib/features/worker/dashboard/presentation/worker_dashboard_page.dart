@@ -6,8 +6,10 @@ import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/worker/dashboard/application/worker_schedule_notifier.dart';
+import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_day_diary.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_day_detail_card.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_month_calendar.dart';
+import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_poom_change_log.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
@@ -128,6 +130,8 @@ class WorkerDashboardPage extends ConsumerWidget {
           onSelectDate: notifier.selectDate,
           onShiftMonth: notifier.shiftMonth,
         ),
+        const SizedBox(height: AppSpacing.xs),
+        _Legend(hasRest: state.monthRestDays.isNotEmpty),
         const SizedBox(height: AppSpacing.sm),
         if (!hasShifts)
           OkEmptyState(
@@ -143,13 +147,28 @@ class WorkerDashboardPage extends ConsumerWidget {
             date: state.selectedDate,
             shifts: state.shiftsOn(state.selectedDate),
             onConfirmPaid: (shift) => _confirmPaid(context, notifier, shift),
+            footer: WorkerDayDiary(
+              date: state.selectedDate,
+              shifts: state.shiftsOn(state.selectedDate),
+            ),
           ),
+          const SizedBox(height: AppSpacing.sm),
+          WorkerPoomChangeLog(month: month),
         ],
         const SizedBox(height: AppSpacing.md),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
           child: Text(
             '출역은 업체가 배정한 날 그대로 보입니다. 일정이 다르면 업체와 바로 통화하십시오.',
+            style: textTheme.bodySmall,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+          child: Text(
+            '일정이 없는 빈 날은 업체 인맥의 가용 달력에 ‘가용일’로 보입니다. '
+            '휴무·체결로 찬 날은 가용 불가로 잡힙니다.',
             style: textTheme.bodySmall,
           ),
         ),
@@ -190,6 +209,13 @@ class WorkerDashboardPage extends ConsumerWidget {
               color: AppColors.textPrimary,
             ),
           ),
+          if (state.monthRestDays.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.hairline),
+            Text(
+              '0품 휴무 ${state.monthRestDays.length}일은 정산에서 빠집니다',
+              style: textTheme.labelSmall!.copyWith(color: AppColors.info),
+            ),
+          ],
           const SizedBox(height: AppSpacing.xxs),
           Row(
             children: [
@@ -318,6 +344,42 @@ class WorkerDashboardPage extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.xxs),
           Text('$days일치', style: textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+/// 달력 아래 한 줄 범례 — 색과 글자를 함께 (스펙 1.15).
+class _Legend extends StatelessWidget {
+  const _Legend({required this.hasRest});
+
+  final bool hasRest;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final style = textTheme.labelSmall!.copyWith(color: AppColors.textSecondary);
+
+    Widget item(IconData icon, Color color, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: AppSpacing.iconSm, color: color),
+        const SizedBox(width: AppSpacing.hairline),
+        Text(label, style: style),
+      ],
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+      child: Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.xxs,
+        children: [
+          item(Icons.check_rounded, AppColors.success, '입금 확인 완료'),
+          item(Icons.circle, AppColors.warning, '체결 예정·미확인'),
+          if (hasRest) item(Icons.water_drop_outlined, AppColors.info, '0품 휴무'),
+          item(Icons.star, AppColors.warning, '* 품수 변경'),
         ],
       ),
     );

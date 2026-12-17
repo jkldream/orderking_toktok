@@ -21,12 +21,16 @@ class WorkerDayDetailCard extends StatelessWidget {
     this.onCall,
     this.onConfirmPaid,
     this.cardColor,
+    this.footer,
   });
 
   final DateTime date;
 
   /// 그날 출역 (반나절 두 현장이면 두 줄)
   final List<WorkerShiftMock> shifts;
+
+  /// 카드 아래에 붙이는 자리 — 현장 일지 한 줄 (v1)
+  final Widget? footer;
 
   /// 전화 걸기 — 비워 두면 `tel:` 링크를 엽니다. (테스트에서 가로채기용)
   final ValueChanged<String>? onCall;
@@ -74,7 +78,11 @@ class WorkerDayDetailCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           if (shifts.isEmpty)
-            Text('이 날짜에는 출역 기록이 없습니다.', style: textTheme.bodySmall)
+            Text(
+              '이 날짜에는 출역 기록이 없습니다.\n'
+              '일정이 없는 날은 업체 인맥의 가용 달력에 빈 날(가용일)로 보입니다.',
+              style: textTheme.bodySmall,
+            )
           else ...[
             for (var i = 0; i < shifts.length; i++) ...[
               if (i > 0) const Divider(height: AppSpacing.md),
@@ -88,6 +96,10 @@ class WorkerDayDetailCard extends StatelessWidget {
             const Divider(height: AppSpacing.md),
             Text(_summaryLine(), style: textTheme.labelMedium),
           ],
+          if (footer != null) ...[
+            const Divider(height: AppSpacing.md),
+            footer!,
+          ],
         ],
       ),
     );
@@ -95,10 +107,12 @@ class WorkerDayDetailCard extends StatelessWidget {
 
   /// '합계 1품 · 260,000원 · 입금 확인 1건'
   String _summaryLine() {
+    final worked = shifts.where((s) => s.poom > 0).toList();
     final poom = shifts.fold<double>(0, (sum, s) => sum + s.poom);
     final amount = shifts.fold<int>(0, (sum, s) => sum + s.amount);
-    final paid = shifts.where((s) => s.paid).length;
-    final pending = shifts.length - paid;
+    final paid = worked.where((s) => s.paid).length;
+    final pending = worked.length - paid;
+    final rest = shifts.length - worked.length;
 
     final parts = <String>[
       '합계 ${MoneyFormat.poom(poom)}품',
@@ -106,6 +120,7 @@ class WorkerDayDetailCard extends StatelessWidget {
     ];
     if (paid > 0) parts.add('입금 확인 $paid건');
     if (pending > 0) parts.add('체결 예정 $pending건');
+    if (rest > 0) parts.add('0품 휴무 $rest건');
     return parts.join(' · ');
   }
 }
@@ -176,7 +191,8 @@ class _ShiftRow extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              '${MoneyFormat.poom(shift.poom)}품 · ${MoneyFormat.won(shift.amount)}',
+              '${MoneyFormat.poom(shift.poom)}품 · ${MoneyFormat.won(shift.amount)}'
+              '${shift.changed ? '  *' : ''}',
               style: textTheme.labelMedium!.copyWith(
                 color: AppColors.textPrimary,
               ),
@@ -219,6 +235,18 @@ class _ShiftRow extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpacing.xxs),
+        // 품수를 고친 날 / 0품 휴무 — 왜 그런지 한 줄로 남깁니다 (스펙 1.4)
+        if (shift.poom <= 0)
+          Text(
+            '0품 휴무${shift.changeReason.isEmpty ? '' : ' · ${shift.changeReason}'}'
+            ' · 이 날은 정산에서 빠집니다',
+            style: textTheme.labelSmall!.copyWith(color: AppColors.info),
+          )
+        else if (shift.changed)
+          Text(
+            '품수 변경 * ${shift.changeReason.isEmpty ? '' : '· ${shift.changeReason}'}',
+            style: textTheme.labelSmall!.copyWith(color: AppColors.warning),
+          ),
         // 입금 — 안 누르면 '미확인 · N일 지남'으로 남고, 누르면 그 날이 완료로 바뀝니다.
         // (자동으로 끝나는 자리도, 이의·신고 자리도 없습니다)
         Row(

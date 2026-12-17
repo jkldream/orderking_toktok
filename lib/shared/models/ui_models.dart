@@ -75,6 +75,26 @@ class NicknameBundleData {
   /// 이번 달 달력 가용 표시 (스펙 1.9) — 일정 내용은 없이, 있는 날/빈 날만
   final List<ScheduleDayMark> monthAvailability;
 
+  /// 가용 달력만 갈아 끼우기 — 내 달력(내 스케줄)과 같은 출처로 맞춥니다.
+  /// (스펙 3.2: 가용일 표시는 업체가 보는 닉네임 덩어리 달력과 일관되게)
+  NicknameBundleData withAvailability(List<ScheduleDayMark> marks) =>
+      NicknameBundleData(
+        profileId: profileId,
+        nickname: nickname,
+        role: role,
+        paidCompletedCount: paidCompletedCount,
+        unpaidCount: unpaidCount,
+        monthRecruitPoom: monthRecruitPoom,
+        totalPoom: totalPoom,
+        contractCount: contractCount,
+        cancelCount: cancelCount,
+        rehireCount: rehireCount,
+        statsMonth: statsMonth,
+        internalScoreAvg: internalScoreAvg,
+        internalScoreCount: internalScoreCount,
+        monthAvailability: marks,
+      );
+
   static String _poom(double value) => value == value.roundToDouble()
       ? value.toStringAsFixed(0)
       : value.toStringAsFixed(1);
@@ -387,6 +407,103 @@ class JobPostingMock {
       ),
     ];
   }
+}
+
+/// **공고 조건 스냅샷** — 지원·체결한 그 순간의 조건 (스펙 3.1·4.2 `contracts.job_snapshot`).
+///
+/// 공고가 마감되거나 운영자가 내려도(`is_hidden`) **내 일감 현황에서 계속 열어 볼 수**
+/// 있도록, 공고를 참조하지 않고 조건만 복사해 둡니다. 화면은 공고가 아직 있으면
+/// 최신값을, 없으면 이 스냅샷을 보여 줍니다.
+/// (지원 당시 `applications`, 체결 당시 `contracts`에 붙습니다)
+class JobConditionSnapshot {
+  const JobConditionSnapshot({
+    required this.siteName,
+    required this.trade,
+    required this.region,
+    required this.addressDetail,
+    required this.grades,
+    required this.headcount,
+    required this.dailyWage,
+    required this.workStartDate,
+    required this.workEndDate,
+    required this.workStartTime,
+    required this.workEndTime,
+    required this.payMethod,
+    required this.description,
+    required this.equipmentNeeded,
+    required this.employerName,
+    required this.round,
+    required this.takenAt,
+    this.parkingAvailable,
+    this.mealProvided,
+    this.isUrgent = false,
+    this.isTeam = false,
+  });
+
+  /// 공고에서 그 순간의 조건만 그대로 복사합니다.
+  factory JobConditionSnapshot.fromJob(
+    JobPostingMock job, {
+    required String payMethod,
+    required DateTime takenAt,
+  }) {
+    return JobConditionSnapshot(
+      siteName: job.siteName,
+      trade: job.tradeName,
+      region: job.region,
+      addressDetail: job.addressDetail,
+      grades: List<GradeRequirement>.unmodifiable(
+        job.effectiveGradeRequirements,
+      ),
+      headcount: job.headcount,
+      dailyWage: job.dailyWage,
+      workStartDate: job.workStartDate,
+      workEndDate: job.workEndDate,
+      workStartTime: job.workStartTime,
+      workEndTime: job.workEndTime,
+      payMethod: payMethod,
+      description: job.description,
+      equipmentNeeded: List<String>.unmodifiable(job.equipmentNeeded),
+      employerName: job.employerName.isNotEmpty
+          ? job.employerName
+          : job.employer.nickname,
+      round: job.round,
+      takenAt: takenAt,
+      parkingAvailable: job.parkingAvailable,
+      mealProvided: job.mealProvided,
+      isUrgent: job.isUrgent,
+      isTeam: job.recruitAsTeam,
+    );
+  }
+
+  final String siteName;
+  final String trade;
+
+  /// 구·동까지만 (상세 주소는 체결자에게만)
+  final String region;
+  final String addressDetail;
+  final List<GradeRequirement> grades;
+  final int headcount;
+  final int dailyWage;
+  final DateTime workStartDate;
+  final DateTime workEndDate;
+  final String workStartTime;
+  final String workEndTime;
+
+  /// 지급 방식 — 당일/익일/마감 후/주급/월말 (스펙 1.1.1)
+  final String payMethod;
+  final String description;
+  final List<String> equipmentNeeded;
+  final String employerName;
+
+  /// 구인 차수 (1·2·3…)
+  final int round;
+
+  /// 이 조건을 담아 둔 시각
+  final DateTime takenAt;
+  final bool? parkingAvailable;
+  final bool? mealProvided;
+  final bool isUrgent;
+  final bool isTeam;
 }
 
 /// 필터바 상태
@@ -853,6 +970,9 @@ class WorkerShiftMock {
     this.contractId = '',
     this.paidConfirmedAt,
     this.paymentRequested = false,
+    this.siteId = '',
+    this.changed = false,
+    this.changeReason = '',
   });
 
   final String id;
@@ -892,6 +1012,15 @@ class WorkerShiftMock {
 
   /// 업체가 이 현장의 입금 확인을 요청했나
   final bool paymentRequested;
+
+  /// 현장 일지·계약이 가리키는 현장 id (없으면 빈 값)
+  final String siteId;
+
+  /// 업체·팀장이 이 날 품수를 고쳤나 — 달력에 `*`로 표시합니다 (스펙 1.4).
+  final bool changed;
+
+  /// 고친 사유 (결근·조퇴·우천·추가작업·기타) — `*` 옆 설명
+  final String changeReason;
 
   /// 그날 이 현장에서 받을 노임
   int get amount => (poom * dailyWage).round();

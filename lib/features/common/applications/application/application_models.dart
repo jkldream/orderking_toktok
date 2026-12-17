@@ -1,4 +1,64 @@
 import 'package:flutter/foundation.dart';
+import 'package:order_king/shared/models/ui_models.dart';
+
+/// 지급 기한표 (스펙 1.1.1 확정) — 작업 종료일 기준으로 기한을 계산합니다.
+///
+/// | 지급 방식 | 지급 기한 |
+/// |---|---|
+/// | 당일 | 작업 종료일 |
+/// | 익일 | 작업 종료일 + 1일 |
+/// | 마감 후 | 공종 마감일 + 3일 (현장·공종이 없는 급구·비공개는 작업 종료일 + 3일) |
+/// | 주급 | 작업한 주의 다음 월요일 |
+/// | 월말 | 작업한 달의 말일 |
+///
+/// 기한이 지난 **다음 날부터** 입금 미확인으로 셉니다 (스펙 1.4).
+DateTime payDueDateFor({
+  required String payMethod,
+  required DateTime workEnd,
+  DateTime? taskEnd,
+}) {
+  final end = DateTime(workEnd.year, workEnd.month, workEnd.day);
+  switch (payMethod.trim()) {
+    case '익일':
+      return end.add(const Duration(days: 1));
+    case '마감 후':
+      final close = taskEnd == null
+          ? end
+          : DateTime(taskEnd.year, taskEnd.month, taskEnd.day);
+      return close.add(const Duration(days: 3));
+    case '주급':
+      // 그 주(월~일)가 끝난 다음 월요일
+      return end.add(Duration(days: 8 - end.weekday));
+    case '월말':
+      // 그 달의 말일 (다음 달 0일)
+      return DateTime(end.year, end.month + 1, 0);
+    case '당일':
+    default:
+      return end;
+  }
+}
+
+/// 체결된 일감의 정산 단계 (스펙 1.4) — 체결 예정 → 입금 대기 → 입금 확인 완료.
+enum ContractSettlement {
+  /// 작업 종료일 전 — 아직 입금 확인 버튼이 열리지 않습니다.
+  scheduled('체결 확정'),
+
+  /// 작업 종료일이 지났는데 아직 확인하지 않은 날이 있다.
+  paymentDue('입금 대기'),
+
+  /// 모든 날(0품 제외)을 확인했다.
+  done('완료'),
+
+  /// 취소된 계약
+  cancelled('취소');
+
+  const ContractSettlement(this.label);
+
+  final String label;
+
+  /// [입금 확인]을 누를 수 있는 단계 — 작업 종료일부터 (스펙 1.4).
+  bool get canConfirm => this == ContractSettlement.paymentDue;
+}
 
 /// 지원 상태 — 기술자 '내 지원 현황'과 업체 '지원자 관리'가 **같은 값**을 씁니다.
 ///
@@ -80,6 +140,7 @@ class JobApplication {
     this.fromNetwork = false,
     this.gradeCode,
     this.offerOrder,
+    this.snapshot,
   });
 
   /// 지원 ID (스키마 후보: job_applications.id)
@@ -124,6 +185,10 @@ class JobApplication {
   /// 인맥 순차 제의의 순번 (1·2·3…)
   final int? offerOrder;
 
+  /// **지원 당시 공고 조건 스냅샷** — 공고가 마감·종료돼도 내 일감 현황에서
+  /// 계속 열어 볼 수 있게 지원 순간에 담아 둡니다 (스펙 3.1).
+  final JobConditionSnapshot? snapshot;
+
   /// 제안이 아직 답을 기다리는 중인가.
   bool get isOfferPending => status == ApplicationStatus.offered;
 
@@ -148,6 +213,7 @@ class JobApplication {
     fromNetwork: fromNetwork,
     gradeCode: gradeCode,
     offerOrder: offerOrder ?? this.offerOrder,
+    snapshot: snapshot,
   );
 }
 
@@ -182,6 +248,8 @@ class ContractMock {
     this.noShow = false,
     this.paymentSentMethod = '',
     this.paymentSentAt,
+    this.payMethod = '',
+    this.snapshot,
   });
 
   final String id;
@@ -232,6 +300,13 @@ class ContractMock {
   final String paymentSentMethod;
   final DateTime? paymentSentAt;
 
+  /// 약속한 지급 방식 — 당일/익일/마감 후/주급/월말 (스펙 1.1.1).
+  /// 비어 있으면 '당일'로 봐 기한을 작업 종료일로 잡습니다.
+  final String payMethod;
+
+  /// **체결 당시 공고 조건 스냅샷** (스펙 4.2 `contracts.job_snapshot`)
+  final JobConditionSnapshot? snapshot;
+
   bool get paymentSent => paymentSentAt != null;
 
   bool coversDay(DateTime day) {
@@ -266,7 +341,50 @@ class ContractMock {
   DateTime? confirmedAtOn(DateTime day) => paidConfirmedAt[_dateOnly(day)];
 
   /// 아직 입금 확인이 안 된 날 (날짜 순) — 업체 요청이 어느 날을 가리킬지 정합니다.
-  List<DateTime> get unpaidDays => days.where((day) => !isPaidOn(day)).toList();
+  List<DateTime> get unpaidDays => payableDays
+      .where((day) => !isPaidOn(day))
+      .toList();
+
+  /// 정산 대상 날 — **우천·결근 0품은 빠집니다** (스펙 1.4: 0품은 정산에서 제외).
+  List<DateTime> get payableDays =>
+      days.where((day) => poomOn(day) > 0).toList();
+
+  /// 정산 대상 날 중 확인이 끝난 날
+  List<DateTime> get confirmedPayDays =>
+      payableDays.where(isPaidOn).toList();
+
+  /// 계약 전 기간 누적 품수 (0품 날 포함 — 달력 표시용)
+  double get totalPoom => days.fold<double>(0, (sum, d) => sum + poomOn(d));
+
+  /// 정산 금액 = 일당 × 품수 합계 (스펙 1.4 산식)
+  int get totalAmount =>
+      days.fold<int>(0, (sum, d) => sum + (poomOn(d) * dailyWage).round());
+
+  /// 약속한 지급 기한 (스펙 1.1.1)
+  DateTime get payDueDate => payDueDateFor(payMethod: payMethod, workEnd: endDate);
+
+  /// 정산 단계 — 오늘 기준 (스펙 1.4)
+  ContractSettlement settlementOn(DateTime today) {
+    final t = DateTime(today.year, today.month, today.day);
+    final end = DateTime(endDate.year, endDate.month, endDate.day);
+    if (payableDays.isEmpty) {
+      return end.isAfter(t)
+          ? ContractSettlement.scheduled
+          : ContractSettlement.done;
+    }
+    if (unpaidDays.isEmpty) return ContractSettlement.done;
+    return end.isAfter(t)
+        ? ContractSettlement.scheduled
+        : ContractSettlement.paymentDue;
+  }
+
+  /// 지급 기한이 지난 날 수 — 기한 **다음 날부터** 셉니다 (스펙 1.4).
+  int overdueDaysOn(DateTime today) {
+    final t = DateTime(today.year, today.month, today.day);
+    final due = payDueDate;
+    if (!t.isAfter(due)) return 0;
+    return t.difference(due).inDays;
+  }
 
   ContractMock copyWith({
     Map<DateTime, DateTime>? paidConfirmedAt,
@@ -276,6 +394,8 @@ class ContractMock {
     bool? noShow,
     String? paymentSentMethod,
     DateTime? paymentSentAt,
+    String? payMethod,
+    JobConditionSnapshot? snapshot,
   }) => ContractMock(
     id: id,
     jobId: jobId,
@@ -297,6 +417,8 @@ class ContractMock {
     noShow: noShow ?? this.noShow,
     paymentSentMethod: paymentSentMethod ?? this.paymentSentMethod,
     paymentSentAt: paymentSentAt ?? this.paymentSentAt,
+    payMethod: payMethod ?? this.payMethod,
+    snapshot: snapshot ?? this.snapshot,
   );
 }
 

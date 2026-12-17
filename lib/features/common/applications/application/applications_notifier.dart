@@ -11,6 +11,10 @@ export 'package:order_king/features/common/applications/application/application_
 
 String _md(DateTime d) => '${d.month}/${d.day}';
 
+/// 공고의 지급 방식 — 5종 중 고른 하나 (스펙 1.1.1). 목록이 비면 '당일'.
+String payMethodOf(JobPostingMock job) =>
+    job.paymentMethods.isNotEmpty ? job.paymentMethods.first : '당일';
+
 /// 이름 여럿을 '김성호·이현우'로.
 String _namesOf(List<JobApplication> rows) =>
     rows.map((a) => a.workerName).join('·');
@@ -202,7 +206,16 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
   }
 
   /// 기술자 — 지원하기.
-  ApplyOutcome apply(JobPostingMock job) {
+  ///
+  /// 지원하는 순간의 **공고 조건 스냅샷**을 함께 담아 둡니다 (스펙 3.1).
+  /// 공고가 마감되거나 내려도 내 일감 현황에서 그때 조건을 계속 열어 볼 수 있습니다.
+  /// [phone] — 지원 시 필수 정보(전화번호)를 받아 체결 뒤 상대에게 보여 줄 값.
+  /// [techTier] — 지원 시 고른 등급 (없으면 공고의 대표 등급).
+  ApplyOutcome apply(
+    JobPostingMock job, {
+    String phone = '',
+    String techTier = '',
+  }) {
     if (hasApplied(job.id)) return ApplyOutcome.alreadyApplied;
     if (hiredCountForJob(job.id) >= job.headcount) return ApplyOutcome.full;
 
@@ -212,10 +225,17 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
       jobId: job.id,
       workerName: Mocks.myProfile.nickname,
       trade: job.tradeName,
-      techTier: job.skillLevel.label,
-      phone: '',
+      techTier: techTier.trim().isNotEmpty
+          ? techTier.trim()
+          : job.skillLevel.label,
+      phone: phone,
       appliedAt: now,
       status: ApplicationStatus.applied,
+      snapshot: JobConditionSnapshot.fromJob(
+        job,
+        payMethod: payMethodOf(job),
+        takenAt: now,
+      ),
     );
     state = [application, ...state];
 
@@ -507,6 +527,13 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
             dailyWage: contractDailyWage,
             employerName: job.employer.nickname,
             employerPhone: job.employerPhone,
+            payMethod: payMethodOf(job),
+            // 체결 당시 조건 스냅샷 — 공고가 마감돼도 내 일감 현황에서 계속 봅니다.
+            snapshot: JobConditionSnapshot.fromJob(
+              job,
+              payMethod: payMethodOf(job),
+              takenAt: DateTime.now(),
+            ),
           ),
         );
 
@@ -660,6 +687,47 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
           kind: AlertKind.paymentConfirm,
           title: '${site?.siteName ?? contract.trade} 입금 확인 완료',
           body: '${contract.workerName} 님이 ${_md(d)} 입금을 확인했습니다',
+          targetRoute: 'schedule',
+          actionLabel: '스케줄 보기',
+        );
+
+    return true;
+  }
+
+  /// 기술자 — **계약 한 건의 입금 확인 전부** (내 일감 현황의 [입금 확인]).
+  ///
+  /// 날짜별로 하나씩 누르지 않고, 아직 확인 안 된 정산 날(0품 제외)을 모두 채웁니다.
+  /// 작업 종료일 전에는 규칙상 누를 수 없으므로 [confirmable]로 막아 둡니다 (스펙 1.4).
+  bool confirmPaymentAll(String contractId, {DateTime? at}) {
+    final contract = byId(contractId);
+    if (contract == null) return false;
+    if (!contract.settlementOn(at ?? DateTime.now()).canConfirm) return false;
+    final unpaid = contract.unpaidDays;
+    if (unpaid.isEmpty) return false;
+
+    final now = at ?? DateTime.now();
+    state = [
+      for (final c in state)
+        c.id == contractId
+            ? c.copyWith(
+                paidConfirmedAt: <DateTime, DateTime>{
+                  ...c.paidConfirmedAt,
+                  for (final day in unpaid) day: now,
+                },
+              )
+            : c,
+    ];
+
+    final site = _siteOf(contract.siteId);
+    _ref
+        .read(notificationCenterProvider)
+        .emit(
+          id: 'payment-confirmed-all-$contractId-${now.millisecondsSinceEpoch}',
+          kind: AlertKind.paymentConfirm,
+          title:
+              '${site?.siteName ?? contract.trade} 입금 확인 완료',
+          body:
+              '${contract.workerName} 님이 ${unpaid.length}일치 입금을 확인했습니다',
           targetRoute: 'schedule',
           actionLabel: '스케줄 보기',
         );
