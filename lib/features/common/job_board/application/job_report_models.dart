@@ -23,6 +23,7 @@ class JobReport {
     required this.jobTitle,
     required this.reason,
     required this.reportedAt,
+    this.detail = '',
     this.status = JobReportStatus.received,
     this.handledAt,
   });
@@ -33,6 +34,9 @@ class JobReport {
 
   /// 신고 사유 — 허위 / 스팸 / 금전요구
   final String reason;
+
+  /// 상세 사유 — 신고자가 직접 적은 내용 (선택, 비어 있을 수 있음)
+  final String detail;
 
   final DateTime reportedAt;
   final JobReportStatus status;
@@ -46,6 +50,7 @@ class JobReport {
         jobId: jobId,
         jobTitle: jobTitle,
         reason: reason,
+        detail: detail,
         reportedAt: reportedAt,
         status: status ?? this.status,
         handledAt: handledAt ?? this.handledAt,

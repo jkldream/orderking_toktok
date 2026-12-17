@@ -104,8 +104,7 @@ class MyPage extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                '오더킹 사용 중 궁금한 점이나 불편한 점을 문의 이메일로 보내 주세요.\n'
-                '앱 안 문의 시스템은 v1에서 운영하지 않습니다.',
+                '오더킹 사용 중 궁금한 점이나 불편한 점을 아래 문의 이메일로 보내 주세요.',
                 style: textTheme.bodySmall,
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -314,7 +313,7 @@ class MyPage extends ConsumerWidget {
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(
-                  '오픈 이벤트 무료 이용 중 — 팀 기능 포함 v1 전원 무료',
+                  '오픈 이벤트 무료 이용 중 — 팀 기능 포함 전원 무료',
                   style: textTheme.bodySmall!.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -466,7 +465,7 @@ class MyPage extends ConsumerWidget {
           onTap: () => _confirmLogout(context, ref),
         ),
         const SizedBox(height: AppSpacing.md),
-        Center(child: Text('오더킹 0.1 · 데모 화면', style: textTheme.bodySmall)),
+        Center(child: Text('오더킹 0.1', style: textTheme.bodySmall)),
       ],
     );
   }
@@ -482,6 +481,8 @@ class MyPage extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     // 행 사이의 틈(AppSpacing.xs)까지 이 행의 터치 영역에 넣습니다.
     // (원격 브라우저에서 행 경계 바로 위를 눌러 빗나가던 것을 막습니다)
+    // 메뉴 이름과 설명을 위아래 두 줄로 둡니다 — 좁은 화면에서도 이름·설명이
+    // 잘리지 않게(전에는 한 줄에 몰아 넣어 설명이 말줄임으로 잘렸습니다).
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
@@ -491,39 +492,49 @@ class MyPage extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.xs),
           child: Ink(
-            height: 60,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
             decoration: BoxDecoration(
               color: AppColors.navySurface,
               borderRadius: AppRadii.borderMd,
               border: Border.all(color: AppColors.divider),
             ),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: AppSpacing.iconMd + 3,
-                  color: AppColors.textSecondary,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Text(label, style: textTheme.titleSmall),
-                const Spacer(),
-                Flexible(
-                  child: Text(
-                    detail,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: textTheme.bodySmall,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: AppSpacing.iconMd + 3,
+                    color: AppColors.textSecondary,
                   ),
-                ),
-                const SizedBox(width: AppSpacing.xxs),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: AppSpacing.iconMd,
-                  color: AppColors.textSecondary,
-                ),
-              ],
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(label, style: textTheme.titleSmall),
+                        const SizedBox(height: AppSpacing.hairline),
+                        Text(
+                          detail,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xxs),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: AppSpacing.iconMd,
+                    color: AppColors.textSecondary,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

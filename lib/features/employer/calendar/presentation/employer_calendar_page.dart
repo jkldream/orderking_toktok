@@ -42,6 +42,49 @@ class EmployerCalendarPage extends ConsumerWidget {
     ).showSnackBar(SnackBar(content: Text('삭제됨: $siteName')));
   }
 
+  /// 같은 이름의 현장이 이미 있을 때 한 번 더 묻는 경고창.
+  /// 그대로 추가하면 true. (없으면 묻지 않고 true)
+  Future<bool> _confirmDuplicateSite(
+    BuildContext context,
+    WidgetRef ref,
+    String name,
+  ) async {
+    if (!ref.read(employerSitesProvider).hasSiteNamed(name)) return true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('같은 이름의 현장이 있습니다'),
+        content: Text(
+          '"$name" 현장이 이미 등록되어 있습니다.\n'
+          '같은 이름으로 새 현장을 또 추가할까요?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            key: const Key('duplicate-site-add'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('그래도 추가'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  /// 달력 아래 간편 추가 — 중복 현장명이면 확인한 뒤 팔레트를 엽니다.
+  Future<void> _onQuickAdd(
+    BuildContext context,
+    WidgetRef ref,
+    String name,
+  ) async {
+    final proceed = await _confirmDuplicateSite(context, ref, name);
+    if (!proceed || !context.mounted) return;
+    ref.read(employerSitesProvider.notifier).beginNewSiteDraft(name);
+  }
+
   /// 빈 상태의 [현장 등록] — 이름 한 줄을 받아 현장을 만듭니다.
   /// (평소에는 달력 아래 간편 추가 줄로 바로 넣습니다)
   Future<void> _addSite(BuildContext context, WidgetRef ref) async {
@@ -52,6 +95,8 @@ class EmployerCalendarPage extends ConsumerWidget {
       builder: (context) => const SiteAddSheet(),
     );
     if (name == null || !context.mounted) return;
+    final proceed = await _confirmDuplicateSite(context, ref, name);
+    if (!proceed || !context.mounted) return;
     ref.read(employerSitesProvider.notifier).addSite(name);
     ScaffoldMessenger.of(
       context,
@@ -231,6 +276,13 @@ class EmployerCalendarPage extends ConsumerWidget {
     ref.read(employerSitesProvider.notifier).paintDayAdd(day);
   }
 
+  /// 이미 칠한 날에서 드래그를 시작하면 그 날들을 지웁니다.
+  void _onPaintErase(BuildContext context, WidgetRef ref, DateTime day) {
+    final session = ref.read(employerSitesProvider).processSession;
+    if (session != null && session.activeProcessName == null) return;
+    ref.read(employerSitesProvider.notifier).paintDayRemove(day);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(employerSitesProvider);
@@ -285,6 +337,9 @@ class EmployerCalendarPage extends ConsumerWidget {
                   onPaintDrag: session == null
                       ? null
                       : (day) => _onPaintDrag(context, ref, day),
+                  onPaintErase: session == null
+                      ? null
+                      : (day) => _onPaintErase(context, ref, day),
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -328,7 +383,9 @@ class EmployerCalendarPage extends ConsumerWidget {
                 )
               else ...[
                 if (!readOnly)
-                  SiteQuickAddBar(onAdd: notifier.beginNewSiteDraft),
+                  SiteQuickAddBar(
+                    onAdd: (name) => _onQuickAdd(context, ref, name),
+                  ),
                 const SizedBox(height: AppSpacing.md),
                 Padding(
                   padding: const EdgeInsets.symmetric(

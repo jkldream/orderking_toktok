@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:order_king/core/constants/app_colors.dart';
+import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 
 /// 중간 — 현장명 간편 추가
@@ -17,6 +19,7 @@ class SiteQuickAddBar extends StatefulWidget {
 
 class _SiteQuickAddBarState extends State<SiteQuickAddBar> {
   final _controller = TextEditingController();
+  String? _error;
 
   @override
   void dispose() {
@@ -27,56 +30,92 @@ class _SiteQuickAddBarState extends State<SiteQuickAddBar> {
   void _submit() {
     final name = _controller.text.trim();
     if (name.isEmpty) {
+      // 인라인 오류 + 스낵바를 함께 보여 빈 이름을 지나치지 않게 합니다.
+      setState(() => _error = '현장명을 입력해 주세요.');
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('현장명을 입력해 주세요.')));
       return;
     }
+    setState(() => _error = null);
     widget.onAdd(name);
     _controller.clear();
   }
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      child: SizedBox(
-        height: SiteQuickAddBar.controlHeight,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submit(),
-                // 핵심: 부모 SizedBox의 높이 제약을 완전히 흡수하도록 확장
-                expands: true,
-                maxLines: null,
-                textAlignVertical: TextAlignVertical.center,
-                decoration: const InputDecoration(
-                  hintText: '현장명 입력 후 추가',
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.n14,
-                    vertical: AppSpacing.zero,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: SiteQuickAddBar.controlHeight,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _submit(),
+                    onChanged: (_) {
+                      if (_error != null) setState(() => _error = null);
+                    },
+                    // 핵심: 부모 SizedBox의 높이 제약을 완전히 흡수하도록 확장
+                    expands: true,
+                    maxLines: null,
+                    textAlignVertical: TextAlignVertical.center,
+                    decoration: InputDecoration(
+                      hintText: '현장명 입력 후 추가',
+                      isDense: true,
+                      errorText: null,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.n14,
+                        vertical: AppSpacing.zero,
+                      ),
+                      enabledBorder: _error == null
+                          ? null
+                          : OutlineInputBorder(
+                              borderRadius: AppRadii.borderSm,
+                              borderSide: BorderSide(
+                                color: AppColors.error,
+                              ),
+                            ),
+                    ),
                   ),
                 ),
+                const SizedBox(width: AppSpacing.xs),
+                ElevatedButton(
+                  onPressed: _submit,
+                  style: ElevatedButton.styleFrom(
+                    // 버튼 역시 부모의 규격에 복종하도록 최소 사이즈 제약 제거
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.n20,
+                    ),
+                  ),
+                  child: const Text('추가'),
+                ),
+              ],
+            ),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(
+                top: AppSpacing.xxs,
+                left: AppSpacing.xxs,
+              ),
+              child: Text(
+                _error!,
+                key: const Key('quick-add-error'),
+                style: textTheme.labelSmall!.copyWith(color: AppColors.error),
               ),
             ),
-            const SizedBox(width: AppSpacing.xs),
-            ElevatedButton(
-              onPressed: _submit,
-              style: ElevatedButton.styleFrom(
-                // 버튼 역시 부모의 규격에 복종하도록 최소 사이즈 제약 제거
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.n20),
-              ),
-              child: const Text('추가'),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }

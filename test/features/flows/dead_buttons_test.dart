@@ -280,7 +280,7 @@ void main() {
 
       // 전에는 '준비 중' 글자만 있는 표시 전용 줄이었습니다.
       expect(find.text('새 구인 알림'), findsOneWidget);
-      expect(find.text('DB 연결 뒤에 실제로 발송됩니다'), findsOneWidget);
+      expect(find.text('꺼짐 · 알림을 받지 않습니다'), findsOneWidget);
       expect(find.text('준비 중'), findsNothing);
 
       await tapVisible(
@@ -288,7 +288,7 @@ void main() {
         find.byKey(const ValueKey<String>('job-alert-switch')),
       );
 
-      expect(find.text('켜짐 · DB 연결 뒤에 실제 발송이 시작됩니다'), findsOneWidget);
+      expect(find.text('켜짐 · 새 구인 공고 알림을 받습니다'), findsOneWidget);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool(okJobAlertKey), isTrue);
     });

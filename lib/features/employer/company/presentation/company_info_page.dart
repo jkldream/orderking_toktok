@@ -197,7 +197,7 @@ class _CompanyInfoPageState extends ConsumerState<CompanyInfoPage> {
           const SizedBox(height: AppSpacing.sm),
           Text(
             '* 사업자등록번호는 세금계산서를 받을 때만 필요합니다 (선택).\n'
-            '지금은 이 기기에만 저장되고, Supabase 연결 뒤 서버에 저장됩니다.',
+            '입력한 내용은 이 기기에 저장됩니다.',
             style: textTheme.bodySmall,
           ),
         ],

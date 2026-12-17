@@ -160,19 +160,52 @@ class JobRegistrationState {
 
   bool get canSubmit => missingLabels.isEmpty;
 
+  /// 등급별 일당 상한 — 만원 단위 1,000만원 (일당 10,000,000원)
+  static const maxDailyWageManwon = 1000;
+
+  static int _minutes(String hhmm) {
+    final parts = hhmm.split(':');
+    if (parts.length != 2) return -1;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return -1;
+    return h * 60 + m;
+  }
+
   /// 등록을 막고 있는 필수 항목 — 화면 아래 단추 옆에 그대로 보여 줍니다.
   /// (단추만 회색으로 두면 무엇을 채워야 하는지 알 수 없습니다)
+  ///
+  /// 스펙 1.1·2.1.4: 현장·공종·위치·인원·일당·근무 일정·근무 시간·
+  /// 지급 방식·구인자 이름·연락처까지 하나라도 비거나 잘못되면 막습니다.
   List<String> get missingLabels {
     final missing = <String>[];
     if (siteName.trim().isEmpty) missing.add('현장명');
     if (tradeName == null || tradeName!.isEmpty) missing.add('공종');
     if (region.isEmpty) missing.add('현장 위치');
     if (totalHeadcount <= 0) missing.add('모집 인원');
+    for (final slot in gradeSlots) {
+      if (slot.headcount <= 0) continue;
+      if (slot.dailyWageManwon <= 0) {
+        missing.add('${slot.skillLevel.label} 일당');
+      } else if (slot.dailyWageManwon > maxDailyWageManwon) {
+        missing.add('${slot.skillLevel.label} 일당(최대 1,000만원)');
+      }
+    }
     if (workStartDate == null || workEndDate == null) {
       missing.add('근무 일정');
     } else if (workEndDate!.isBefore(workStartDate!)) {
       missing.add('근무 일정(끝나는 날이 시작일보다 빠릅니다)');
+    } else if (workDays > 365) {
+      missing.add('근무 일정(365일 이내)');
     }
+    final startMin = _minutes(workStartTime);
+    final endMin = _minutes(workEndTime);
+    if (startMin < 0 || endMin < 0 || startMin >= endMin) {
+      missing.add('근무 시간(종료가 시작보다 늦어야 합니다)');
+    }
+    if (paymentMethods.isEmpty) missing.add('지급 방식');
+    if (employerName.trim().isEmpty) missing.add('구인자 이름');
+    if (employerPhone.trim().isEmpty) missing.add('구인자 연락처');
     if (descriptionHasPhone) missing.add('상세 설명의 전화번호');
     return missing;
   }
@@ -297,16 +330,20 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
       state = state.copyWith(recruitAsTeam: value);
 
   void setGradeHeadcount(SkillLevel level, int headcount) {
+    // 마릿수(인원)는 정수 0~99명만 허용합니다.
+    final safe = headcount.clamp(0, 99);
     state = state.copyWith(
-      gradeSlots: _updateSlot(level, (s) => s.copyWith(headcount: headcount)),
+      gradeSlots: _updateSlot(level, (s) => s.copyWith(headcount: safe)),
     );
   }
 
   void setGradeWageManwon(SkillLevel level, int manwon) {
+    // 일당은 만원 단위 0~1,000만원 밖이면 받지 않습니다.
+    final safe = manwon.clamp(0, JobRegistrationState.maxDailyWageManwon);
     state = state.copyWith(
       gradeSlots: _updateSlot(
         level,
-        (s) => s.copyWith(dailyWageManwon: manwon),
+        (s) => s.copyWith(dailyWageManwon: safe),
       ),
     );
   }

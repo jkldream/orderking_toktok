@@ -87,6 +87,8 @@ class _ProcessPalettePanelState extends ConsumerState<ProcessPalettePanel> {
               Expanded(
                 child: Text(
                   '${session.siteName} · 공종 팔레트',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: textTheme.titleSmall,
                 ),
               ),
@@ -494,16 +496,26 @@ class _ProcessAccordion extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.xxs),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SizedBox(
                         width: AppSpacing.xxl + AppSpacing.xs,
-                        child: Text('자재비', style: textTheme.labelMedium),
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.sm),
+                          child: Text('자재비', style: textTheme.labelMedium),
+                        ),
                       ),
                       Expanded(
                         child: _NumberField(
                           key: ValueKey('material-${draft.name}'),
                           suffix: '만원',
                           initial: (draft.materialCostWon / 10000).round(),
+                          min: SiteInputLimits.minMaterialCostWon ~/ 10000,
+                          max: SiteInputLimits.maxMaterialCostManwon,
+                          emptyMeansZero: true,
+                          emptyMessage: '자재비를 입력해 주세요.',
+                          rangeMessage:
+                              '자재비는 0 ~ 10억원(100,000만원)까지 입력할 수 있습니다.',
                           onChanged: (v) => onDetailChanged(
                             processName: draft.name,
                             materialCostWon: v * 10000,
@@ -551,20 +563,31 @@ class _GradeEditRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
             width: AppSpacing.xxl + AppSpacing.xs,
-            child: Text(label, style: textTheme.labelMedium),
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: Text(label, style: textTheme.labelMedium),
+            ),
           ),
           IconButton(
-            onPressed: headcount > 0 ? () => onHeadcount(headcount - 1) : null,
+            onPressed: headcount > SiteInputLimits.minHeadcount
+                ? () => onHeadcount(headcount - 1)
+                : null,
             icon: const Icon(Icons.remove_circle_outline, size: 20),
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
           ),
-          Text('$headcount명', style: textTheme.labelMedium),
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Text('$headcount명', style: textTheme.labelMedium),
+          ),
           IconButton(
-            onPressed: headcount < 99 ? () => onHeadcount(headcount + 1) : null,
+            onPressed: headcount < SiteInputLimits.maxHeadcount
+                ? () => onHeadcount(headcount + 1)
+                : null,
             icon: const Icon(Icons.add_circle_outline, size: 20),
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -575,6 +598,10 @@ class _GradeEditRow extends StatelessWidget {
               key: ValueKey('wage-$label-$headcount'),
               suffix: '만원',
               initial: wageManwon,
+              min: SiteInputLimits.minDailyWageManwon,
+              max: SiteInputLimits.maxDailyWageManwon,
+              emptyMessage: '$label 일당을 입력해 주세요.',
+              rangeMessage: '일당은 1만원 ~ 1,000만원까지 입력할 수 있습니다.',
               onChanged: onWage,
             ),
           ),
@@ -584,18 +611,30 @@ class _GradeEditRow extends StatelessWidget {
   }
 }
 
-/// 숫자 입력 — 자기 controller를 들고 있다가 바뀔 때만 알립니다.
+/// 숫자 입력 — 자기 controller를 들고 있다가 **유효한 값**일 때만 알립니다.
+///
+/// 빈값·0·음수·비정상 숫자는 인라인 오류를 보여 주고 모델 값을 바꾸지 않습니다.
 class _NumberField extends StatefulWidget {
   const _NumberField({
     super.key,
     required this.initial,
     required this.suffix,
     required this.onChanged,
+    required this.min,
+    required this.max,
+    required this.emptyMessage,
+    required this.rangeMessage,
+    this.emptyMeansZero = false,
   });
 
   final int initial;
   final String suffix;
   final ValueChanged<int> onChanged;
+  final int min;
+  final int max;
+  final String emptyMessage;
+  final String rangeMessage;
+  final bool emptyMeansZero;
 
   @override
   State<_NumberField> createState() => _NumberFieldState();
@@ -605,11 +644,36 @@ class _NumberFieldState extends State<_NumberField> {
   late final TextEditingController _controller = TextEditingController(
     text: widget.initial == 0 ? '' : '${widget.initial}',
   );
+  String? _error;
 
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  void _onChanged(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      if (widget.emptyMeansZero) {
+        setState(() => _error = null);
+        widget.onChanged(0);
+      } else {
+        setState(() => _error = widget.emptyMessage);
+      }
+      return;
+    }
+    final value = int.tryParse(trimmed);
+    if (value == null) {
+      setState(() => _error = '숫자만 입력해 주세요.');
+      return;
+    }
+    if (value < widget.min || value > widget.max) {
+      setState(() => _error = widget.rangeMessage);
+      return;
+    }
+    setState(() => _error = null);
+    widget.onChanged(value);
   }
 
   @override
@@ -622,12 +686,14 @@ class _NumberFieldState extends State<_NumberField> {
       decoration: InputDecoration(
         isDense: true,
         suffixText: widget.suffix,
+        errorText: _error,
+        errorMaxLines: 2,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.xs,
           vertical: AppSpacing.xxs,
         ),
       ),
-      onChanged: (text) => widget.onChanged(int.tryParse(text) ?? 0),
+      onChanged: _onChanged,
     );
   }
 }

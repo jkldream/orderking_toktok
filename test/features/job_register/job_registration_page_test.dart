@@ -101,6 +101,18 @@ void main() {
     await tester.tap(find.text('서울 강남'));
     await tester.pumpAndSettle();
 
+    // 지급 방식도 필수 — 고르기 전에는 안내가 보이고 단추가 잠긴다.
+    expect(find.textContaining('필수 항목을 채워 주세요'), findsOneWidget);
+    expect(find.textContaining('지급 방식'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('노무비 지급 방식'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('당일'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('구인 공고 등록하기'));
     await tester.pumpAndSettle();
 

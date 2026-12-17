@@ -61,12 +61,34 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
     );
   }
 
+  /// 제외 C는 일 보내기 대상에서 막습니다(스펙 1.8·2.3 대조).
+  bool _isExcluded(DirectoryContactMock contact) =>
+      contact.grade == DirectoryGrade.normal;
+
+  void _showExcludedNotice() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          '제외 C로 분류된 인맥에게는 일 보내기를 보낼 수 없습니다. '
+          '등급을 최우선 A·예비 B로 바꾸면 보낼 수 있습니다.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _openProposal(DirectoryContactMock contact) async {
+    // 상세 시트에서 등급을 바꿨을 수 있으므로 지금 장부의 최신 등급으로 판단합니다.
+    final fresh =
+        ref.read(employerDirectoryProvider).byId(contact.workerId) ?? contact;
+    if (_isExcluded(fresh)) {
+      _showExcludedNotice();
+      return;
+    }
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _DirectProposalSheet(contact: contact),
+      builder: (_) => _DirectProposalSheet(contact: fresh),
     );
   }
 
@@ -169,7 +191,9 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                   label: trade,
                   selected: _tradeFilter == trade,
                   color: AppColors.gold,
-                  onTap: () => setState(() => _tradeFilter = trade),
+                  onTap: () => setState(
+                    () => _tradeFilter = _tradeFilter == trade ? null : trade,
+                  ),
                 ),
             ],
           ),
@@ -196,7 +220,9 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                       '${all.where((c) => c.grade == grade).length}',
                   selected: _gradeFilter == grade,
                   color: _gradeColor(grade),
-                  onTap: () => setState(() => _gradeFilter = grade),
+                  onTap: () => setState(
+                    () => _gradeFilter = _gradeFilter == grade ? null : grade,
+                  ),
                 ),
             ],
           ),
@@ -435,7 +461,8 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                       height: AppSpacing.xxl - AppSpacing.xs,
                       child: ElevatedButton.icon(
                         key: Key('contact-propose-${c.workerId}'),
-                        onPressed: () => _openProposal(c),
+                        // 제외 C — 일 보내기 버튼을 끄고 이유를 바로 아래에 적습니다.
+                        onPressed: _isExcluded(c) ? null : () => _openProposal(c),
                         style: ElevatedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.xxs,
@@ -452,6 +479,14 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                   ),
                 ],
               ),
+              if (_isExcluded(c)) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  '제외 C 인맥입니다 · 일 보내기를 보낼 수 없습니다(등급을 A·B로 바꾸면 가능)',
+                  key: Key('contact-excluded-note-${c.workerId}'),
+                  style: textTheme.labelSmall!.copyWith(color: AppColors.error),
+                ),
+              ],
             ],
           ),
         ),
@@ -687,6 +722,18 @@ class _ContactDetailSheetState extends ConsumerState<_ContactDetailSheet> {
                     ],
                   ),
                 ),
+            if (contact.grade == DirectoryGrade.normal) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '제외 C로 분류된 인맥에게는 일 보내기를 보낼 수 없습니다. '
+                '최우선 A·예비 B로 바꾸면 보낼 수 있습니다.',
+                key: const Key('contact-detail-excluded-note'),
+                style: textTheme.labelSmall!.copyWith(
+                  color: AppColors.error,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.md),
             Row(
               children: [
@@ -706,10 +753,13 @@ class _ContactDetailSheetState extends ConsumerState<_ContactDetailSheet> {
                     height: AppSpacing.xxl,
                     child: ElevatedButton.icon(
                       key: const Key('contact-detail-propose'),
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        widget.onPropose();
-                      },
+                      // 제외 C — 등급을 바꾸기 전에는 일 보내기를 막습니다.
+                      onPressed: contact.grade == DirectoryGrade.normal
+                          ? null
+                          : () {
+                              Navigator.of(context).pop();
+                              widget.onPropose();
+                            },
                       icon: const Icon(Icons.send_rounded, size: 16),
                       label: const Text('일 보내기'),
                     ),

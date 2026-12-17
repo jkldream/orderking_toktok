@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
@@ -47,14 +48,33 @@ class _ApplicantManagementPageState
   bool _selecting = false;
   final Set<String> _selected = <String>{};
 
+  /// 전화 버튼 — `tel:` 로 다이얼을 열고, 열 수 없는 환경(웹·테스트 등)에서는
+  /// 전화번호를 클립보드에 복사해 스낵바로 안내합니다.
   Future<void> _dial(String phone) async {
-    final digits = phone.replaceAll(RegExp('[^0-9+]'), '');
-    if (digits.isEmpty) return;
-    try {
-      await launchUrl(Uri(scheme: 'tel', path: digits));
-    } catch (_) {
-      // 걸 수 없는 환경(웹 미리보기 등)에서는 아무 일도 하지 않습니다.
+    final display = phone.trim();
+    final digits = display.replaceAll(RegExp('[^0-9+]'), '');
+    final messenger = ScaffoldMessenger.of(context);
+    if (digits.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('전화번호가 없습니다.')),
+      );
+      return;
     }
+    var launched = false;
+    try {
+      launched = await launchUrl(Uri(scheme: 'tel', path: digits));
+    } catch (_) {
+      launched = false;
+    }
+    if (launched) return;
+    if (!mounted) return;
+    // 클립보드 응답을 기다리지 않고 바로 안내합니다(웹·테스트에서 응답이 없을 수 있음).
+    Clipboard.setData(ClipboardData(text: display)).catchError((Object _) {});
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('전화 앱을 열 수 없어 번호를 복사했습니다 · $display'),
+      ),
+    );
   }
 
   void _hire(JobApplication application) {

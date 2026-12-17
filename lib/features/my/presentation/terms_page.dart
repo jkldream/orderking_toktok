@@ -47,9 +47,8 @@ class TermsPage extends ConsumerWidget {
             lines: const [
               '오더킹은 인테리어 업체(소장·팀장)와 기술자를 연결하는 무료 구인구직 '
                   '매칭 플랫폼입니다.',
-              'v1은 팀 기능을 포함해 전원 무료(오픈 이벤트 무료 이용 중)입니다. 화면에 '
-                  '결제 동선을 두지 않습니다.',
-              '별점·리뷰·랭킹·칭호는 v1에서 제공하지 않으며, 업체와 기술자의 평판은 '
+              '팀 기능을 포함해 전원 무료(오픈 이벤트 무료 이용 중)입니다.',
+              '별점·리뷰·랭킹·칭호는 제공하지 않으며, 업체와 기술자의 평판은 '
                   '자동 기록되는 사실 숫자(닉네임 덩어리)로만 표시합니다.',
               '정산은 당사자끼리 직접 해결합니다. 앱은 계약·정산 기록을 남기는 '
                   '도구이며 정산 분쟁에 개입하지 않습니다.',
@@ -100,8 +99,7 @@ class TermsPage extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
-                  '동의 기록은 세무 내보내기 화면에서 처음 동의할 때 남습니다. '
-                  '(DB 연결 시 user_terms_agreements에 저장)',
+                  '동의 기록은 세무 내보내기 화면에서 처음 동의할 때 남습니다.',
                   style: textTheme.labelSmall!.copyWith(
                     color: AppColors.textTertiary,
                   ),

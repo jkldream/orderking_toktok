@@ -41,8 +41,8 @@ class StartPage extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                '카카오 로그인은 DB 연결 뒤에 열립니다.\n'
-                '지금은 [먼저 둘러보기]로 데모 데이터를 볼 수 있습니다.',
+                '카카오 로그인은 준비 중입니다.\n'
+                '지금은 [먼저 둘러보기]로 앱을 먼저 둘러볼 수 있습니다.',
                 style: textTheme.bodyMedium,
               ),
               const SizedBox(height: AppSpacing.md),
@@ -172,8 +172,8 @@ class StartPage extends ConsumerWidget {
                             ),
                             const SizedBox(height: AppSpacing.md),
                             Text(
-                              '지금은 둘러보기로 데모 데이터를 볼 수 있습니다.\n'
-                              '로그인은 DB 연결 뒤에 열립니다.',
+                              '지금은 둘러보기로 앱을 먼저 둘러볼 수 있습니다.\n'
+                              '로그인은 준비 중입니다.',
                               textAlign: TextAlign.center,
                               style: textTheme.bodySmall!.copyWith(
                                 color: AppColors.textTertiary,

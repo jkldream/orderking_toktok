@@ -152,10 +152,18 @@ void main() {
         tester.element(find.byType(JobRegistrationPage)),
       );
 
-      // 필수 항목(현장 위치)을 채웁니다.
+      // 필수 항목(현장 위치·지급 방식)을 채웁니다.
       await tester.tap(find.text('우편번호 찾기'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('서울 강남').last);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('노무비 지급 방식'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('당일'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('구인 공고 등록하기'));
@@ -773,7 +781,9 @@ void main() {
       await tester.tap(find.text('추가'));
       await tester.pumpAndSettle();
 
-      expect(find.text('현장명을 입력해 주세요.'), findsOneWidget);
+      // 인라인 오류 + 스낵바를 함께 보여 줍니다.
+      expect(find.text('현장명을 입력해 주세요.'), findsWidgets);
+      expect(find.byKey(const Key('quick-add-error')), findsOneWidget);
       expect(container.read(employerSitesProvider).processSession, isNull);
     });
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:order_king/core/constants/app_colors.dart';
+import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/phone_guard.dart';
@@ -630,16 +631,40 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       if (summary.$5.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            bottom: AppSpacing.xxs,
+                        Container(
+                          key: const Key('register-missing-list'),
+                          margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.xs,
                           ),
-                          child: Text(
-                            '등록하려면: ${summary.$5.join(' · ')}',
-                            textAlign: TextAlign.center,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: AppColors.warning,
+                          decoration: BoxDecoration(
+                            color: AppColors.warning.withValues(alpha: 0.12),
+                            borderRadius: AppRadii.borderSm,
+                            border: Border.all(
+                              color: AppColors.warning.withValues(alpha: 0.6),
                             ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.error_outline_rounded,
+                                size: AppSpacing.iconMd,
+                                color: AppColors.warning,
+                              ),
+                              const SizedBox(width: AppSpacing.xxs),
+                              Expanded(
+                                child: Text(
+                                  '필수 항목을 채워 주세요: '
+                                  '${summary.$5.join(' · ')}',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: AppColors.warning,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ElevatedButton(

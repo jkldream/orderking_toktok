@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -92,7 +93,12 @@ class _SiteDispatchPageState extends ConsumerState<SiteDispatchPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('인력배치', style: textTheme.titleLarge),
-                        Text(site.siteName, style: textTheme.bodySmall),
+                        Text(
+                          site.siteName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall,
+                        ),
                       ],
                     ),
                   ),
@@ -203,6 +209,8 @@ class _ProcessDispatchPanel extends ConsumerWidget {
                 '${process.startDate.month}/${process.startDate.day}'
                 ' ~ ${process.endDate.month}/${process.endDate.day}'
                 ' · ${process.days}일',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: textTheme.titleSmall,
               ),
               const SizedBox(height: AppSpacing.hairline),
@@ -697,6 +705,12 @@ class _PoomAdjustSheetState extends ConsumerState<_PoomAdjustSheet> {
   bool _allDays = false;
   PoomReason _reason = PoomReason.other;
 
+  /// [저장]을 누르기 전까지의 편집값 — 날짜 key → 품수.
+  ///
+  /// 칩을 누르는 동안에는 이 초안만 바뀌고 장부(poomLedgerProvider)는 그대로입니다.
+  /// [저장]에서만 장부에 반영하고, [취소]하면 아무것도 바뀌지 않습니다.
+  final Map<int, double> _pending = {};
+
   List<DateTime> get _days {
     final days = <DateTime>[];
     final c = widget.contract;
@@ -712,19 +726,27 @@ class _PoomAdjustSheetState extends ConsumerState<_PoomAdjustSheet> {
     return days;
   }
 
+  /// 저장된 장부 값 위에 저장 전 초안을 얹은 값.
+  double _valueFor(PoomLedgerNotifier ledger, DateTime day) =>
+      _pending[poomDayKey(day)] ?? ledger.poomFor(widget.contract, day);
+
+  double _previewTotalPoom(PoomLedgerNotifier ledger) =>
+      _days.fold<double>(0, (sum, d) => sum + _valueFor(ledger, d));
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    // 상태를 watch해야 칩을 누른 직후 선택 표시와 미리보기가 다시 그려진다.
-    // (notifier만 watch하면 값이 바뀌어도 다시 그리지 않습니다)
+    // 상태를 watch해야 장부가 바뀐 뒤 선택 표시와 미리보기가 다시 그려진다.
     ref.watch(poomLedgerProvider);
     final ledger = ref.read(poomLedgerProvider.notifier);
     final current = _allDays
         ? _commonAllDaysPoom(ledger)
-        : ledger.poomFor(widget.contract, _selectedDay);
+        : _valueFor(ledger, _selectedDay);
+    final previewPoom = _previewTotalPoom(ledger);
+    final previewWage = (previewPoom * widget.contract.dailyWage).round();
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           AppSpacing.md,
           0,
@@ -775,9 +797,9 @@ class _PoomAdjustSheetState extends ConsumerState<_PoomAdjustSheet> {
                   itemBuilder: (context, index) {
                     final day = _days[index];
                     final key = poomDayKey(day);
-                    final changed = ledger
-                        .changedDaysOf(widget.contract.id)
-                        .contains(key);
+                    final changed =
+                        ledger.changedDaysOf(widget.contract.id).contains(key) ||
+                        _pending.containsKey(key);
                     final selected = day == _selectedDay;
                     return ChoiceChip(
                       label: Text(
@@ -799,16 +821,19 @@ class _PoomAdjustSheetState extends ConsumerState<_PoomAdjustSheet> {
                         ? '전 기간에 적용할 품수를 고르세요'
                         : '전 기간 품수: ${current.toStringAsFixed(1)}품')
                   : '${_selectedDay.month}/${_selectedDay.day} 품수: '
-                        '${current?.toStringAsFixed(1)}품',
+                        '${current!.toStringAsFixed(1)}품',
               style: textTheme.labelMedium,
             ),
             const SizedBox(height: AppSpacing.hairline),
             Text(
-              '합계 ${ledger.totalPoom(widget.contract).toStringAsFixed(1)}품'
+              '합계 ${previewPoom.toStringAsFixed(1)}품'
               ' · '
-              '${MoneyFormat.won(ledger.totalWage(widget.contract))}',
+              '${MoneyFormat.won(previewWage)}'
+              '${_pending.isEmpty ? '' : ' · 저장 전'}',
               style: textTheme.labelSmall!.copyWith(
-                color: AppColors.textSecondary,
+                color: _pending.isEmpty
+                    ? AppColors.textSecondary
+                    : AppColors.gold,
               ),
             ),
             const SizedBox(height: AppSpacing.xxs),
@@ -821,7 +846,7 @@ class _PoomAdjustSheetState extends ConsumerState<_PoomAdjustSheet> {
                     label: Text(value.toStringAsFixed(value % 1 == 0 ? 0 : 1)),
                     selected: current == value,
                     visualDensity: VisualDensity.compact,
-                    onSelected: (_) => _apply(value),
+                    onSelected: (_) => _pick(value),
                   ),
               ],
             ),
@@ -848,6 +873,33 @@ class _PoomAdjustSheetState extends ConsumerState<_PoomAdjustSheet> {
                 color: AppColors.textTertiary,
               ),
             ),
+            if (_pending.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                '저장을 누르면 ${_pending.length}일의 품수가 반영됩니다.',
+                style: textTheme.labelSmall!.copyWith(color: AppColors.gold),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    key: const Key('poom-sheet-cancel'),
+                    onPressed: _cancel,
+                    child: const Text('취소'),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: ElevatedButton(
+                    key: const Key('poom-sheet-save'),
+                    onPressed: _save,
+                    child: const Text('저장'),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -858,37 +910,65 @@ class _PoomAdjustSheetState extends ConsumerState<_PoomAdjustSheet> {
   double? _commonAllDaysPoom(PoomLedgerNotifier ledger) {
     final days = _days;
     if (days.isEmpty) return null;
-    final first = ledger.poomFor(widget.contract, days.first);
+    final first = _valueFor(ledger, days.first);
     for (final day in days.skip(1)) {
-      if (ledger.poomFor(widget.contract, day) != first) return null;
+      if (_valueFor(ledger, day) != first) return null;
     }
     return first;
   }
 
-  void _apply(double value) {
+  /// 칩 선택 — 장부가 아니라 초안만 바꿉니다(저장 전 미리보기).
+  void _pick(double value) {
     final ledger = ref.read(poomLedgerProvider.notifier);
-    final beforeLogCount = ref.read(poomLedgerProvider).logs.length;
-    if (_allDays) {
-      ledger.setAll(contract: widget.contract, value: value, reason: _reason);
-    } else {
+    setState(() {
+      if (_allDays) {
+        for (final day in _days) {
+          final key = poomDayKey(day);
+          if (ledger.poomFor(widget.contract, day) == value) {
+            _pending.remove(key);
+          } else {
+            _pending[key] = value;
+          }
+        }
+      } else {
+        final key = poomDayKey(_selectedDay);
+        if (ledger.poomFor(widget.contract, _selectedDay) == value) {
+          _pending.remove(key);
+        } else {
+          _pending[key] = value;
+        }
+      }
+    });
+  }
+
+  /// [취소] — 초안을 버리고 닫습니다. 장부는 바뀌지 않습니다.
+  void _cancel() {
+    Navigator.of(context).pop();
+  }
+
+  /// [저장] — 초안을 장부(exception_log)에 반영하고 닫습니다.
+  void _save() {
+    final messenger = ScaffoldMessenger.of(context);
+    final ledger = ref.read(poomLedgerProvider.notifier);
+    if (_pending.isEmpty) {
+      Navigator.of(context).pop();
+      messenger.showSnackBar(const SnackBar(content: Text('바뀐 품수가 없습니다.')));
+      return;
+    }
+    final entries = _pending.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    for (final entry in entries) {
       ledger.setDay(
         contract: widget.contract,
-        day: _selectedDay,
-        value: value,
+        day: poomDayFromKey(entry.key),
+        value: entry.value,
         reason: _reason,
       );
     }
     final latest = ref.read(poomLedgerProvider).logs;
-    if (latest.length == beforeLogCount) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('이미 ${value.toStringAsFixed(1)}품입니다.')),
-        );
-      }
-      return;
-    }
+    Navigator.of(context).pop();
     if (latest.isEmpty) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
         content: Text(
           '${latest.first.workerName} · '
@@ -925,6 +1005,8 @@ class _ProcessCostSheetState extends State<_ProcessCostSheet> {
     text: '${(widget.process.materialCostWon / 10000).round()}',
   );
 
+  final Map<String, String?> _errors = {};
+
   @override
   void dispose() {
     _senior.dispose();
@@ -934,8 +1016,59 @@ class _ProcessCostSheetState extends State<_ProcessCostSheet> {
     super.dispose();
   }
 
-  int _won(TextEditingController c) =>
-      (int.tryParse(c.text.trim()) ?? 0) * 10000;
+  /// 만원 입력값 검증 — 오류 문구를 돌려줍니다(정상이면 null).
+  String? _validateWage(TextEditingController c) {
+    final text = c.text.trim();
+    if (text.isEmpty) return '일당을 입력해 주세요.';
+    final value = int.tryParse(text);
+    if (value == null) return '숫자만 입력해 주세요.';
+    if (value < SiteInputLimits.minDailyWageManwon) {
+      return '일당은 1만원 이상이어야 합니다.';
+    }
+    if (value > SiteInputLimits.maxDailyWageManwon) {
+      return '일당은 최대 1,000만원까지 입력할 수 있습니다.';
+    }
+    return null;
+  }
+
+  String? _validateMaterial(TextEditingController c) {
+    final text = c.text.trim();
+    if (text.isEmpty) return null; // 빈칸은 0원
+    final value = int.tryParse(text);
+    if (value == null) return '숫자만 입력해 주세요.';
+    if (value < 0) return '0원 이상이어야 합니다.';
+    if (value > SiteInputLimits.maxMaterialCostManwon) {
+      return '자재비는 최대 10억원(100,000만원)까지 입력할 수 있습니다.';
+    }
+    return null;
+  }
+
+  void _submit() {
+    final next = <String, String?>{
+      'senior': _validateWage(_senior),
+      'mid': _validateWage(_mid),
+      'junior': _validateWage(_junior),
+      'material': _validateMaterial(_material),
+    };
+    setState(() {
+      _errors
+        ..clear()
+        ..addAll(next);
+    });
+    if (next.values.any((e) => e != null)) return;
+    int won(TextEditingController c, {bool zeroWhenEmpty = false}) {
+      final v = int.tryParse(c.text.trim());
+      if (v == null) return zeroWhenEmpty ? 0 : widget.process.seniorWageWon;
+      return v * 10000;
+    }
+
+    Navigator.pop(context, [
+      won(_senior),
+      won(_mid),
+      won(_junior),
+      won(_material, zeroWhenEmpty: true),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -962,18 +1095,34 @@ class _ProcessCostSheetState extends State<_ProcessCostSheet> {
               style: textTheme.bodySmall,
             ),
             const SizedBox(height: AppSpacing.sm),
-            _CostField(label: '기공 일당', controller: _senior),
-            _CostField(label: '준공 일당', controller: _mid),
-            _CostField(label: '초공 일당', controller: _junior),
-            _CostField(label: '자재비', controller: _material),
+            _CostField(
+              label: '기공 일당',
+              controller: _senior,
+              errorText: _errors['senior'],
+              onChanged: () => _clearError('senior'),
+            ),
+            _CostField(
+              label: '준공 일당',
+              controller: _mid,
+              errorText: _errors['mid'],
+              onChanged: () => _clearError('mid'),
+            ),
+            _CostField(
+              label: '초공 일당',
+              controller: _junior,
+              errorText: _errors['junior'],
+              onChanged: () => _clearError('junior'),
+            ),
+            _CostField(
+              label: '자재비',
+              controller: _material,
+              errorText: _errors['material'],
+              onChanged: () => _clearError('material'),
+            ),
             const SizedBox(height: AppSpacing.md),
             ElevatedButton(
-              onPressed: () => Navigator.pop(context, [
-                _won(_senior),
-                _won(_mid),
-                _won(_junior),
-                _won(_material),
-              ]),
+              key: const Key('process-cost-save'),
+              onPressed: _submit,
               child: const Text('저장'),
             ),
           ],
@@ -981,13 +1130,25 @@ class _ProcessCostSheetState extends State<_ProcessCostSheet> {
       ),
     );
   }
+
+  void _clearError(String key) {
+    if (!_errors.containsKey(key) || _errors[key] == null) return;
+    setState(() => _errors[key] = null);
+  }
 }
 
 class _CostField extends StatelessWidget {
-  const _CostField({required this.label, required this.controller});
+  const _CostField({
+    required this.label,
+    required this.controller,
+    this.errorText,
+    this.onChanged,
+  });
 
   final String label;
   final TextEditingController controller;
+  final String? errorText;
+  final VoidCallback? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -996,11 +1157,15 @@ class _CostField extends StatelessWidget {
       child: TextField(
         controller: controller,
         keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         textAlign: TextAlign.end,
+        onChanged: (_) => onChanged?.call(),
         decoration: InputDecoration(
           isDense: true,
           labelText: label,
           suffixText: '만원',
+          errorText: errorText,
+          errorMaxLines: 2,
         ),
       ),
     );

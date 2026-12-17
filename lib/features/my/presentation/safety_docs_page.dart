@@ -84,7 +84,7 @@ class _SafetyDocsPageState extends State<SafetyDocsPage> {
           const SizedBox(height: AppSpacing.xxs),
           Text(
             '기초안전교육 이수 여부와 보유 자격을 체크·텍스트로만 표시합니다. '
-            '서류 이미지 업로드 칸은 v1에서 두지 않습니다.',
+            '서류 이미지는 앱에 올리지 않습니다.',
             style: textTheme.bodySmall,
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -130,8 +130,8 @@ class _SafetyDocsPageState extends State<SafetyDocsPage> {
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            '* 안전 고지: v1에서는 기본 안전 고지 문구만 표시합니다. 사고·보험 기록 '
-            '기능은 두지 않습니다.',
+            '* 안전 고지: 작업 전 현장 안전 수칙을 꼭 확인하세요. '
+            '사고·보험 기록 기능은 제공하지 않습니다.',
             style: textTheme.bodySmall,
           ),
         ],

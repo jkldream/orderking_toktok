@@ -79,36 +79,22 @@ class JobBoardPage extends ConsumerWidget {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// `⋯ > 신고` — 사유를 고른 뒤 확인 다이얼로그에서 [신고 접수]를 눌러야
-  /// 실제로 접수됩니다. 메뉴 선택 한 번으로 바로 접수되지 않습니다.
+  /// `⋯ > 신고` — 사유 3종 중 고르고 상세 사유를 적은 뒤 확인 다이얼로그에서
+  /// [신고 접수]를 눌러야 실제로 접수됩니다. 메뉴 선택 한 번으로 바로 접수되지 않습니다.
   Future<void> _confirmReport(
     BuildContext context,
     WidgetRef ref,
     JobPostingMock job,
     String reason,
   ) async {
-    final ok = await showDialog<bool>(
+    final result = await showDialog<({String reason, String detail})>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('신고 접수'),
-        content: Text(
-          '${job.siteName} 공고를\n'
-          '「$reason」 사유로 신고할까요?\n'
-          '신고 내용은 운영자에게 전달됩니다.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('신고 접수'),
-          ),
-        ],
+      builder: (_) => _ReportDialog(
+        jobTitle: job.siteName,
+        initialReason: reason,
       ),
     );
-    if (ok != true || !context.mounted) return;
+    if (result == null || !context.mounted) return;
     final now = DateTime.now();
     ref
         .read(jobReportsProvider.notifier)
@@ -117,13 +103,14 @@ class JobBoardPage extends ConsumerWidget {
             id: 'report-${now.microsecondsSinceEpoch}',
             jobId: job.id,
             jobTitle: job.siteName,
-            reason: reason,
+            reason: result.reason,
+            detail: result.detail,
             reportedAt: now,
           ),
         );
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('신고가 접수되었습니다 · $reason')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('신고가 접수되었습니다 · ${result.reason}')),
+    );
   }
 
   @override
@@ -274,6 +261,90 @@ class JobBoardPage extends ConsumerWidget {
       icon: Icons.post_add_rounded,
       actionLabel: '구인글 쓰기',
       onAction: () => context.push('/jobs/register'),
+    );
+  }
+}
+
+/// 신고 접수 다이얼로그 — 사유 3종 선택 + 상세 사유 입력란(TextField).
+class _ReportDialog extends StatefulWidget {
+  const _ReportDialog({required this.jobTitle, required this.initialReason});
+
+  final String jobTitle;
+  final String initialReason;
+
+  static const reasons = ['허위 공고', '스팸 공고', '금전요구'];
+
+  @override
+  State<_ReportDialog> createState() => _ReportDialogState();
+}
+
+class _ReportDialogState extends State<_ReportDialog> {
+  late String _reason = widget.initialReason;
+  final _detailController = TextEditingController();
+
+  @override
+  void dispose() {
+    _detailController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return AlertDialog(
+      title: const Text('신고 접수'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${widget.jobTitle} 공고를 신고합니다.\n'
+              '사유를 고르고 상세 내용을 적어 주세요. 신고 내용은 운영자에게 전달됩니다.',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xxs,
+              children: [
+                for (final reason in _ReportDialog.reasons)
+                  ChoiceChip(
+                    key: Key('report-reason-$reason'),
+                    label: Text(reason),
+                    selected: _reason == reason,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setState(() => _reason = reason),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              key: const Key('report-detail-field'),
+              controller: _detailController,
+              maxLines: 3,
+              maxLength: 200,
+              decoration: const InputDecoration(
+                labelText: '상세 사유 (선택)',
+                hintText: '예) 공고와 다른 현장이거나 연락이 되지 않습니다',
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('취소'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop((
+            reason: _reason,
+            detail: _detailController.text.trim(),
+          )),
+          child: const Text('신고 접수'),
+        ),
+      ],
     );
   }
 }

@@ -10,6 +10,34 @@ int _dayKey(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
 DateTime _fromKey(int key) =>
     DateTime(key ~/ 10000, (key % 10000) ~/ 100, key % 100);
 
+/// 상세 설정 입력값의 허용 범위 — 빈값·0·음수·비정상 숫자를 막는 한 곳.
+///
+/// 화면(만원 단위)과 모델(원 단위)이 같은 기준을 쓰도록 여기서만 정합니다.
+abstract final class SiteInputLimits {
+  SiteInputLimits._();
+
+  /// 등급별 필요 인원 — 정수 0~99명
+  static const minHeadcount = 0;
+  static const maxHeadcount = 99;
+
+  /// 예상 일당 — 1만원 ~ 1,000만원 (만원 입력칸은 1 ~ 1,000)
+  static const minDailyWageWon = 10000;
+  static const maxDailyWageWon = 10000000;
+  static const minDailyWageManwon = 1;
+  static const maxDailyWageManwon = 1000;
+
+  /// 자재비 — 0원 ~ 10억원 (만원 입력칸은 0 ~ 100,000)
+  static const minMaterialCostWon = 0;
+  static const maxMaterialCostWon = 1000000000;
+  static const maxMaterialCostManwon = 100000;
+
+  static bool isValidDailyWage(int won) =>
+      won >= minDailyWageWon && won <= maxDailyWageWon;
+
+  static bool isValidMaterialCost(int won) =>
+      won >= minMaterialCostWon && won <= maxMaterialCostWon;
+}
+
 /// 공종 스케줄 편집 중 임시 칠하기 상태
 class ProcessScheduleSession {
   const ProcessScheduleSession({
@@ -182,6 +210,14 @@ class EmployerSitesState {
   final ProcessScheduleSession? processSession;
 
   bool get isProcessScheduleMode => processSession != null;
+
+  /// 같은 이름의 현장이 이미 있는지 — 중복 현장명 경고에 씁니다.
+  /// (앞뒤 공백을 뺀 이름끼리 비교합니다)
+  bool hasSiteNamed(String name) {
+    final target = name.trim();
+    if (target.isEmpty) return false;
+    return sites.any((s) => s.siteName.trim() == target);
+  }
 
   List<EmployerSiteMock> get sitesOnSelectedDay =>
       sites.where((s) => s.coversDay(selectedDate)).toList();
@@ -453,31 +489,23 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     }
 
     final span = end.difference(start).inDays + 1;
-    final site = EmployerSiteMock(
-      id: 'site-${DateTime.now().millisecondsSinceEpoch}',
-      siteName: session.siteName,
-      startDate: start,
-      endDate: end,
-      rainbowIndex: _nextSiteColorIndex(monthSites),
-      processes: processes,
-      progressPercent: 0,
-      elapsedDays: 0,
-      remainingDays: span,
-      activeTrade: processes.isEmpty ? '' : processes.first.name,
-      seniorPlanned: painted.fold(0, (a, d) => a + d.seniorHeadcount),
-      midPlanned: painted.fold(0, (a, d) => a + d.midHeadcount),
-      juniorPlanned: painted.fold(0, (a, d) => a + d.juniorHeadcount),
-      seniorManDaysPlanned: painted.fold(
-        0,
-        (a, d) => a + d.seniorHeadcount * d.days,
+    // 예산·품수·공종별 노무비를 모두 공종 목록 하나에서 계산해
+    // 팔레트 시뮬레이션 숫자와 현장 카드 숫자가 같은 식으로 나옵니다.
+    final site = _withProcessTotals(
+      EmployerSiteMock(
+        id: 'site-${DateTime.now().millisecondsSinceEpoch}',
+        siteName: session.siteName,
+        startDate: start,
+        endDate: end,
+        rainbowIndex: _nextSiteColorIndex(monthSites),
+        processes: processes,
+        progressPercent: 0,
+        elapsedDays: 0,
+        remainingDays: span,
+        activeTrade: processes.isEmpty ? '' : processes.first.name,
+        lifecycleBadge: '🚧 공종진행',
       ),
-      midManDaysPlanned: painted.fold(0, (a, d) => a + d.midHeadcount * d.days),
-      juniorManDaysPlanned: painted.fold(
-        0,
-        (a, d) => a + d.juniorHeadcount * d.days,
-      ),
-      budgetWon: session.totalCostWon,
-      lifecycleBadge: '🚧 공종진행',
+      processes,
     );
 
     state = state.copyWith(
@@ -491,6 +519,19 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
   }
 
   /// 상세 설정 — 등급별 인원(정수)·예상 일당·자재비 (스펙 2.1.1)
+  int _safeHeadcount(int? value, int fallback) =>
+      value == null ? fallback : value.clamp(SiteInputLimits.minHeadcount, SiteInputLimits.maxHeadcount);
+
+  int _safeWage(int? value, int fallback) =>
+      value != null && SiteInputLimits.isValidDailyWage(value) ? value : fallback;
+
+  int _safeMaterialCost(int? value, int fallback) =>
+      value != null && SiteInputLimits.isValidMaterialCost(value) ? value : fallback;
+
+  /// 상세 설정 — 등급별 인원(정수)·예상 일당·자재비 (스펙 2.1.1)
+  ///
+  /// 인원은 0~99 정수로, 일당은 1만원~1,000만원, 자재비는 0~10억원으로
+  /// 범위를 벗어난 값은 받지 않습니다(기존 값을 유지).
   void updateDraftDetail({
     required String processName,
     int? senior,
@@ -505,16 +546,28 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     final draft = session?.drafts[processName];
     if (session == null || draft == null) return;
 
-    final drafts = Map<String, ProcessPaintDraft>.from(session.drafts);
-    drafts[processName] = draft.copyWith(
-      seniorHeadcount: senior,
-      midHeadcount: mid,
-      juniorHeadcount: junior,
-      seniorWageWon: seniorWageWon,
-      midWageWon: midWageWon,
-      juniorWageWon: juniorWageWon,
-      materialCostWon: materialCostWon,
+    final next = draft.copyWith(
+      seniorHeadcount: _safeHeadcount(senior, draft.seniorHeadcount),
+      midHeadcount: _safeHeadcount(mid, draft.midHeadcount),
+      juniorHeadcount: _safeHeadcount(junior, draft.juniorHeadcount),
+      seniorWageWon: _safeWage(seniorWageWon, draft.seniorWageWon),
+      midWageWon: _safeWage(midWageWon, draft.midWageWon),
+      juniorWageWon: _safeWage(juniorWageWon, draft.juniorWageWon),
+      materialCostWon: _safeMaterialCost(materialCostWon, draft.materialCostWon),
     );
+    // 바뀐 것이 없으면 상태를 새로 만들지 않습니다.
+    if (next.seniorHeadcount == draft.seniorHeadcount &&
+        next.midHeadcount == draft.midHeadcount &&
+        next.juniorHeadcount == draft.juniorHeadcount &&
+        next.seniorWageWon == draft.seniorWageWon &&
+        next.midWageWon == draft.midWageWon &&
+        next.juniorWageWon == draft.juniorWageWon &&
+        next.materialCostWon == draft.materialCostWon) {
+      return;
+    }
+
+    final drafts = Map<String, ProcessPaintDraft>.from(session.drafts);
+    drafts[processName] = next;
     state = state.copyWith(processSession: session.copyWith(drafts: drafts));
   }
 
@@ -701,7 +754,32 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     );
   }
 
-  /// 드래그 칠하기 — 토글이 아니라 추가만
+  /// 드래그 지우기 — 이미 칠한 날을 드래그로 지웁니다(없으면 아무 일도 없음).
+  void paintDayRemove(DateTime day) {
+    final session = state.processSession;
+    final active = session?.activeProcessName;
+    if (session == null || active == null) return;
+
+    final draft = session.drafts[active];
+    if (draft == null) return;
+
+    final d = _dateOnly(day);
+    final key = _dayKey(d);
+    if (!draft.dayKeys.contains(key)) return;
+
+    final nextKeys = Set<int>.from(draft.dayKeys)..remove(key);
+    final drafts = Map<String, ProcessPaintDraft>.from(session.drafts);
+    drafts[active] = draft.copyWith(
+      dayKeys: nextKeys,
+      clearPlannedDaysOverride: true,
+    );
+    state = state.copyWith(
+      processSession: session.copyWith(drafts: drafts),
+      selectedDate: d,
+    );
+  }
+
+  /// 드래그 칠하기 — 추가만 (지우기는 [paintDayRemove])
   void paintDayAdd(DateTime day) {
     final session = state.processSession;
     final active = session?.activeProcessName;
@@ -809,6 +887,30 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
       midManDays += p.midHeadcount * p.days;
       juniorManDays += p.juniorHeadcount * p.days;
     }
+    // 공종별 인건비 목록과 비중 Top 3 — 현장 카드의 노무비 숫자도
+    // 시뮬레이션과 같은 공종 값에서 다시 계산해 어긋나지 않게 합니다.
+    final byTrade = <String, int>{};
+    for (final p in processes) {
+      byTrade[p.name] = (byTrade[p.name] ?? 0) + p.laborCostWon;
+    }
+    final laborCosts = byTrade.entries
+        .where((e) => e.value > 0)
+        .map((e) => (trade: e.key, won: e.value))
+        .toList()
+      ..sort((a, b) => b.won.compareTo(a.won));
+    final totalLabor = laborCosts.fold<int>(0, (a, e) => a + e.won);
+    final shares = totalLabor <= 0
+        ? const <({String trade, int percent})>[]
+        : laborCosts
+              .take(3)
+              .map(
+                (e) => (
+                  trade: e.trade,
+                  percent: ((e.won / totalLabor) * 100).floor(),
+                ),
+              )
+              .toList();
+
     return site.copyWith(
       processes: processes,
       budgetWon: budget,
@@ -818,6 +920,8 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
       seniorManDaysPlanned: seniorManDays,
       midManDaysPlanned: midManDays,
       juniorManDaysPlanned: juniorManDays,
+      laborCostsByTrade: laborCosts,
+      topTradeShares: shares,
     );
   }
 
@@ -879,10 +983,13 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
         final processes = site.processes.map((p) {
           if (p.id != processId) return p;
           return p.copyWith(
-            seniorWageWon: seniorWageWon,
-            midWageWon: midWageWon,
-            juniorWageWon: juniorWageWon,
-            materialCostWon: materialCostWon,
+            seniorWageWon: _safeWage(seniorWageWon, p.seniorWageWon),
+            midWageWon: _safeWage(midWageWon, p.midWageWon),
+            juniorWageWon: _safeWage(juniorWageWon, p.juniorWageWon),
+            materialCostWon: _safeMaterialCost(
+              materialCostWon,
+              p.materialCostWon,
+            ),
           );
         }).toList();
         return _withProcessTotals(site, processes);
@@ -903,9 +1010,9 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
         final processes = site.processes.map((p) {
           if (p.id != processId) return p;
           return p.copyWith(
-            seniorHeadcount: senior,
-            midHeadcount: mid,
-            juniorHeadcount: junior,
+            seniorHeadcount: _safeHeadcount(senior, p.seniorHeadcount),
+            midHeadcount: _safeHeadcount(mid, p.midHeadcount),
+            juniorHeadcount: _safeHeadcount(junior, p.juniorHeadcount),
           );
         }).toList();
         return _withProcessTotals(site, processes);

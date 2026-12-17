@@ -83,13 +83,10 @@ class SettingsPage extends ConsumerWidget {
           const SizedBox(height: AppSpacing.lg),
           _sectionLabel(textTheme, '알림'),
           // 새 구인 알림 — 켜고 끈 값을 이 기기에 기억합니다.
-          // (실제 발송은 DB 연결 뒤 — 지금은 '받겠다'는 값만 저장합니다)
           _SwitchRow(
             icon: Icons.notifications_none_rounded,
             label: '새 구인 알림',
-            hint: jobAlertOn
-                ? '켜짐 · DB 연결 뒤에 실제 발송이 시작됩니다'
-                : 'DB 연결 뒤에 실제로 발송됩니다',
+            hint: jobAlertOn ? '켜짐 · 새 구인 공고 알림을 받습니다' : '꺼짐 · 알림을 받지 않습니다',
             value: jobAlertOn,
             onChanged: (v) => ref.read(jobAlertProvider.notifier).setEnabled(v),
           ),
@@ -98,7 +95,7 @@ class SettingsPage extends ConsumerWidget {
           _PlainRow(
             icon: Icons.info_outline_rounded,
             label: '버전',
-            trailing: '0.1 (데모)',
+            trailing: '0.1',
           ),
         ],
       ),

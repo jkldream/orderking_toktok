@@ -30,12 +30,17 @@ void main() {
     expect(notifier.state.estimatedTotalWon, 25 * 10000 * 2 * notifier.state.workDays);
   });
 
-  test('canSubmit은 필수값·PhoneGuard를 검사한다', () {
+  test('canSubmit은 필수값·지급 방식·일당·PhoneGuard를 검사한다', () {
     expect(notifier.state.canSubmit, isFalse);
 
     notifier.setSiteName('테스트 현장');
     notifier.setTrade('목공');
     notifier.setAddress(region: '서울 강남', addressDetail: '상세주소');
+    // 지급 방식이 비어 있으면 아직 등록할 수 없습니다.
+    expect(notifier.state.missingLabels, contains('지급 방식'));
+    expect(notifier.state.canSubmit, isFalse);
+
+    notifier.selectPayment('당일');
     expect(notifier.state.canSubmit, isTrue);
 
     notifier.setDescription('연락 01012345678');

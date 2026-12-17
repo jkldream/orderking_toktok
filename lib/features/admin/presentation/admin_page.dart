@@ -1117,6 +1117,14 @@ class AdminReportsTab extends ConsumerWidget {
                 '사유 ${report.reason} · 접수 ${_dateFormat.format(report.reportedAt)}',
                 style: textTheme.bodySmall,
               ),
+              if (report.detail.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.hairline),
+                Text(
+                  '상세 ${report.detail}',
+                  key: Key('admin-report-detail-${report.id}'),
+                  style: textTheme.bodySmall,
+                ),
+              ],
               if (report.handledAt != null) ...[
                 const SizedBox(height: AppSpacing.hairline),
                 Text(

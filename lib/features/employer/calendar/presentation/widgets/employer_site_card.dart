@@ -177,7 +177,14 @@ class EmployerSiteCard extends ConsumerWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(site.siteName, style: textTheme.titleSmall),
+                      child: Text(
+                        site.siteName,
+                        // 긴 현장명은 두 줄까지 줄바꿈하고 그 뒤는 말줄임 —
+                        // 옆의 수정 아이콘·배지를 밀어내거나 잘리지 않게 합니다.
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleSmall,
+                      ),
                     ),
                     GestureDetector(
                       onTap: readOnly ? null : () => _openEditSheet(context),

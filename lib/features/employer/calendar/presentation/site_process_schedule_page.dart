@@ -160,6 +160,8 @@ class _SiteProcessSchedulePageState
                             Text('공종 스케줄', style: textTheme.titleLarge),
                             Text(
                               site?.siteName ?? session?.siteName ?? '',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: textTheme.bodySmall,
                             ),
                           ],
@@ -198,6 +200,7 @@ class _SiteProcessSchedulePageState
                             onSelectDate: notifier.selectDate,
                             onShiftMonth: notifier.shiftMonth,
                             onPaintDrag: notifier.paintDayAdd,
+                            onPaintErase: notifier.paintDayRemove,
                             onOutsidePaintTap: notifier.clearActiveProcess,
                           ),
                         ),

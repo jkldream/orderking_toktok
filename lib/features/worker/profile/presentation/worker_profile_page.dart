@@ -222,7 +222,7 @@ class _WorkerProfilePageState extends ConsumerState<WorkerProfilePage> {
           const SizedBox(height: AppSpacing.sm),
           Text(
             '* 이름과 전화번호는 필수입니다. 나머지는 채울수록 지원이 잘 붙습니다.\n'
-            '지금은 이 기기에만 저장되고, Supabase 연결 뒤 서버에 저장됩니다.',
+            '입력한 내용은 이 기기에 저장됩니다.',
             style: textTheme.bodySmall,
           ),
         ],
