@@ -33,11 +33,7 @@ class TeamJobsSection extends ConsumerWidget {
     );
     if (placedMembers == null || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '팀원 $placedMembers명 배치를 확정했습니다 · 팀원에게 알림을 보냈습니다',
-        ),
-      ),
+      SnackBar(content: Text('팀원 $placedMembers명 배치를 확정했습니다 · 팀원에게 알림을 보냈습니다')),
     );
   }
 
@@ -243,16 +239,18 @@ class TeamJobsSection extends ConsumerWidget {
           for (final c in placedContracts.take(3)) ...[
             Text(
               '${c.siteName} · 팀장 $teamLeader · ${c.headcount}명',
-              style: textTheme.bodySmall!.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: textTheme.bodySmall!.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: AppSpacing.xxs),
             Wrap(
               spacing: AppSpacing.xxs,
               runSpacing: AppSpacing.xxs,
               children: [
-                for (final entry in _memberDates(calendar, c.id, memberById).entries)
+                for (final entry in _memberDates(
+                  calendar,
+                  c.id,
+                  memberById,
+                ).entries)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.xs,
@@ -300,10 +298,7 @@ class TeamJobsSection extends ConsumerWidget {
     for (final entry in datesByMember.entries) {
       final m = memberById[entry.key]!;
       final days = entry.value.toList()..sort();
-      final label = days
-          .map((d) => '${d.month}/${d.day}')
-          .take(3)
-          .join(', ');
+      final label = days.map((d) => '${d.month}/${d.day}').take(3).join(', ');
       final more = days.length > 3 ? ' 외 ${days.length - 3}일' : '';
       out['${m.name} · ${m.techTier.isEmpty ? m.trade : m.techTier}'] =
           '$label$more';
@@ -319,7 +314,8 @@ class _TeamPlacementSheet extends ConsumerStatefulWidget {
   final TeamJob job;
 
   @override
-  ConsumerState<_TeamPlacementSheet> createState() => _TeamPlacementSheetState();
+  ConsumerState<_TeamPlacementSheet> createState() =>
+      _TeamPlacementSheetState();
 }
 
 class _TeamPlacementSheetState extends ConsumerState<_TeamPlacementSheet> {
@@ -437,31 +433,28 @@ class _TeamPlacementSheetState extends ConsumerState<_TeamPlacementSheet> {
       key: Key('place-day-$dayNum'),
       onTap: () => _toggleDay(day),
       behavior: HitTestBehavior.opaque,
-      child: AspectRatio(
-        aspectRatio: 0.78,
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.n3),
-          decoration: BoxDecoration(
-            color: AppColors.navySurface,
-            borderRadius: AppRadii.borderSm,
-            border: Border.all(color: AppColors.divider),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('$dayNum', style: textTheme.labelSmall),
-              const SizedBox(height: AppSpacing.hairline),
-              for (final c in colors.take(3))
-                Container(
-                  height: AppSpacing.n5,
-                  margin: const EdgeInsets.only(bottom: AppSpacing.hairline),
-                  decoration: BoxDecoration(
-                    color: SiteColorPalette.at(c),
-                    borderRadius: AppRadii.borderPill,
-                  ),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.n3),
+        decoration: BoxDecoration(
+          color: AppColors.navySurface,
+          borderRadius: AppRadii.borderSm,
+          border: Border.all(color: AppColors.divider),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('$dayNum', style: textTheme.labelSmall),
+            const SizedBox(height: AppSpacing.hairline),
+            for (final c in colors.take(3))
+              Container(
+                height: AppSpacing.n5,
+                margin: const EdgeInsets.only(bottom: AppSpacing.hairline),
+                decoration: BoxDecoration(
+                  color: SiteColorPalette.at(c),
+                  borderRadius: AppRadii.borderPill,
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
@@ -543,8 +536,9 @@ class _TeamPlacementSheetState extends ConsumerState<_TeamPlacementSheet> {
                       ),
                       decoration: BoxDecoration(
                         color: _selectedMemberId == m.id
-                            ? SiteColorPalette.at(m.memberColorIndex)
-                                  .withValues(alpha: 0.28)
+                            ? SiteColorPalette.at(
+                                m.memberColorIndex,
+                              ).withValues(alpha: 0.28)
                             : AppColors.chipBackground,
                         borderRadius: AppRadii.borderPill,
                         border: Border.all(
@@ -615,25 +609,28 @@ class _TeamPlacementSheetState extends ConsumerState<_TeamPlacementSheet> {
               children: [
                 for (var week = 0; week * 7 < cellCount; week++) ...[
                   if (week > 0) const SizedBox(height: AppSpacing.n3),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (var col = 0; col < 7; col++)
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.hairline,
-                            ),
-                            child: _dayCell(
-                              index: week * 7 + col,
-                              startOffset: startOffset,
-                              daysInMonth: daysInMonth,
-                              memberById: memberById,
-                              textTheme: textTheme,
+                  SizedBox(
+                    height: AppSpacing.xxl + AppSpacing.xxs,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var col = 0; col < 7; col++)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.hairline,
+                              ),
+                              child: _dayCell(
+                                index: week * 7 + col,
+                                startOffset: startOffset,
+                                daysInMonth: daysInMonth,
+                                memberById: memberById,
+                                textTheme: textTheme,
+                              ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ],

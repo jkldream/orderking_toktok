@@ -89,11 +89,7 @@ class _TeamMonthCalendarSectionState
                   spacing: AppSpacing.xs,
                   runSpacing: AppSpacing.xs,
                   children: [
-                    for (
-                      var i = 0;
-                      i < SiteColorPalette.paletteLength;
-                      i++
-                    )
+                    for (var i = 0; i < SiteColorPalette.paletteLength; i++)
                       GestureDetector(
                         key: Key('team-color-option-$i'),
                         onTap: () => Navigator.of(sheetContext).pop(i),
@@ -141,21 +137,17 @@ class _TeamMonthCalendarSectionState
           memberId: member.id,
           kind: TeamActivityKind.color,
         );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${member.name} 님의 달력 색상을 바꿨습니다.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('${member.name} 님의 달력 색상을 바꿨습니다.')));
   }
 
   Future<void> _openReplacement(TeamAssignment assignment) async {
     final team = ref.read(teamSettlementProvider);
-    final teamName = (String id) => team
-        .where((m) => m.id == id)
-        .map((m) => m.name)
-        .firstOrNull;
+    final teamName = (String id) =>
+        team.where((m) => m.id == id).map((m) => m.name).firstOrNull;
     final fromName = assignment.isMercenary
-        ? (assignment.mercenaryName.isEmpty
-              ? '용병'
-              : assignment.mercenaryName)
+        ? (assignment.mercenaryName.isEmpty ? '용병' : assignment.mercenaryName)
         : (teamName(assignment.memberId) ?? '팀원');
     final assigned = ref
         .read(teamCalendarProvider.notifier)
@@ -210,10 +202,14 @@ class _TeamMonthCalendarSectionState
                       key: Key('team-replace-member-${m.id}'),
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
-                        backgroundColor: SiteColorPalette.at(m.memberColorIndex),
+                        backgroundColor: SiteColorPalette.at(
+                          m.memberColorIndex,
+                        ),
                         radius: AppSpacing.sm,
                       ),
-                      title: Text('${m.name} · ${m.techTier.isEmpty ? m.trade : m.techTier}'),
+                      title: Text(
+                        '${m.name} · ${m.techTier.isEmpty ? m.trade : m.techTier}',
+                      ),
                       subtitle: Text('그날 배정 없음'),
                       trailing: const Text('교체'),
                       onTap: () => Navigator.of(sheetContext).pop('m:${m.id}'),
@@ -229,8 +225,7 @@ class _TeamMonthCalendarSectionState
                   title: const Text('용병(일반 구인)으로 교체'),
                   subtitle: const Text('별도 기능 없이 팀장이 일반 구인 공고를 올려 충원합니다'),
                   trailing: const Text('교체'),
-                  onTap: () =>
-                      Navigator.of(sheetContext).pop('mercenary'),
+                  onTap: () => Navigator.of(sheetContext).pop('mercenary'),
                 ),
               ],
             ),
@@ -277,9 +272,7 @@ class _TeamMonthCalendarSectionState
           kind: TeamActivityKind.replacement,
         );
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$fromName → $toLabel 교체 · 업체에 알렸습니다'),
-      ),
+      SnackBar(content: Text('$fromName → $toLabel 교체 · 업체에 알렸습니다')),
     );
   }
 
@@ -370,28 +363,31 @@ class _TeamMonthCalendarSectionState
           children: [
             for (var week = 0; week * 7 < cellCount; week++) ...[
               if (week > 0) const SizedBox(height: AppSpacing.n3),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var col = 0; col < 7; col++)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.hairline,
-                        ),
-                        child: _dayCell(
-                          context,
-                          index: week * 7 + col,
-                          startOffset: startOffset,
-                          daysInMonth: daysInMonth,
-                          calendar: calendar,
-                          memberById: memberById,
-                          hiddenIds: hiddenIds,
-                          textTheme: textTheme,
+              SizedBox(
+                height: AppSpacing.xxl + AppSpacing.xxs,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var col = 0; col < 7; col++)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.hairline,
+                          ),
+                          child: _dayCell(
+                            context,
+                            index: week * 7 + col,
+                            startOffset: startOffset,
+                            daysInMonth: daysInMonth,
+                            calendar: calendar,
+                            memberById: memberById,
+                            hiddenIds: hiddenIds,
+                            textTheme: textTheme,
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ],
           ],
@@ -406,8 +402,7 @@ class _TeamMonthCalendarSectionState
               hidden: hiddenIds.contains(m.id),
             )
         else
-          for (final c in calendar.contracts)
-            _siteRow(context, c),
+          for (final c in calendar.contracts) _siteRow(context, c),
         const SizedBox(height: AppSpacing.xs),
         Text(
           _byMember
@@ -451,9 +446,7 @@ class _TeamMonthCalendarSectionState
     final textTheme = Theme.of(context).textTheme;
     final onDay = calendar.assignmentsOn(_selectedDay!);
     if (onDay.isEmpty) {
-      return [
-        Text('이 날은 배정된 팀원이 없습니다.', style: textTheme.bodySmall),
-      ];
+      return [Text('이 날은 배정된 팀원이 없습니다.', style: textTheme.bodySmall)];
     }
     return [
       for (final a in onDay)
@@ -556,41 +549,38 @@ class _TeamMonthCalendarSectionState
       key: Key('team-cal-day-$dayNum'),
       onTap: () => _selectDay(day),
       behavior: HitTestBehavior.opaque,
-      child: AspectRatio(
-        aspectRatio: 0.78,
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.n3),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.goldSoft : AppColors.navySurface,
-            borderRadius: AppRadii.borderSm,
-            border: Border.all(
-              color: selected ? AppColors.gold : AppColors.divider,
-            ),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.n3),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.goldSoft : AppColors.navySurface,
+          borderRadius: AppRadii.borderSm,
+          border: Border.all(
+            color: selected ? AppColors.gold : AppColors.divider,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '$dayNum',
-                style: textTheme.labelSmall!.copyWith(
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                  color: day.weekday == DateTime.sunday
-                      ? AppColors.error
-                      : AppColors.textPrimary,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '$dayNum',
+              style: textTheme.labelSmall!.copyWith(
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                color: day.weekday == DateTime.sunday
+                    ? AppColors.error
+                    : AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.hairline),
+            for (final c in colors.take(3))
+              Container(
+                height: AppSpacing.n5,
+                margin: const EdgeInsets.only(bottom: AppSpacing.hairline),
+                decoration: BoxDecoration(
+                  color: SiteColorPalette.at(c),
+                  borderRadius: AppRadii.borderPill,
                 ),
               ),
-              const SizedBox(height: AppSpacing.hairline),
-              for (final c in colors.take(3))
-                Container(
-                  height: AppSpacing.n5,
-                  margin: const EdgeInsets.only(bottom: AppSpacing.hairline),
-                  decoration: BoxDecoration(
-                    color: SiteColorPalette.at(c),
-                    borderRadius: AppRadii.borderPill,
-                  ),
-                ),
-            ],
-          ),
+          ],
         ),
       ),
     );
@@ -640,14 +630,18 @@ class _TeamMonthCalendarSectionState
                   child: Text(
                     '${m.name} · ${m.techTier.isEmpty ? m.trade : m.techTier}',
                     style: textTheme.titleSmall!.copyWith(
-                      color: hidden ? AppColors.textTertiary : AppColors.textPrimary,
+                      color: hidden
+                          ? AppColors.textTertiary
+                          : AppColors.textPrimary,
                     ),
                   ),
                 ),
                 Text(
                   hidden ? '숨김' : '이번 달 $dayCount일',
                   style: textTheme.labelSmall!.copyWith(
-                    color: hidden ? AppColors.textTertiary : AppColors.textSecondary,
+                    color: hidden
+                        ? AppColors.textTertiary
+                        : AppColors.textSecondary,
                   ),
                 ),
               ],
