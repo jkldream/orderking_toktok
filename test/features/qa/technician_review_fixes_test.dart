@@ -463,19 +463,14 @@ void main() {
   });
 
   // ── 3.5-2 모드 설명 문구 ────────────────────────────────────────
+  // 2026-12-18 팀장 직접 검수 39: 업체 모드 My의 모드 전환 행은 없앴습니다.
+  // 기술자 모드 My에는 그대로 남아 있고, 업체↔기술자 전환은 상단 스위처로 합니다.
   group('3.5-2 모드 설명 문구', () {
-    testWidgets('지금 모드와 전환 대상을 함께 적는다', (tester) async {
+    testWidgets('업체 My에는 전환 행이 없고, 기술자 My에는 지금 모드와 대상을 함께 적는다', (tester) async {
       await pumpApp(tester);
       await tester.tap(navLabel('My'));
       await tester.pumpAndSettle();
-      await tester.dragUntilVisible(
-        find.byKey(const Key('my-mode-switch')),
-        find.byKey(const Key('my-scroll')),
-        const Offset(0, -200),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('기술자 모드로 전환'), findsOneWidget);
-      expect(find.text('지금 업체 4탭 · 누르면 기술자 5탭'), findsOneWidget);
+      expect(find.byKey(const Key('my-mode-switch')), findsNothing);
 
       await switchMode(tester, '기술자');
       await tester.tap(navLabel('My'));

@@ -82,7 +82,9 @@ class JobRegistrationState {
     this.employerName = '',
     this.employerPhone = '',
     this.parkingAvailable,
-    this.mealProvided,
+    // 2026-12-18 팀장 직접 검수 28: 식사 제공 선택 옵션을 없애고 **무조건 제공**.
+    this.mealProvided = true,
+    this.isPrivate = false,
     this.latitude,
     this.longitude,
     this.siteId = '',
@@ -108,7 +110,12 @@ class JobRegistrationState {
 
   /// 현장 안내 (스펙 1.1 — 선택 입력, 별도 집합 장소 칸 없음)
   final bool? parkingAvailable;
-  final bool? mealProvided;
+
+  /// 식사 제공 — 선택 옵션 없이 **항상 제공**(검수 28).
+  final bool mealProvided;
+
+  /// 공개 / 비공개 선택 (검수 34) — 비공개는 인맥에게 바로 보내는 공고입니다.
+  final bool isPrivate;
 
   /// 주소와 함께 저장하는 좌표 (스펙 2.1.4)
   final double? latitude;
@@ -249,6 +256,7 @@ class JobRegistrationState {
     String? employerPhone,
     bool? parkingAvailable,
     bool? mealProvided,
+    bool? isPrivate,
     double? latitude,
     double? longitude,
     String? siteId,
@@ -274,6 +282,7 @@ class JobRegistrationState {
       employerPhone: employerPhone ?? this.employerPhone,
       parkingAvailable: parkingAvailable ?? this.parkingAvailable,
       mealProvided: mealProvided ?? this.mealProvided,
+      isPrivate: isPrivate ?? this.isPrivate,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       siteId: siteId ?? this.siteId,
@@ -332,9 +341,36 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
   void setParking(bool? value) =>
       state = state.copyWith(parkingAvailable: value);
 
-  void setMeal(bool? value) => state = state.copyWith(mealProvided: value);
+  /// 식사 제공은 항상 켜져 있습니다 (검수 28 — 끄는 옵션 없음).
+  void setMeal(bool value) => state = state.copyWith(mealProvided: value);
+
+  /// 공개 / 비공개 (검수 34)
+  void setPrivate(bool value) => state = state.copyWith(isPrivate: value);
 
   void setTrade(String trade) => state = state.copyWith(tradeName: trade);
+
+  /// 현장 목록에서 고른 현장 — 이름·위치·기간을 그 현장 값으로 채웁니다.
+  /// (2026-12-18 팀장 직접 검수 26·27)
+  void applySite({
+    required String siteId,
+    required String siteName,
+    required String region,
+    required String addressDetail,
+    required DateTime startDate,
+    required DateTime endDate,
+  }) {
+    state = state.copyWith(
+      siteId: siteId,
+      siteName: siteName,
+      region: region,
+      addressDetail: addressDetail,
+      workStartDate: startDate,
+      workEndDate: endDate,
+    );
+  }
+
+  /// 새 현장으로 돌리기 — 현장 연결만 끊고 입력한 현장명은 그대로 둡니다.
+  void useNewSite() => state = state.copyWith(siteId: '', addressDetail: '');
 
   void setRecruitAsTeam(bool value) =>
       state = state.copyWith(recruitAsTeam: value);
@@ -457,7 +493,8 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
       supportCount: 0,
       siteId: state.siteId,
       parkingAvailable: state.parkingAvailable,
-      mealProvided: state.mealProvided,
+      mealProvided: true,
+      isPrivate: state.isPrivate,
       latitude: state.latitude,
       longitude: state.longitude,
     );

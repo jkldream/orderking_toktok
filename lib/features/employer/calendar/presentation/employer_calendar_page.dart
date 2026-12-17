@@ -14,7 +14,6 @@ import 'package:order_king/features/employer/calendar/presentation/widgets/site_
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
-import 'package:order_king/features/employer/job_register/application/job_registration_notifier.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
@@ -181,6 +180,9 @@ class EmployerCalendarPage extends ConsumerWidget {
       '${day.day.toString().padLeft(2, '0')}';
 
   /// 팔레트 [완료] — 새 현장은 첫날~마지막 날로 확정, 기존 현장은 공종 스케줄 저장.
+  ///
+  /// 저장한 뒤에는 **인력배치 페이지**로 넘어갑니다 — 인원 설정·시뮬레이션·
+  /// 구인공고는 그 화면에서 합니다 (2026-12-18 팀장 직접 검수 5·6).
   void _completePalette(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(employerSitesProvider.notifier);
     final session = ref.read(employerSitesProvider).processSession;
@@ -194,74 +196,37 @@ class EmployerCalendarPage extends ConsumerWidget {
       return;
     }
 
+    String? siteId;
     if (session.isNewSite) {
       final site = notifier.finishNewSiteDraft();
+      siteId = site?.id;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             site == null
                 ? '현장을 만들지 못했습니다.'
                 : '${site.siteName} · ${site.startDate.month}/${site.startDate.day}'
-                      '~${site.endDate.month}/${site.endDate.day} 공사 기간으로 확정했습니다.',
+                      '~${site.endDate.month}/${site.endDate.day} 공사 기간으로 확정했습니다.\n'
+                      '이어서 인력배치에서 인원·시뮬레이션·구인공고를 정하세요.',
           ),
         ),
       );
     } else {
       notifier.saveProcessSchedule();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('공종 스케줄이 확정되었습니다.')));
-    }
-  }
-
-  /// 시뮬레이션 → [구인공고] — 인원·일당을 그대로 넘겨 등록 폼을 엽니다.
-  void _openJobPost(BuildContext context, WidgetRef ref) {
-    final notifier = ref.read(employerSitesProvider.notifier);
-    final session = ref.read(employerSitesProvider).processSession;
-    if (session == null) return;
-
-    if (session.isNewSite && session.paintedDrafts.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('달력에서 날짜를 먼저 칠해 주세요.')));
-      return;
-    }
-
-    // 공고로 넘기기 전에도 같은 필수값을 봅니다 (인원이 비면 공고도 올릴 수 없습니다).
-    final blocking = session.blockingLabels;
-    if (blocking.isNotEmpty) {
+      siteId = session.siteId;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('상세 설정을 채워 주세요: ${blocking.join(' · ')}'),
+        const SnackBar(
+          content: Text('공종 스케줄이 확정되었습니다 · 인력배치에서 인원을 정하세요.'),
         ),
       );
-      return;
     }
 
-    EmployerSiteMock? site;
-    if (session.isNewSite) {
-      site = notifier.finishNewSiteDraft();
-    } else {
-      notifier.saveProcessSchedule();
-      site = ref.read(employerSitesProvider).siteById(session.siteId);
+    // 저장한 현장의 인력배치 화면으로 — 인원 설정·시뮬레이션·구인공고는 거기서.
+    if (siteId != null && siteId.isNotEmpty) {
+      if (GoRouter.maybeOf(context) != null) {
+        context.push('/order/schedule/dispatch/$siteId');
+      }
     }
-    if (site == null) return;
-
-    final process = site.processes.isEmpty ? null : site.processes.first;
-    ref.read(jobRegistrationPrefillProvider.notifier).state = JobPrefillData(
-      siteId: site.id,
-      siteName: site.siteName,
-      trade: process?.name ?? site.activeTrade,
-      startDate: site.startDate,
-      endDate: site.endDate,
-      senior: process?.seniorHeadcount ?? 0,
-      mid: process?.midHeadcount ?? 0,
-      junior: process?.juniorHeadcount ?? 0,
-      seniorWageWon: process?.seniorWageWon ?? 250000,
-      midWageWon: process?.midWageWon ?? 200000,
-      juniorWageWon: process?.juniorWageWon ?? 150000,
-    );
-    context.push('/jobs/register');
   }
 
   /// 팔레트 [취소] — 작성한 내용이 있으면 확인창을 거쳐 취소합니다.
@@ -412,26 +377,6 @@ class EmployerCalendarPage extends ConsumerWidget {
                 ProcessPalettePanel(
                   session: session,
                   onSelectTrade: notifier.selectProcessToPaint,
-                  onDetailChanged:
-                      ({
-                        required processName,
-                        senior,
-                        mid,
-                        junior,
-                        seniorWageWon,
-                        midWageWon,
-                        juniorWageWon,
-                        materialCostWon,
-                      }) => notifier.updateDraftDetail(
-                        processName: processName,
-                        senior: senior,
-                        mid: mid,
-                        junior: junior,
-                        seniorWageWon: seniorWageWon,
-                        midWageWon: midWageWon,
-                        juniorWageWon: juniorWageWon,
-                        materialCostWon: materialCostWon,
-                      ),
                   onApplyPreset: notifier.applyPresetTrades,
                   onSavePreset: (name) {
                     final trades = session.paintedDrafts
@@ -443,7 +388,6 @@ class EmployerCalendarPage extends ConsumerWidget {
                   },
                   onComplete: () => _completePalette(context, ref),
                   onCancel: () => _onCancelPalette(context, ref),
-                  onOpenJobPost: () => _openJobPost(context, ref),
                 )
               else ...[
                 if (!readOnly)

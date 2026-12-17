@@ -29,8 +29,8 @@ class _CompanyInfoPageState extends ConsumerState<CompanyInfoPage> {
   late final TextEditingController _phoneController;
   String? _phoneError;
 
-  late String _sido;
-  late String _sigungu;
+  /// 활동 지역 — 최대 5곳 (2026-12-18 팀장 직접 검수 37·38)
+  late List<ActivityRegion> _regions;
 
   @override
   void initState() {
@@ -40,8 +40,9 @@ class _CompanyInfoPageState extends ConsumerState<CompanyInfoPage> {
     _bizController = TextEditingController(text: company.bizNumber);
     _managerController = TextEditingController(text: company.managerName);
     _phoneController = TextEditingController(text: company.phone);
-    _sido = company.sido;
-    _sigungu = company.sigungu;
+    _regions = company.regions.isEmpty
+        ? <ActivityRegion>[(sido: '', sigungu: '')]
+        : [...company.regions];
   }
 
   @override
@@ -57,8 +58,7 @@ class _CompanyInfoPageState extends ConsumerState<CompanyInfoPage> {
     final next = CompanyProfile(
       companyName: _companyController.text,
       bizNumber: _bizController.text,
-      sido: _sido,
-      sigungu: _sigungu,
+      regions: _regions,
       managerName: _managerController.text,
       phone: _phoneController.text,
     );
@@ -155,11 +155,72 @@ class _CompanyInfoPageState extends ConsumerState<CompanyInfoPage> {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          OkRegionFields(
-            sido: _sido,
-            sigungu: _sigungu,
-            onSidoChanged: (v) => setState(() => _sido = v ?? ''),
-            onSigunguChanged: (v) => _sigungu = v,
+          // 활동 지역 — **구 단위로 최대 5곳** (검수 37·38)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '활동 지역 (${_regions.where((r) => r.sido.isNotEmpty || r.sigungu.isNotEmpty).length}/$kMaxActivityRegions)',
+                  style: textTheme.titleSmall,
+                ),
+              ),
+              TextButton.icon(
+                key: const Key('company-add-region'),
+                onPressed: _regions.length >= kMaxActivityRegions
+                    ? null
+                    : () => setState(
+                        () => _regions = [..._regions, (sido: '', sigungu: '')],
+                      ),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('지역 추가'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          for (var i = 0; i < _regions.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: OkDistrictFields(
+                      sido: _regions[i].sido,
+                      sigungu: _regions[i].sigungu,
+                      sidoLabel: '활동 지역 ${i + 1} · 시/도',
+                      districtLabel: '활동 지역 ${i + 1} · 시/군/구',
+                      onSidoChanged: (v) => setState(() {
+                        _regions[i] = (sido: v ?? '', sigungu: '');
+                      }),
+                      onSigunguChanged: (v) => setState(() {
+                        _regions[i] = (sido: _regions[i].sido, sigungu: v);
+                      }),
+                    ),
+                  ),
+                  IconButton(
+                    key: Key('company-remove-region-$i'),
+                    tooltip: '이 지역 빼기',
+                    onPressed: _regions.length <= 1
+                        ? null
+                        : () => setState(() {
+                            _regions = [..._regions]..removeAt(i);
+                          }),
+                    icon: const Icon(Icons.remove_circle_outline, size: 20),
+                    color: AppColors.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          Text(
+            '활동 지역은 최대 $kMaxActivityRegions곳까지 등록할 수 있습니다. '
+            '구인공고에는 첫 지역이 표시됩니다.',
+            style: textTheme.labelSmall!.copyWith(
+              color: AppColors.textTertiary,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           TextField(

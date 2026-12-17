@@ -353,6 +353,9 @@ class EmployerSiteCard extends ConsumerWidget {
                 if (site.hasProcesses) ...[
                   const SizedBox(height: AppSpacing.xxs),
                   _ProcessSummaryRow(processes: site.processes),
+                  const SizedBox(height: AppSpacing.hairline),
+                  // 인력배치에서 저장한 인원·일당을 아코디언 박스에 간략히 (검수 15)
+                  _DispatchSummaryRow(site: site),
                 ],
                 if (placements.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xxs),
@@ -423,6 +426,63 @@ class _ProcessSummaryRow extends StatelessWidget {
           TextSpan(text: ': $names'),
         ],
       ),
+    );
+  }
+}
+
+/// 인력배치 요약 한 줄 — 등급별 인원과 일당 (아코디언 박스 간략 표시, 검수 15).
+///
+/// 인력배치 페이지에서 인원·일당을 고치면 이 줄도 같은 값으로 바뀝니다.
+class _DispatchSummaryRow extends StatelessWidget {
+  const _DispatchSummaryRow({required this.site});
+
+  final EmployerSiteMock site;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final parts = <String>[];
+    for (final grade in const ['기공', '준공', '초공']) {
+      var headcount = 0;
+      var wage = 0;
+      for (final p in site.processes) {
+        final h = switch (grade) {
+          '기공' => p.seniorHeadcount,
+          '준공' => p.midHeadcount,
+          _ => p.juniorHeadcount,
+        };
+        final w = switch (grade) {
+          '기공' => p.seniorWageWon,
+          '준공' => p.midWageWon,
+          _ => p.juniorWageWon,
+        };
+        if (h > 0) {
+          headcount += h;
+          if (w > wage) wage = w;
+        }
+      }
+      if (headcount > 0) {
+        parts.add('$grade $headcount명 ${(wage / 10000).round()}만');
+      }
+    }
+    if (parts.isEmpty) return const SizedBox.shrink();
+    return Text.rich(
+      key: const ValueKey('site-dispatch-summary'),
+      TextSpan(
+        style: textTheme.labelSmall,
+        children: [
+          TextSpan(
+            text: '인력배치',
+            style: textTheme.labelSmall?.copyWith(
+              color: AppColors.gold,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          TextSpan(text: ': ${parts.join(' · ')}'),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_providers.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
@@ -51,7 +52,7 @@ void main() {
 
     container
         .read(jobBoardFilterProvider.notifier)
-        .update(const JobBoardFilter(skillLevel: SkillLevel.senior));
+        .update(const JobBoardFilter(skillLevels: {SkillLevel.senior}));
 
     final jobs = container.read(filteredJobsProvider);
     expect(jobs, isNotEmpty);
@@ -67,10 +68,52 @@ void main() {
     }
   });
 
-  test('기본 정렬은 근무 시작일 가까운 순(오름차순)', () {
+  // 2026-12-18 팀장 직접 검수 16: 기본 정렬이 **최신순**으로 바뀌었습니다.
+  test('기본 정렬은 최신순 — 새로 올린 공고가 맨 앞에 온다', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
+    expect(container.read(jobSortOrderProvider), JobSortOrder.latest);
+
+    final notifier = container.read(jobBoardJobsProvider.notifier);
+    final now = DateTime.now();
+    final fresh = JobPostingMock(
+      id: 'job-newest',
+      siteName: '새로 올린 현장',
+      tradeName: '목공',
+      region: '경기 화성',
+      skillLevel: SkillLevel.senior,
+      headcount: 1,
+      dailyWage: 250000,
+      workStartDate: now.add(const Duration(days: 3)),
+      workEndDate: now.add(const Duration(days: 5)),
+      description: '최신순 확인용',
+      equipmentNeeded: const [],
+      employer: Mocks.employers.first,
+    );
+    notifier.addJob(fresh);
+
+    final jobs = container.read(filteredJobsProvider);
+    expect(jobs.first.id, 'job-newest');
+    // 목록 순서는 쌓인 순서(새 공고가 앞)를 지킵니다.
+    final order = container.read(jobBoardJobsProvider);
+    expect(
+      jobs.map((j) => j.id).toList(),
+      order
+          .where((j) => !j.isPrivate && !j.isHidden)
+          .where((j) => j.isRecruitActiveOn(DateTime.now()))
+          .map((j) => j.id)
+          .toList(),
+    );
+  });
+
+  test('시작일순 옵션을 고르면 근무 시작일 가까운 순(오름차순)이 된다', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    container
+        .read(jobSortOrderProvider.notifier)
+        .select(JobSortOrder.startDate);
     final jobs = container.read(filteredJobsProvider);
     for (var i = 0; i < jobs.length - 1; i++) {
       expect(
@@ -81,16 +124,26 @@ void main() {
     }
   });
 
-  test('최신순 옵션을 고르면 내림차순으로 바뀐다', () {
+  test('등급 필터는 체크박스처럼 여러 개를 함께 고를 수 있다', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
-    container.read(jobSortOrderProvider.notifier).select(JobSortOrder.latest);
+    container
+        .read(jobBoardFilterProvider.notifier)
+        .update(
+          const JobBoardFilter(
+            skillLevels: {SkillLevel.senior, SkillLevel.mid},
+          ),
+        );
     final jobs = container.read(filteredJobsProvider);
-    for (var i = 0; i < jobs.length - 1; i++) {
+    expect(jobs, isNotEmpty);
+    for (final job in jobs) {
+      final grades = job.effectiveGradeRequirements
+          .where((r) => r.headcount > 0)
+          .map((r) => r.skillLevel)
+          .toSet();
       expect(
-        jobs[i].workStartDate.isAfter(jobs[i + 1].workStartDate) ||
-            jobs[i].workStartDate.isAtSameMomentAs(jobs[i + 1].workStartDate),
+        grades.contains(SkillLevel.senior) || grades.contains(SkillLevel.mid),
         isTrue,
       );
     }

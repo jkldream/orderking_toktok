@@ -43,12 +43,13 @@ void main() {
 
     expect(find.text('노무비 지급 방식'), findsOneWidget);
     expect(find.text('구인자 정보'), findsOneWidget);
+    // 2026-12-18 팀장 직접 검수 29: 번호가 감지되면 입력·저장이 막힌다는 안내까지 적습니다.
     expect(
-      find.text(
-        '※ 전화번호등 연락처 기재는 할 수 없으며 이용이 제한될 수 있습니다.',
-      ),
+      find.textContaining('※ 전화번호등 연락처 기재는 할 수 없으며 이용이 제한될 수 있습니다.'),
       findsOneWidget,
     );
+    // 식사 제공은 고르는 옵션이 아니라 고정 표시입니다 (검수 28).
+    expect(find.byKey(const Key('job-meal-fixed')), findsOneWidget);
     expect(find.text('등록 주의사항'), findsNothing);
     expect(find.text('꿀팁'), findsNothing);
     expect(find.text('구인 공고 등록하기'), findsOneWidget);
@@ -92,7 +93,8 @@ void main() {
 
     await tester.enterText(find.byType(TextField).first, '등록테스트현장');
 
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    // 첫 드롭다운은 '현장 선택'(검수 26·27), 공종 드롭다운은 두 번째입니다.
+    await tester.tap(find.byType(DropdownButtonFormField<String>).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('목공').last);
     await tester.pumpAndSettle();

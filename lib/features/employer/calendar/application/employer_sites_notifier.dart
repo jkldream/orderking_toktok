@@ -243,13 +243,25 @@ class EmployerSitesState {
   }
 
   List<EmployerSiteMock> get sitesOnSelectedDay =>
-      sites.where((s) => s.coversDay(selectedDate)).toList();
+      _daySorted(sites.where((s) => s.coversDay(selectedDate)));
+
+  /// 달력 막대와 아래 현장 카드가 **같은 순서**가 되도록 한 기준으로 정렬합니다.
+  /// (2026-12-18 팀장 직접 검수 3: 같은 날짜의 막대 순서와 아코디언 박스 순서 일치)
+  static List<EmployerSiteMock> _daySorted(Iterable<EmployerSiteMock> input) {
+    final list = input.toList()
+      ..sort((a, b) {
+        final byStart = a.startDate.compareTo(b.startDate);
+        if (byStart != 0) return byStart;
+        return a.siteName.compareTo(b.siteName);
+      });
+    return list;
+  }
 
   /// 공종 스케줄을 칠하는 동안에는 다른 현장 막대를 숨기고
   /// 현재 작업 중인 현장만 보여 줍니다. (새 현장은 아직 저장 전이라 막대 없음)
   List<EmployerSiteMock> get calendarSites {
     final session = processSession;
-    if (session == null) return sites;
+    if (session == null) return _daySorted(sites);
     if (session.isNewSite) return const <EmployerSiteMock>[];
     return sites.where((s) => s.id == session.siteId).toList();
   }
@@ -581,7 +593,11 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     if (state.isProcessScheduleMode) return;
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
+    // 현장을 추가하면 첫 화면은 **오늘 날짜 박스**에서 시작합니다 (검수 4).
+    final today = _dateOnly(DateTime.now());
     state = state.copyWith(
+      selectedDate: today,
+      focusedMonth: DateTime(today.year, today.month),
       processSession: ProcessScheduleSession(
         siteId: '',
         siteName: trimmed,
@@ -655,12 +671,21 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
 
     state = state.copyWith(
       sites: [site, ...state.sites],
-      selectedDate: start,
-      focusedMonth: DateTime(start.year, start.month),
+      // 저장 뒤에도 첫 화면은 **오늘 날짜 박스** — 공사 기간 밖이면 시작일로 둡니다 (검수 4)
+      selectedDate: _todayInRange(start, end),
+      focusedMonth: DateTime(_todayInRange(start, end).year, _todayInRange(start, end).month),
       expandedSiteId: site.id,
       clearProcessSession: true,
     );
     return site;
+  }
+
+  /// 오늘이 그 기간 안이면 오늘, 아니면 시작일 (첫 화면 날짜 선택용)
+  DateTime _todayInRange(DateTime start, DateTime end) {
+    final today = _dateOnly(DateTime.now());
+    if (today.isBefore(_dateOnly(start))) return _dateOnly(start);
+    if (today.isAfter(_dateOnly(end))) return _dateOnly(start);
+    return today;
   }
 
   /// 상세 설정 — 등급별 인원(정수)·예상 일당·자재비 (스펙 2.1.1)
@@ -781,6 +806,105 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
       focusedMonth: DateTime(start.year, start.month),
       expandedSiteId: site.id,
     );
+  }
+
+  /// 구인공고 등록 → **스케줄표에도 현장·공종·인원이 함께 올라간다**
+  /// (2026-12-18 팀장 직접 검수 25).
+  ///
+  /// · 고른 현장(siteId)이 있으면 그 현장에 공종을 더합니다.
+  /// · 없으면 같은 이름의 현장을 쓰고, 그것도 없으면 새로 만듭니다.
+  /// 돌려주는 값은 계약·공고가 가리킬 현장 id.
+  String ensureSiteFromJob({
+    String siteId = '',
+    required String siteName,
+    required String trade,
+    required DateTime startDate,
+    required DateTime endDate,
+    int senior = 0,
+    int mid = 0,
+    int junior = 0,
+    int seniorWageWon = 250000,
+    int midWageWon = 200000,
+    int juniorWageWon = 150000,
+  }) {
+    final name = siteName.trim().isEmpty ? '새 현장' : siteName.trim();
+    final start = _dateOnly(startDate);
+    final end = _dateOnly(endDate.isBefore(startDate) ? startDate : endDate);
+
+    EmployerSiteMock? target;
+    if (siteId.isNotEmpty) target = state.siteById(siteId);
+    if (target == null) {
+      for (final s in state.sites) {
+        if (s.siteName == name) {
+          target = s;
+          break;
+        }
+      }
+    }
+
+    final process = SiteProcessMock(
+      id: 'proc-${trade}-${start.millisecondsSinceEpoch}',
+      name: trade,
+      startDate: start,
+      endDate: end,
+      seniorHeadcount: senior,
+      midHeadcount: mid,
+      juniorHeadcount: junior,
+      seniorWageWon: seniorWageWon,
+      midWageWon: midWageWon,
+      juniorWageWon: juniorWageWon,
+      plannedDays: end.difference(start).inDays + 1,
+    );
+
+    if (target != null) {
+      final processes = <SiteProcessMock>[
+        for (final p in target.processes)
+          if (p.name != trade) p,
+        process,
+      ];
+      final siteStart = start.isBefore(target.startDate)
+          ? start
+          : target.startDate;
+      final siteEnd = end.isAfter(target.endDate) ? end : target.endDate;
+      final updated = _withProcessTotals(
+        target.copyWith(
+          startDate: siteStart,
+          endDate: siteEnd,
+          activeTrade: trade,
+          remainingDays: siteEnd.difference(siteStart).inDays + 1,
+        ),
+        processes,
+      );
+      state = state.copyWith(
+        sites: state.sites.map((s) => s.id == target!.id ? updated : s).toList(),
+      );
+      return target.id;
+    }
+
+    final monthSites = _sitesOverlappingMonth(start);
+    final id = 'site-job-${DateTime.now().millisecondsSinceEpoch}';
+    final site = _withProcessTotals(
+      EmployerSiteMock(
+        id: id,
+        siteName: name,
+        startDate: start,
+        endDate: end,
+        rainbowIndex: _nextSiteColorIndex(monthSites),
+        processes: [process],
+        progressPercent: 0,
+        elapsedDays: 0,
+        remainingDays: end.difference(start).inDays + 1,
+        activeTrade: trade,
+        lifecycleBadge: '🚧 공종진행',
+      ),
+      [process],
+    );
+    state = state.copyWith(
+      sites: [site, ...state.sites],
+      focusedMonth: DateTime(start.year, start.month),
+      selectedDate: _todayInRange(start, end),
+    );
+    return id;
   }
 
   /// 공종추가 → 페인팅 모드 진입 (기존 공종은 드래프트로 시드)

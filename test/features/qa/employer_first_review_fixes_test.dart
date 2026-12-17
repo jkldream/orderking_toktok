@@ -339,99 +339,81 @@ void main() {
       expect(draft.midHeadcount, 0);
     });
 
-    testWidgets('빈값·0·범위 밖 입력은 인라인 오류를 보여 주고 모델 값을 바꾸지 않는다', (tester) async {
-      final container = ProviderContainer(
-        overrides: [
-          employerSitesProvider.overrideWith(
-            (ref) => EmployerSitesNotifier(
-              initialSites: const <EmployerSiteMock>[],
-            ),
-          ),
-        ],
-      );
+    testWidgets('인력배치의 일당 칸도 빈값·범위 밖 입력을 인라인 오류로 막는다', (tester) async {
+      // 2026-12-18 팀장 직접 검수 5·6·8: 일당·인원은 **인력배치 페이지**에서 고칩니다.
+      final container = ProviderContainer();
       addTearDown(container.dispose);
+      final notifier = container.read(employerSitesProvider.notifier);
+      notifier.beginNewSiteDraft('상세 현장');
+      notifier.selectProcessToPaint('목공');
+      notifier.paintDay(DateTime.now());
+      notifier.updateDraftDetail(processName: '목공', senior: 1);
+      final site = notifier.finishNewSiteDraft()!;
+      final process = site.processes.single;
+
       await pumpPage(
         tester,
-        const EmployerCalendarPage(),
+        SiteDispatchPage(siteId: site.id),
         container: container,
         size: const Size(420, 2600),
       );
 
-      await tester.enterText(find.byType(TextField).first, '상세 현장');
-      await tester.tap(find.text('추가'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('목공'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('15').first);
-      await tester.pumpAndSettle();
-
-      // 아코디언 펼치고 기공 인원 1명으로
-      await tester.tap(find.textContaining('목공 · '));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.add_circle_outline).first);
-      await tester.pumpAndSettle();
-
-      final wageField = find.byKey(const ValueKey('wage-기공-1'));
+      final wageField = find.byKey(const ValueKey('dispatch-wage-기공'));
       expect(wageField, findsOneWidget);
+      // 처음 값은 공종 일당 25만원
+      expect(find.text('25'), findsOneWidget);
 
       await tester.enterText(wageField, '');
       await tester.pumpAndSettle();
-      expect(find.text('기공 일당을 입력해 주세요.'), findsOneWidget);
-
-      await tester.enterText(wageField, '0');
-      await tester.pumpAndSettle();
-      expect(find.text('일당은 1만원 ~ 1,000만원까지 입력할 수 있습니다.'), findsOneWidget);
+      expect(find.text('일당을 입력해 주세요.'), findsOneWidget);
 
       await tester.enterText(wageField, '1001');
       await tester.pumpAndSettle();
-      expect(find.text('일당은 1만원 ~ 1,000만원까지 입력할 수 있습니다.'), findsOneWidget);
+      expect(
+        find.text('일당은 1만원 ~ 1,000만원까지 입력할 수 있습니다.'),
+        findsOneWidget,
+      );
 
-      var draft = container.read(employerSitesProvider).processSession!
-          .drafts['목공']!;
-      expect(draft.seniorWageWon, 250000);
+      var saved = container
+          .read(employerSitesProvider)
+          .siteById(site.id)!
+          .processes
+          .single;
+      expect(saved.id, process.id);
+      expect(saved.seniorWageWon, 250000);
 
       await tester.enterText(wageField, '30');
       await tester.pumpAndSettle();
-      draft = container.read(employerSitesProvider).processSession!
-          .drafts['목공']!;
-      expect(draft.seniorWageWon, 300000);
+      saved = container
+          .read(employerSitesProvider)
+          .siteById(site.id)!
+          .processes
+          .single;
+      expect(saved.seniorWageWon, 300000);
 
-      final materialField = find.byKey(const ValueKey('material-목공'));
-      await tester.enterText(materialField, '100001');
+      // +/− 버튼도 같은 값에 반영됩니다 (5만원 단위).
+      await tester.tap(find.byKey(const ValueKey('wage-plus-기공')));
       await tester.pumpAndSettle();
+      saved = container
+          .read(employerSitesProvider)
+          .siteById(site.id)!
+          .processes
+          .single;
+      expect(saved.seniorWageWon, 350000);
+
+      // 현장 카드 숫자(예산·품수·공종별 노무비)가 같은 값으로 다시 계산됩니다.
+      final updated = container.read(employerSitesProvider).siteById(site.id)!;
       expect(
-        find.text('자재비는 0 ~ 10억원(100,000만원)까지 입력할 수 있습니다.'),
-        findsOneWidget,
+        updated.processes.fold<int>(0, (sum, p) => sum + p.totalCostWon),
+        updated.budgetWon,
       );
-      draft = container.read(employerSitesProvider).processSession!
-          .drafts['목공']!;
-      expect(draft.materialCostWon, 0);
-
-      await tester.enterText(materialField, '100');
-      await tester.pumpAndSettle();
-      draft = container.read(employerSitesProvider).processSession!
-          .drafts['목공']!;
-      expect(draft.materialCostWon, 1000000);
-
-      // [완료] 후 홈 현장 카드 숫자(예산·품수·공종별 노무비)가 상세 설정과 같다.
-      await tester.ensureVisible(find.text('완료'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('완료'));
-      await tester.pumpAndSettle();
-
-      final site = container.read(employerSitesProvider).sites.single;
-      expect(site.budgetWon, 300000 + 1000000);
-      expect(site.totalManDaysPlanned, 1);
+      expect(updated.totalManDaysPlanned, 1);
       expect(
-        site.processes.fold<int>(0, (sum, p) => sum + p.totalCostWon),
-        site.budgetWon,
+        updated.laborCostsByTrade.fold<int>(0, (sum, e) => sum + e.won),
+        350000,
       );
-      expect(
-        site.laborCostsByTrade.fold<int>(0, (sum, e) => sum + e.won),
-        300000,
-      );
-      expect(site.topTradeShares.single.trade, '목공');
-      expect(site.topTradeShares.single.percent, 100);
+      expect(updated.topTradeShares.single.trade, '목공');
+      expect(updated.topTradeShares.single.percent, 100);
     });
 
     test('저장된 현장의 일당·자재비를 고치면 카드 숫자(예산·공종별 노무비)도 같이 맞는다', () {
@@ -917,7 +899,10 @@ void main() {
 
       await tester.tap(find.byKey(const Key('contact-detail-propose')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('새 비공개 공고로 일 보내기'), findsOneWidget);
+      // 2026-12-18 팀장 직접 검수 35: 새 비공개 공고를 만들지 않고
+      // **공고를 골라** 보냅니다.
+      expect(find.text('공고 선택'), findsOneWidget);
+      expect(find.textContaining('새 비공개 공고로 일 보내기'), findsNothing);
       expect(
         container.read(employerDirectoryProvider).byId(normal.workerId)!.grade,
         DirectoryGrade.ace,

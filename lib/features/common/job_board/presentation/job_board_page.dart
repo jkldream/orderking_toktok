@@ -9,7 +9,7 @@ import 'package:order_king/features/common/applications/application/applications
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_providers.dart';
 import 'package:order_king/features/common/job_board/presentation/widgets/site_comment_section.dart';
-import 'package:order_king/features/employer/job_register/presentation/widgets/urgent_job_sheet.dart';
+import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
 import 'package:order_king/features/worker/jobs/presentation/widgets/worker_apply_info_sheet.dart';
 import 'package:order_king/features/worker/jobs/presentation/widgets/worker_job_status_panel.dart';
 import 'package:order_king/features/worker/profile/application/worker_profile_provider.dart';
@@ -32,17 +32,8 @@ class JobBoardPage extends ConsumerWidget {
   /// 관리자 열람용 — 필터바·지원하기·지원자 버튼을 숨깁니다.
   final bool readOnly;
 
-  /// 30초 급구 — 현장 등록 없이 바로 공고를 올립니다 (스펙 1.1)
-  Future<void> _openUrgent(BuildContext context, WidgetRef ref) async {
-    final job = await UrgentJobSheet.show(context);
-    if (job == null || !context.mounted) return;
-    ref.read(jobBoardJobsProvider.notifier).addJob(job);
-    ref.read(expandedJobIdProvider.notifier).state = job.id;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('급구 공고를 올렸습니다: ${job.siteName}')));
-  }
-
+  /// 급구 공고(현장 세팅 없이 바로 올리기)는 2026-12-18 팀장 직접 검수 24로
+  /// 삭제했습니다 — 진입 버튼·시트·목업 경로를 모두 없앴습니다.
   void _apply(BuildContext context, WidgetRef ref, JobPostingMock job) async {
     final profile = ref.read(workerProfileProvider);
 
@@ -153,7 +144,7 @@ class JobBoardPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(jobBoardFilterProvider);
-    final jobs = ref.watch(filteredJobsProvider);
+    var jobs = ref.watch(filteredJobsProvider);
     final archived = ref.watch(archivedJobsProvider);
     final expandedId = ref.watch(expandedJobIdProvider);
     final mode = ref.watch(modeProvider);
@@ -162,13 +153,33 @@ class JobBoardPage extends ConsumerWidget {
     final isWorker = mode == AppMode.worker;
     final canApply = !readOnly && isWorker;
     final isEmployer = !readOnly && !isWorker;
-    final hasFilter = filter.trade != null || filter.region != null;
+
+    // ‘구인글만 보기’ — 업체 모드에서 우리 회사가 올린 공구만 남깁니다 (검수 40).
+    final company = ref.watch(companyProfileProvider);
+    if (isEmployer && filter.myJobsOnly) {
+      jobs = jobs.where((j) => isMyJobPost(j, company)).toList();
+    }
+    final hasFilter = filter.hasAny;
+
+    // 지원자 총 인원 — 목록에 보이는 공고들의 지원자 수 합 (검수 22)
+    final totalApplicants = isEmployer
+        ? jobs.fold<int>(
+            0,
+            (sum, j) => sum + JobApplicantCounts.of(j.id, applications).total,
+          )
+        : 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 업체 — 30초 급구 진입 (스펙 1.1·2.2: 구인 탭 상단)
-        if (isEmployer) _UrgentEntry(onTap: () => _openUrgent(context, ref)),
+        // 업체 — 우리 업체 구인글만 보기 토글 (2026-12-18 팀장 직접 검수 40)
+        if (isEmployer)
+          _MyJobsToggle(
+            checked: filter.myJobsOnly,
+            onChanged: (v) => ref
+                .read(jobBoardFilterProvider.notifier)
+                .update(filter.copyWith(myJobsOnly: v)),
+          ),
         // 기술자 — 내 일감 현황 4단계 (페이지 이동 없이 바로) (스펙 3.1)
         if (canApply) const WorkerJobStatusPanel(),
         if (canApply) const _WorkerWelcomeLine(),
@@ -189,14 +200,24 @@ class JobBoardPage extends ConsumerWidget {
         OkSectionHeader(
           title:
               '구인공고 ${jobs.length}건'
+              '${isEmployer ? ' · 지원자 총 $totalApplicants명' : ''}'
               '${isEmployer && archived.isNotEmpty ? ' · 마감 ${archived.length}건' : ''}',
           actionLabel:
-              !readOnly && (filter.trade != null || filter.region != null)
+              !readOnly &&
+                  (filter.trade != null ||
+                      filter.region != null ||
+                      filter.skillLevels.isNotEmpty ||
+                      filter.teamOnly)
               ? '필터 초기화'
               : null,
           onAction: () => ref
               .read(jobBoardFilterProvider.notifier)
-              .update(const JobBoardFilter()),
+              .update(
+                JobBoardFilter(
+                  // ‘구인글만 보기’는 업체 화면의 보기 방식이라 초기화하지 않습니다.
+                  myJobsOnly: filter.myJobsOnly,
+                ),
+              ),
         ),
         Expanded(
           child: jobs.isEmpty && !(isEmployer && archived.isNotEmpty)
@@ -298,12 +319,16 @@ class JobBoardPage extends ConsumerWidget {
   }) {
     void resetFilter() => ref
         .read(jobBoardFilterProvider.notifier)
-        .update(const JobBoardFilter());
+        .update(
+          JobBoardFilter(
+            myJobsOnly: ref.read(jobBoardFilterProvider).myJobsOnly,
+          ),
+        );
 
     if (hasFilter) {
       return OkEmptyState(
         message: '조건에 맞는 구인공고가 없습니다.',
-        hint: '공종이나 지역 필터를 바꿔 보세요.',
+        hint: '공종·지역·등급·팀 단위 조건을 바꿔 보세요.',
         icon: Icons.filter_alt_off_outlined,
         actionLabel: '필터 초기화',
         onAction: resetFilter,
@@ -414,11 +439,13 @@ class _ReportDialogState extends State<_ReportDialog> {
   }
 }
 
-/// 업체 구인 탭 맨 위 — 30초 급구 진입.
-class _UrgentEntry extends StatelessWidget {
-  const _UrgentEntry({required this.onTap});
+/// 업체 구인 탭 맨 위 — **우리 업체가 올린 구인글만 보기** 토글
+/// (2026-12-18 팀장 직접 검수 40).
+class _MyJobsToggle extends StatelessWidget {
+  const _MyJobsToggle({required this.checked, required this.onChanged});
 
-  final VoidCallback onTap;
+  final bool checked;
+  final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -431,35 +458,47 @@ class _UrgentEntry extends StatelessWidget {
         0,
       ),
       child: Material(
-        color: AppColors.gold.withValues(alpha: 0.14),
+        color: checked ? AppColors.goldSoft : AppColors.chipBackground,
         borderRadius: AppRadii.borderMd,
         child: InkWell(
+          key: const Key('my-jobs-only-toggle'),
           borderRadius: AppRadii.borderMd,
-          onTap: onTap,
+          onTap: () => onChanged(!checked),
           child: Container(
-            height: 52,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
             decoration: BoxDecoration(
               borderRadius: AppRadii.borderMd,
-              border: Border.all(color: AppColors.gold.withValues(alpha: 0.5)),
+              border: Border.all(
+                color: checked ? AppColors.gold : AppColors.divider,
+              ),
             ),
             child: Row(
               children: [
-                Icon(Icons.bolt_rounded, color: AppColors.gold, size: 22),
+                Icon(
+                  checked
+                      ? Icons.check_box_rounded
+                      : Icons.check_box_outline_blank_rounded,
+                  size: AppSpacing.iconMd,
+                  color: checked ? AppColors.gold : AppColors.textTertiary,
+                ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text('30초 급구', style: textTheme.titleSmall),
-                      Text('현장 세팅 없이 바로 사람 부르기', style: textTheme.labelSmall),
-                    ],
+                  child: Text(
+                    '구인글만 보기',
+                    style: textTheme.titleSmall?.copyWith(
+                      color: checked ? AppColors.gold : AppColors.textPrimary,
+                      fontWeight: checked ? FontWeight.w700 : null,
+                    ),
                   ),
                 ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: AppColors.textSecondary,
+                Text(
+                  checked ? '우리 업체 공고만' : '전체 공고',
+                  style: textTheme.labelSmall!.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ],
             ),
@@ -468,6 +507,19 @@ class _UrgentEntry extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 우리 업체가 올린 공고인가 — 회사명(닉네임 덩어리)이나 구인자 이름으로 대조합니다.
+bool isMyJobPost(JobPostingMock job, CompanyProfile company) {
+  final names = <String>{
+    company.companyName.trim(),
+    company.managerName.trim(),
+    Mocks.myProfile.companyName,
+    Mocks.myEmployerBundle.nickname,
+  }..removeWhere((n) => n.isEmpty);
+  if (names.contains(job.employerName.trim())) return true;
+  if (names.contains(job.employer.nickname.trim())) return true;
+  return false;
 }
 
 /// 정렬 — 기본은 근무 시작일 가까운 순, 최신순은 옵션 (스펙 1.1)

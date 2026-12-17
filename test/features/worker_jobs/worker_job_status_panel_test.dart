@@ -72,10 +72,12 @@ void main() {
     await tester.tap(find.text('입금대기'));
     await tester.pumpAndSettle();
     expect(find.textContaining('영통종합인테리어'), findsOneWidget);
-    expect(find.text('입금 확인'), findsOneWidget);
+    // 오늘 날짜에 따라 입금대기 계약이 두 건일 수 있어(데모 계약이 오늘 끝나는 날),
+    // [입금 확인]은 한 건 이상으로 봅니다.
+    expect(find.text('입금 확인'), findsWidgets);
     // 같은 줄에 전화와 조건 보기가 함께 있다.
-    expect(find.text('010-4521-7788'), findsOneWidget);
-    expect(find.text('조건 보기'), findsOneWidget);
+    expect(find.text('010-4521-7788'), findsWidgets);
+    expect(find.text('조건 보기'), findsWidgets);
   });
 
   testWidgets('내 일감에서 [입금 확인]을 누르면 완료로 옮겨지고 내 스케줄 달력도 바뀐다', (tester) async {
@@ -91,7 +93,19 @@ void main() {
 
     await tester.tap(find.text('입금대기'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('입금 확인'));
+    // 영통 계약 줄의 [입금 확인]만 누릅니다 (같은 탭에 여러 건일 수 있음).
+    final row = find.ancestor(
+      of: find.textContaining('영통종합인테리어'),
+      matching: find.byType(Column),
+    );
+    await tester.ensureVisible(find.text('입금 확인').first);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: row.first,
+        matching: find.text('입금 확인'),
+      ).first,
+    );
     await tester.pumpAndSettle();
     expect(find.textContaining('입금 확인을 남겼습니다'), findsOneWidget);
 
@@ -164,9 +178,13 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).last,
     );
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
     await tester.tap(card);
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('지원하기'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('지원하기'));
     await tester.pumpAndSettle();
 

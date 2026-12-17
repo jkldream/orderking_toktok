@@ -688,15 +688,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final row = find.byKey(const Key('my-settlement'));
-      await tester.ensureVisible(row);
-      await tester.tap(row);
-      await tester.pumpAndSettle();
 
+      // 2026-12-18 팀장 직접 검수 39: 업체 My의 정산 현황 행은 삭제되었습니다.
+      // 정산은 스케줄 탭의 현장 카드에서 보고, 알림은 따로 쌓입니다.
+      expect(find.byKey(const Key('my-settlement')), findsNothing);
+      expect(find.byKey(const Key('my-notifications')), findsOneWidget);
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        0,
-        reason: '업체 스케줄 탭으로 이동해야 합니다',
+        3,
+        reason: 'My 탭에 머물러야 합니다',
       );
     });
   });

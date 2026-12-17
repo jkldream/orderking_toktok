@@ -15,7 +15,7 @@ enum BundleRole {
 /// 닉네임 덩어리 (랭킹/공고/인맥 공통) — **객관적 사실 숫자만** 표시합니다.
 ///
 /// 스펙 1.9(확정, v1 필수): 별점·평점·칭호는 없다.
-/// - 업체: 입금완료 건수 · 미확인 건수 · 월 구인 품수 · 누적 품수
+/// - 업체: 총 체결 건수 · 총 구인 품수 · 입금 완료 · 미지불 (2026-12-18 팀장 검수 18·20)
 /// - 기술자: 체결 건수 · 취소 건수 · 재고용 건수
 /// (스키마 후보: `user_stats_snapshot`)
 class NicknameBundleData {
@@ -49,10 +49,10 @@ class NicknameBundleData {
   /// 업체 — 입금 완료 건수
   final int paidCompletedCount;
 
-  /// 업체 — 미확인 건수 (약속한 지급 기한 경과 다음 날부터 카운트, 스펙 1.4)
+  /// 업체 — **미지불** 건수 (약속한 지급 기한 경과 다음 날부터 카운트, 스펙 1.4)
   final int unpaidCount;
 
-  /// 업체 — 월 구인 품수
+  /// 업체 — 월 구인 품수 (화면 표시에는 쓰지 않음 — 총 구인 품수로 바뀌었습니다)
   final double monthRecruitPoom;
 
   /// 업체 — 누적 품수
@@ -126,10 +126,16 @@ class NicknameBundleData {
       ? value.toStringAsFixed(0)
       : value.toStringAsFixed(1);
 
+  /// 업체 — **총 체결 건수** = 정산 대상 계약 수(입금 완료 + 미지불).
+  /// (2026-12-18 팀장 직접 검수 18·20: 월 구인 품수를 빼고 총 구인 품수로,
+  ///  순서는 총 체결 건수 → 총 구인 품수 → 입금 완료 → 미지불)
+  int get employerContractCount => paidCompletedCount + unpaidCount;
+
   /// 평소 표시 — 사실 숫자 한 줄
   String get headline => role == BundleRole.employer
-      ? '입금완료 $paidCompletedCount · 미확인 $unpaidCount'
-            ' · 월 ${_poom(monthRecruitPoom)}품 · 누적 ${_poom(totalPoom)}품'
+      ? '총 체결 $employerContractCount건'
+            ' · 총 구인 ${_poom(totalPoom)}품'
+            ' · 입금 완료 $paidCompletedCount · 미지불 $unpaidCount'
       : '체결 $contractCount건 · 취소 $cancelCount건 · 재고용 $rehireCount건';
 
   /// 평소 표시를 **항목별로 나눈 목록** — 좁은 화면에서도 "…품 · 누적"처럼
@@ -137,10 +143,10 @@ class NicknameBundleData {
   /// 화면은 항목 사이에서만 줄을 바꿉니다.
   List<String> get headlineFacts => role == BundleRole.employer
       ? [
-          '입금완료 $paidCompletedCount',
-          '미확인 $unpaidCount',
-          '월 ${_poom(monthRecruitPoom)}품',
-          '누적 ${_poom(totalPoom)}품',
+          '총 체결 $employerContractCount건',
+          '총 구인 ${_poom(totalPoom)}품',
+          '입금 완료 $paidCompletedCount',
+          '미지불 $unpaidCount',
         ]
       : [
           '체결 $contractCount건',
@@ -149,12 +155,14 @@ class NicknameBundleData {
         ];
 
   /// 터치/호버 시 상세 팝오버에 보여 줄 항목
+  /// 순서(2026-12-18 팀장 직접 검수 20):
+  /// 총 체결 건수 → 총 구인 품수 → 입금 완료 → 미지불
   List<({String label, String value})> get factRows => role == BundleRole.employer
       ? [
+          (label: '총 체결 건수', value: '$employerContractCount건'),
+          (label: '총 구인 품수', value: '${_poom(totalPoom)}품'),
           (label: '입금 완료', value: '$paidCompletedCount건'),
-          (label: '미확인', value: '$unpaidCount건'),
-          (label: '월 구인 품수', value: '${_poom(monthRecruitPoom)}품'),
-          (label: '누적 품수', value: '${_poom(totalPoom)}품'),
+          (label: '미지불', value: '$unpaidCount건'),
         ]
       : [
           (label: '체결', value: '$contractCount건'),
@@ -597,26 +605,67 @@ class JobConditionSnapshot {
 
 /// 필터바 상태
 class JobBoardFilter {
-  const JobBoardFilter({this.trade, this.region, this.skillLevel});
+  const JobBoardFilter({
+    this.trade,
+    this.region,
+    this.skillLevels = const <SkillLevel>{},
+    this.teamOnly = false,
+    this.myJobsOnly = false,
+  });
 
   final String? trade;
   final String? region;
 
-  /// 기술 등급 필터 (초공/준공/기공). null이면 전체.
-  final SkillLevel? skillLevel;
+  /// 기술 등급 필터 — **체크박스 복수 선택** (2026-12-18 팀장 직접 검수 17).
+  /// 비어 있으면 전체.
+  final Set<SkillLevel> skillLevels;
+
+  /// 팀 단위 보기 — 팀으로 구하는 공고만 봅니다 (검수 21).
+  final bool teamOnly;
+
+  /// 우리 업체가 올린 구인글만 보기 (업체 모드, 검수 40).
+  final bool myJobsOnly;
+
+  /// 등급 하나만 고르는 옛 화면 호환 — 첫 값.
+  SkillLevel? get skillLevel => skillLevels.isEmpty ? null : skillLevels.first;
+
+  bool get hasAny =>
+      trade != null ||
+      region != null ||
+      skillLevels.isNotEmpty ||
+      teamOnly ||
+      myJobsOnly;
+
+  /// 등급 하나만 지정 (옛 호출 호환).
+  JobBoardFilter withSkillLevel(SkillLevel? level) => copyWith(
+    skillLevels: level == null ? const <SkillLevel>{} : {level},
+  );
+
+  /// 등급 하나를 켜고/끄기 — 체크박스 동작.
+  JobBoardFilter toggleSkillLevel(SkillLevel level) {
+    final next = Set<SkillLevel>.from(skillLevels);
+    if (!next.remove(level)) next.add(level);
+    return copyWith(skillLevels: next);
+  }
 
   JobBoardFilter copyWith({
     String? trade,
     String? region,
-    SkillLevel? skillLevel,
+    Set<SkillLevel>? skillLevels,
+    bool? teamOnly,
+    bool? myJobsOnly,
     bool clearTrade = false,
     bool clearRegion = false,
-    bool clearSkillLevel = false,
+    bool clearSkillLevels = false,
   }) {
     return JobBoardFilter(
       trade: clearTrade ? null : (trade ?? this.trade),
       region: clearRegion ? null : (region ?? this.region),
-      skillLevel: clearSkillLevel ? null : (skillLevel ?? this.skillLevel),
+      skillLevels: clearSkillLevels
+          ? const <SkillLevel>{}
+          : (skillLevels ?? this.skillLevels),
+      teamOnly: teamOnly ?? this.teamOnly,
+      myJobsOnly: myJobsOnly ?? this.myJobsOnly,
     );
   }
 }

@@ -59,7 +59,9 @@ void main() {
 
   // ── 1. 차수 상태 불일치 ─────────────────────────────────────────────
   group('1. 구인 차수 상태 동기화', () {
-    testWidgets('인력배치에서 공고를 올리면 곧바로 1차 구인 · 공고 중으로 바뀐다', (tester) async {
+    testWidgets('인력배치 [구인공고 올리기]는 현장 데이터를 채운 채 작성 화면으로 넘긴다', (tester) async {
+      // 2026-12-18 팀장 직접 검수 9: 시트가 아니라 **공고 작성 페이지**로 넘어가고,
+      // 현장명·공종·인원·단가·기간이 미리 채워져 있습니다.
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final site = container
@@ -75,22 +77,22 @@ void main() {
       );
 
       expect(find.text('아직 구인 공고가 없습니다.'), findsOneWidget);
+      // 공고가 하나도 없을 때는 [구인공고 올리기] 하나만 보입니다 (검수 10).
+      expect(find.text('구인공고 올리기'), findsOneWidget);
+      expect(find.text('추가 구인 올리기'), findsNothing);
 
       await tester.tap(find.text('구인공고 올리기'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('1차 구인 공고 올리기'));
-      await tester.pumpAndSettle();
 
-      expect(find.text('아직 구인 공고가 없습니다.'), findsNothing);
-      expect(find.text('1차 구인'), findsOneWidget);
-      expect(find.text('공고 중'), findsOneWidget);
-      expect(find.text('1차 구인 공고를 올렸습니다.'), findsOneWidget);
-
-      final added = container
-          .read(jobBoardJobsProvider)
-          .where((j) => j.siteId == site.id && j.tradeName == process.name);
-      expect(added, hasLength(1));
-      expect(added.single.round, 1);
+      final prefill = container.read(jobRegistrationPrefillProvider);
+      expect(prefill, isNotNull);
+      expect(prefill!.siteId, site.id);
+      expect(prefill.siteName, site.siteName);
+      expect(prefill.trade, process.name);
+      expect(prefill.senior, process.seniorHeadcount);
+      expect(prefill.seniorWageWon, process.seniorWageWon);
+      expect(prefill.startDate, process.startDate);
+      expect(prefill.endDate, process.endDate);
     });
 
     testWidgets('팔레트에서 구인공고로 넘어가 등록하면 현장·공정·차수에 연결된다', (tester) async {
@@ -414,6 +416,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('총 공사 금액 2,800,000원 (2일 기준)'), findsOneWidget);
+      // 현장명 아래 시뮬레이션 카드에도 같은 금액이 보입니다 (검수 11).
+      expect(find.byKey(const Key('dispatch-simulation-total')), findsOneWidget);
     });
   });
 
@@ -626,7 +630,9 @@ void main() {
 
   // ── 7. 1차 구인 등급별 인원·일당 분리 보존 ─────────────────────────
   group('7. 등급별 인원·일당을 합치지 않고 보존한다', () {
-    testWidgets('1차 구인 시트·카드·공고 데이터에 등급별 인원과 일당이 그대로 남는다', (tester) async {
+    testWidgets('공고 작성 화면·카드·공고 데이터에 등급별 인원과 일당이 그대로 남는다', (tester) async {
+      // 2026-12-18 팀장 직접 검수 9·23: 등급별 인원·일당은 **공고 작성 화면**에서
+      // 정하고(여러 등급 동시 모집), 카드에도 등급마다 따로 남습니다.
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final notifier = container.read(employerSitesProvider.notifier);
@@ -649,19 +655,32 @@ void main() {
         container: container,
       );
 
+      // 인력배치 상단에 등급별 인원과 일당이 함께 보입니다 (검수 8).
+      expect(find.byKey(const ValueKey('dispatch-wage-기공')), findsOneWidget);
+      expect(find.byKey(const ValueKey('dispatch-wage-준공')), findsOneWidget);
+
       await tester.tap(find.text('구인공고 올리기'));
       await tester.pumpAndSettle();
 
-      expect(find.text('등급별 인원·일당 — 등급마다 따로 정산합니다'), findsOneWidget);
-      expect(find.text('25만원'), findsOneWidget);
-      expect(find.text('20만원'), findsOneWidget);
+      // 넘어간 작성 화면에는 등급 슬롯 세 개가 있고 기공·준공이 채워져 있습니다.
+      final prefill = container.read(jobRegistrationPrefillProvider);
+      expect(prefill, isNotNull);
+      expect(prefill!.senior, 2);
+      expect(prefill.mid, 1);
+      expect(prefill.seniorWageWon, 250000);
+      expect(prefill.midWageWon, 200000);
 
-      await tester.tap(find.text('1차 구인 공고 올리기'));
-      await tester.pumpAndSettle();
+      // 등록 폼 상태를 그대로 적용해 공고를 만듭니다.
+      final registration = container.read(jobRegistrationProvider.notifier);
+      registration.applyPrefill(prefill);
+      registration.setSiteName('등급보존현장');
+      registration.setAddress(
+        region: '서울 강남',
+        addressDetail: '서울 강남구 역삼동 1-1',
+      );
+      registration.selectPayment('당일');
+      final job = registration.buildJobPosting()!;
 
-      final job = container
-          .read(jobBoardJobsProvider)
-          .firstWhere((j) => j.siteId == site.id);
       expect(job.headcount, 3);
       expect(job.dailyWage, 250000);
       expect(job.gradeRequirements, hasLength(2));
@@ -676,8 +695,15 @@ void main() {
       expect(midReq.headcount, 1);
       expect(midReq.dailyWageWon, 200000);
 
-      // 1차 구인 카드 표시 — 기공 3명으로 합쳐지지 않는다.
-      expect(find.text('1차 구인'), findsOneWidget);
+      // 카드 표시 — 기공 3명으로 합쳐지지 않습니다.
+      container.read(jobBoardJobsProvider.notifier).addJob(job);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpPage(
+        tester,
+        SiteDispatchPage(siteId: site.id),
+        container: container,
+      );
+      expect(find.textContaining('1차 구인'), findsOneWidget);
       expect(find.text('기공 2명 · 일당 250,000원'), findsOneWidget);
       expect(find.text('준공 1명 · 일당 200,000원'), findsOneWidget);
       expect(find.textContaining('기공 3명'), findsNothing);

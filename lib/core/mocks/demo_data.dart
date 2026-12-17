@@ -609,7 +609,8 @@ abstract final class Mocks {
         description: '내부 붙박이장·몰딩 시공. 우마 준비 부탁드립니다. 점심 제공.',
         equipmentNeeded: const ['우마', '전동드릴'],
         employer: employers[0],
-        isUrgent: true,
+        // 급구 공고 기능은 삭제됐습니다(2026-12-18 팀장 검수 24) — 목업도 일반 공고입니다.
+        isUrgent: false,
         viewCount: 186,
         // 아래 Mocks.applications 의 이 공고 지원 건수와 같은 값으로 맞춥니다.
         supportCount: 4,

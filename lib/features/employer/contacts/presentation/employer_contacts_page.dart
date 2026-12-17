@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
-import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/contacts/application/directory_providers.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
-import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
+import 'package:order_king/features/employer/job_register/application/job_registration_notifier.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/nickname_bundle.dart';
+import 'package:order_king/shared/widgets/ok_chip.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 import 'package:order_king/core/utils/tel_launcher.dart';
 
@@ -66,8 +67,8 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          '제외 C로 분류된 인맥에게는 일 보내기를 보낼 수 없습니다. '
-          '등급을 최우선 A·예비 B로 바꾸면 보낼 수 있습니다.',
+          '제외로 분류된 인맥에게는 일 보내기를 보낼 수 없습니다. '
+          '최우선·예비로 바꾸면 보낼 수 있습니다.',
         ),
       ),
     );
@@ -125,11 +126,13 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
         return bd.compareTo(ad);
       });
 
-    final list = sorted.where((c) {
-      if (_gradeFilter != null && c.grade != _gradeFilter) return false;
-      if (_tradeFilter != null && c.tradeCode != _tradeFilter) return false;
-      return true;
-    }).toList();
+    // 공종 필터만 먼저 적용한 목록 — 분류별 인원 수를 여기서 셉니다 (검수 33)
+    final byTrade = sorted
+        .where((c) => _tradeFilter == null || c.tradeCode == _tradeFilter)
+        .toList();
+    final list = byTrade
+        .where((c) => _gradeFilter == null || c.grade == _gradeFilter)
+        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -163,8 +166,7 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
             AppSpacing.xs,
           ),
           child: Text(
-            '함께 일한 기술자를 최우선 A · 예비 B · 제외 C로 나눈 나만의 비공개 장부입니다. '
-            '상대에게는 보이지 않습니다.',
+            '함께 일한 기술자를 최우선 · 예비 · 제외로 저장해 두는 장부입니다.',
             style: textTheme.bodySmall,
           ),
         ),
@@ -195,7 +197,8 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
             ],
           ),
         ),
-        // 등급 필터 — 최우선 A · 예비 B · 제외 C
+        // 분류 칩 — 최우선 · 예비 · 제외 (A/B/C 표시는 없앴습니다, 검수 32)
+        // 인원 수는 **지금 걸린 공종 필터 안에서** 세어 전체 = 세 분류 합이 맞습니다 (검수 33)
         SizedBox(
           height: AppSpacing.xxl,
           child: ListView(
@@ -204,7 +207,7 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
             children: [
               _filterChip(
                 key: const Key('contact-filter-all'),
-                label: '전체 ${all.length}',
+                label: '전체 ${byTrade.length}',
                 selected: _gradeFilter == null,
                 color: AppColors.gold,
                 onTap: () => setState(() => _gradeFilter = null),
@@ -213,8 +216,8 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                 _filterChip(
                   key: Key('contact-filter-${grade.code}'),
                   label:
-                      '${grade.label} ${grade.code} '
-                      '${all.where((c) => c.grade == grade).length}',
+                      '${grade.label} '
+                      '${byTrade.where((c) => c.grade == grade).length}',
                   selected: _gradeFilter == grade,
                   color: _gradeColor(grade),
                   onTap: () => setState(
@@ -382,7 +385,7 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                                 borderRadius: AppRadii.borderPill,
                               ),
                               child: Text(
-                                '${c.grade.label} ${c.grade.code}',
+                                c.grade.label,
                                 style: textTheme.labelSmall!.copyWith(
                                   color: color,
                                   fontWeight: FontWeight.w700,
@@ -479,7 +482,7 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
               if (_isExcluded(c)) ...[
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
-                  '제외 C 인맥입니다 · 일 보내기를 보낼 수 없습니다(등급을 A·B로 바꾸면 가능)',
+                  '제외 인맥입니다 · 일 보내기를 보낼 수 없습니다(최우선·예비로 바꾸면 가능)',
                   key: Key('contact-excluded-note-${c.workerId}'),
                   style: textTheme.labelSmall!.copyWith(color: AppColors.error),
                 ),
@@ -586,7 +589,7 @@ class _ContactDetailSheetState extends ConsumerState<_ContactDetailSheet> {
                     borderRadius: AppRadii.borderPill,
                   ),
                   child: Text(
-                    '${contact.grade.label} ${contact.grade.code}',
+                    contact.grade.label,
                     style: textTheme.labelMedium!.copyWith(
                       color: _gradeColor(contact.grade),
                       fontWeight: FontWeight.w800,
@@ -614,7 +617,7 @@ class _ContactDetailSheetState extends ConsumerState<_ContactDetailSheet> {
                 for (final grade in DirectoryGrade.values)
                   ChoiceChip(
                     key: Key('grade-option-${grade.code}'),
-                    label: Text('${grade.label} ${grade.code}'),
+                    label: Text(grade.label),
                     selected: contact.grade == grade,
                     visualDensity: VisualDensity.compact,
                     onSelected: (_) {
@@ -650,7 +653,7 @@ class _ContactDetailSheetState extends ConsumerState<_ContactDetailSheet> {
                     const SizedBox(width: AppSpacing.xxs),
                     Expanded(
                       child: Text(
-                        '제외 C로 등록해도 차단하지 않습니다. 이 기술자가 다시 지원하면 '
+                        '제외로 등록해도 차단하지 않습니다. 이 기술자가 다시 지원하면 '
                         '지원자 목록에 빨간 경고 마커가 표시됩니다.',
                         style: textTheme.labelSmall!.copyWith(
                           color: AppColors.error,
@@ -722,8 +725,8 @@ class _ContactDetailSheetState extends ConsumerState<_ContactDetailSheet> {
             if (contact.grade == DirectoryGrade.normal) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
-                '제외 C로 분류된 인맥에게는 일 보내기를 보낼 수 없습니다. '
-                '최우선 A·예비 B로 바꾸면 보낼 수 있습니다.',
+                '제외로 분류된 인맥에게는 일 보내기를 보낼 수 없습니다. '
+                '최우선·예비로 바꾸면 보낼 수 있습니다.',
                 key: const Key('contact-detail-excluded-note'),
                 style: textTheme.labelSmall!.copyWith(
                   color: AppColors.error,
@@ -771,7 +774,11 @@ class _ContactDetailSheetState extends ConsumerState<_ContactDetailSheet> {
   }
 }
 
-/// 인맥에서 바로 1건 일 제안 — 공고 선택 또는 비공개 공고 자동 생성 (스펙 1.2·1.8·2.3).
+/// 인맥에게 **고른 공고 하나**를 그대로 보내는 시트 (2026-12-18 팀장 직접 검수 35·36).
+///
+/// · [새 비공개 공고로 보내기]는 없앴습니다 — 공고를 먼저 올리고 여기서 고릅니다.
+/// · 이 공종의 열린 공고를 모두 보여 주고, 비공개 공고에는 **비공개** 표시를 답니다.
+/// · 고른 공고는 상세(기간·인원·일당·지급 방식)를 그 자리에서 보여 주고 보냅니다.
 class _DirectProposalSheet extends ConsumerStatefulWidget {
   const _DirectProposalSheet({required this.contact});
 
@@ -783,66 +790,31 @@ class _DirectProposalSheet extends ConsumerStatefulWidget {
 }
 
 class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
-  late final TextEditingController _wageController;
-  late DateTime _start;
-  late DateTime _end;
-  double _poom = 1.0;
-  String _payMethod = Mocks.employerDefaultPayMethod;
+  String? _selectedJobId;
   String? _error;
 
   DirectoryContactMock get contact => widget.contact;
 
-  @override
-  void initState() {
-    super.initState();
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    _start = today.add(const Duration(days: 1));
-    _end = _start;
-    final manwon =
-        Mocks.defaultDailyWageManwonByLevel[contact.techTier] ?? 25;
-    _wageController = TextEditingController(text: '${manwon * 10000}');
-  }
-
-  @override
-  void dispose() {
-    _wageController.dispose();
-    super.dispose();
-  }
-
-  static SkillLevel _levelForTier(String tier) => switch (tier) {
-    '기공' => SkillLevel.senior,
-    '준공' => SkillLevel.mid,
-    '초공' => SkillLevel.junior,
-    _ => SkillLevel.mid,
-  };
-
   static String _md(DateTime d) => '${d.month}/${d.day}';
-  static String _poomLabel(double v) =>
-      v == v.roundToDouble() ? '${v.toStringAsFixed(0)}품' : '$v품';
 
-  Future<void> _pickDate({required bool isStart}) async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final first = isStart ? today : _start;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: isStart ? _start : _end,
-      firstDate: first,
-      lastDate: today.add(const Duration(days: 365)),
-    );
-    if (picked == null) return;
-    setState(() {
-      if (isStart) {
-        _start = picked;
-        if (_end.isBefore(_start)) _end = _start;
-      } else {
-        _end = picked.isBefore(_start) ? _start : picked;
-      }
-    });
+  List<JobPostingMock> _jobs() => ref
+      .watch(jobBoardJobsProvider)
+      .where(
+        (j) =>
+            j.tradeName == contact.tradeCode &&
+            j.status == JobPostStatus.open &&
+            !j.isHidden,
+      )
+      .toList();
+
+  JobPostingMock? _selected(List<JobPostingMock> jobs) {
+    for (final job in jobs) {
+      if (job.id == _selectedJobId) return job;
+    }
+    return jobs.isEmpty ? null : jobs.first;
   }
 
-  bool _sendExisting(JobPostingMock job) {
+  bool _send(JobPostingMock job) {
     final application = ref
         .read(applicationsProvider.notifier)
         .offerToNetwork(
@@ -876,117 +848,11 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
     return true;
   }
 
-  void _submitNew() {
-    final wage = int.tryParse(
-      _wageController.text.replaceAll(',', '').replaceAll(' ', ''),
-    );
-    if (wage == null || wage <= 0) {
-      setState(() => _error = '일당을 숫자로 입력해 주세요.');
-      return;
-    }
-    if (_end.isBefore(_start)) {
-      setState(() => _error = '종료일은 시작일보다 빠를 수 없습니다.');
-      return;
-    }
-
-    final company = ref.read(companyProfileProvider);
-    final level = _levelForTier(contact.techTier);
-    final now = DateTime.now();
-    final siteName = '${contact.nickname} 님 · ${contact.tradeCode} (비공개)';
-    final companyName = company.companyName.trim().isEmpty
-        ? Mocks.myProfile.companyName
-        : company.companyName.trim();
-    final job = JobPostingMock(
-      id: 'job-private-${now.microsecondsSinceEpoch}',
-      siteName: siteName,
-      tradeName: contact.tradeCode,
-      region: company.region.trim().isEmpty
-          ? Mocks.myProfile.region
-          : company.region.trim(),
-      skillLevel: level,
-      headcount: 1,
-      dailyWage: wage,
-      gradeRequirements: [
-        GradeRequirement(
-          skillLevel: level,
-          headcount: 1,
-          dailyWageWon: wage,
-        ),
-      ],
-      workStartDate: _start,
-      workEndDate: _end,
-      workStartTime: '08:00',
-      workEndTime: '17:00',
-      description:
-          '인맥 바로 제안으로 자동 생성된 비공개 공고입니다. '
-          '품수 ${_poomLabel(_poom)} · 지급 방식 $_payMethod · ${contact.techTier}',
-      equipmentNeeded: const [],
-      paymentMethods: [_payMethod],
-      employerName: companyName,
-      employerPhone: company.phone,
-      employer: NicknameBundleData(
-        profileId: 'emp-me',
-        nickname: companyName,
-        role: BundleRole.employer,
-        paidCompletedCount: Mocks.myEmployerBundle.paidCompletedCount,
-        unpaidCount: Mocks.myEmployerBundle.unpaidCount,
-        monthRecruitPoom: Mocks.myEmployerBundle.monthRecruitPoom,
-        totalPoom: Mocks.myEmployerBundle.totalPoom,
-        statsMonth: Mocks.myEmployerBundle.statsMonth,
-      ),
-      isPrivate: true,
-      round: 1,
-    );
-
-    ref.read(jobBoardJobsProvider.notifier).addJob(job);
-    final application = ref
-        .read(applicationsProvider.notifier)
-        .offerToNetwork(
-          job: job,
-          workerName: contact.nickname,
-          trade: contact.tradeCode,
-          techTier: contact.techTier,
-          phone: contact.phone,
-          gradeCode: contact.grade.code,
-          offerOrder: 1,
-        );
-    if (application == null) {
-      setState(() => _error = '제안을 보낼 수 없습니다. 잠시 뒤 다시 시도해 주세요.');
-      return;
-    }
-    ref
-        .read(employerDirectoryProvider.notifier)
-        .recordProposal(
-          contact.workerId,
-          jobTitle:
-              '비공개 공고 · ${_md(_start)}–${_md(_end)} · '
-              '일당 ${MoneyFormat.won(wage)} · ${_poomLabel(_poom)}',
-        );
-
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          '비공개 공고를 만들고 ${contact.nickname} 님에게 체결 제안을 보냈습니다',
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final jobs = ref
-        .watch(jobBoardJobsProvider)
-        .where(
-          (j) =>
-              j.tradeName == contact.tradeCode &&
-              j.status == JobPostStatus.open &&
-              !j.isPrivate &&
-              !j.isHidden,
-        )
-        .toList();
+    final jobs = _jobs();
+    final selected = _selected(jobs);
 
     return SafeArea(
       top: false,
@@ -1010,195 +876,116 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
             const SizedBox(height: AppSpacing.xxs),
             Text(
               '공종 ${contact.tradeCode} · ${contact.techTier} · '
-              '${contact.grade.label} ${contact.grade.code}',
+              '${contact.grade.label}',
               style: textTheme.bodySmall,
             ),
             const SizedBox(height: AppSpacing.sm),
 
-            Text('이 공종의 공고에서 고르기', style: textTheme.titleSmall),
+            Text('공고 선택', style: textTheme.titleSmall),
             const SizedBox(height: AppSpacing.xxs),
             if (jobs.isEmpty)
-              Text(
-                '이 공종의 열린 공고가 없습니다. 아래에서 새 비공개 공고로 바로 보낼 수 있습니다.',
-                style: textTheme.bodySmall,
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: AppColors.navyElevated,
+                  borderRadius: AppRadii.borderMd,
+                  border: Border.all(color: AppColors.divider),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '이 공종의 열린 공고가 없습니다.\n'
+                      '구인 탭에서 공고를 올린 뒤 다시 보내 주세요.',
+                      style: textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    OutlinedButton(
+                      key: const Key('propose-register-job'),
+                      onPressed: () {
+                        ref.read(jobRegistrationPrefillProvider.notifier).state =
+                            JobPrefillData(
+                              siteName: '',
+                              trade: contact.tradeCode,
+                              startDate: DateTime.now().add(
+                                const Duration(days: 1),
+                              ),
+                              endDate: DateTime.now().add(
+                                const Duration(days: 1),
+                              ),
+                            );
+                        Navigator.of(context).pop();
+                        context.push('/jobs/register');
+                      },
+                      child: const Text('구인공고 올리러 가기'),
+                    ),
+                  ],
+                ),
               )
             else
               for (final job in jobs)
-                Container(
-                  margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                  child: _ProposalJobTile(
+                    job: job,
+                    selected: selected?.id == job.id,
+                    onTap: () => setState(() {
+                      _selectedJobId = job.id;
+                      _error = null;
+                    }),
                   ),
-                  decoration: BoxDecoration(
-                    color: AppColors.navySurface,
-                    borderRadius: AppRadii.borderMd,
-                    border: Border.all(color: AppColors.divider),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              job.siteName,
-                              style: textTheme.titleSmall,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: AppSpacing.hairline),
-                            Text(
-                              '${_md(job.workStartDate)}–${_md(job.workEndDate)} · '
-                              '일당 ${MoneyFormat.won(job.dailyWage)} · '
-                              '모집 ${job.headcount}명',
-                              style: textTheme.labelSmall,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
+                ),
+            if (selected != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              // 고른 공고 상세 — 보내기 전에 조건을 그대로 확인 (검수 35)
+              Container(
+                key: const Key('propose-selected-detail'),
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: AppColors.navySurface,
+                  borderRadius: AppRadii.borderMd,
+                  border: Border.all(color: AppColors.gold),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            selected.siteName,
+                            style: textTheme.titleSmall,
+                          ),
                         ),
+                        if (selected.isPrivate)
+                          OkChip(label: '비공개', color: AppColors.warning),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      '${selected.tradeName} · '
+                      '${_md(selected.workStartDate)}~${_md(selected.workEndDate)}'
+                      ' (${selected.workEndDate.difference(selected.workStartDate).inDays + 1}일)'
+                      ' · ${selected.workStartTime}~${selected.workEndTime}',
+                      style: textTheme.bodySmall,
+                    ),
+                    for (final r in selected.effectiveGradeRequirements.where(
+                      (r) => r.headcount > 0,
+                    ))
+                      Text(
+                        '${r.skillLevel.label} ${r.headcount}명 · '
+                        '일당 ${MoneyFormat.won(r.dailyWageWon)}',
+                        style: textTheme.bodySmall,
                       ),
-                      TextButton(
-                        key: Key('propose-existing-${job.id}'),
-                        onPressed: () => _sendExisting(job),
-                        child: const Text('이 공고로 제안'),
-                      ),
-                    ],
-                  ),
-                ),
-            const Divider(height: AppSpacing.lg),
-
-            Text('새 비공개 공고로 일 보내기', style: textTheme.titleSmall),
-            const SizedBox(height: AppSpacing.xxs),
-            Text(
-              '보내면 비공개 공고가 자동으로 만들어지고, 수락하면 일반 체결과 '
-              '똑같이 계약·스케줄에 올라갑니다.',
-              style: textTheme.bodySmall,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                SizedBox(
-                  width: AppSpacing.iconHero,
-                  child: Text('공종', style: textTheme.bodySmall),
-                ),
-                Expanded(
-                  child: Text(
-                    contact.tradeCode,
-                    style: textTheme.titleSmall,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              children: [
-                SizedBox(
-                  width: AppSpacing.iconHero,
-                  child: Text('근무 날짜', style: textTheme.bodySmall),
-                ),
-                Expanded(
-                  child: OutlinedButton(
-                    key: const Key('propose-start-date'),
-                    onPressed: () => _pickDate(isStart: true),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+                    Text(
+                      '${selected.paymentMethods.isEmpty ? '지급 방식 미정' : selected.paymentMethods.first}'
+                      '${selected.recruitAsTeam ? ' · 팀으로 구함' : ''}',
+                      style: textTheme.labelSmall,
                     ),
-                    child: Text(
-                      '시작 ${_md(_start)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
+                  ],
                 ),
-                const SizedBox(width: AppSpacing.xxs),
-                Expanded(
-                  child: OutlinedButton(
-                    key: const Key('propose-end-date'),
-                    onPressed: () => _pickDate(isStart: false),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
-                    ),
-                    child: Text(
-                      '종료 ${_md(_end)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              children: [
-                SizedBox(
-                  width: AppSpacing.iconHero,
-                  child: Text('일당', style: textTheme.bodySmall),
-                ),
-                Expanded(
-                  child: TextField(
-                    key: const Key('propose-wage'),
-                    controller: _wageController,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                    ],
-                    decoration: const InputDecoration(
-                      hintText: '예) 250000',
-                      suffixText: '원',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: AppSpacing.iconHero,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.xs),
-                    child: Text('품수', style: textTheme.bodySmall),
-                  ),
-                ),
-                Expanded(
-                  child: Wrap(
-                    spacing: AppSpacing.xxs,
-                    children: [
-                      for (final value in [0.5, 1.0, 1.5, 2.0])
-                        ChoiceChip(
-                          key: Key('propose-poom-${value.toStringAsFixed(1)}'),
-                          label: Text(_poomLabel(value)),
-                          selected: _poom == value,
-                          visualDensity: VisualDensity.compact,
-                          onSelected: (_) => setState(() => _poom = value),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              '지급 방식 (업체 기본값 ${Mocks.employerDefaultPayMethod}으로 채웠습니다)',
-              style: textTheme.bodySmall,
-            ),
-            const SizedBox(height: AppSpacing.xxs),
-            Wrap(
-              spacing: AppSpacing.xxs,
-              children: [
-                for (final method in Mocks.payMethods)
-                  ChoiceChip(
-                    key: Key('propose-pay-$method'),
-                    label: Text(method),
-                    selected: _payMethod == method,
-                    visualDensity: VisualDensity.compact,
-                    onSelected: (_) => setState(() => _payMethod = method),
-                  ),
-              ],
-            ),
+              ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
@@ -1211,14 +998,102 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
               height: AppSpacing.xxl,
               child: ElevatedButton(
                 key: const Key('propose-submit'),
-                onPressed: _submitNew,
-                child: const Text(
-                  '일 보내기',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                onPressed: selected == null ? null : () => _send(selected),
+                child: Text(
+                  selected == null ? '보낼 공고를 골라 주세요' : '이 공고로 일 보내기',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 공고 한 줄 — 고르면 골드 테두리. 비공개 공고에는 [비공개] 표시 (검수 36).
+class _ProposalJobTile extends StatelessWidget {
+  const _ProposalJobTile({
+    required this.job,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final JobPostingMock job;
+  final bool selected;
+  final VoidCallback onTap;
+
+  static String _md(DateTime d) => '${d.month}/${d.day}';
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Material(
+      color: selected ? AppColors.goldSoft : AppColors.navySurface,
+      borderRadius: AppRadii.borderMd,
+      child: InkWell(
+        key: Key('propose-job-${job.id}'),
+        borderRadius: AppRadii.borderMd,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: AppRadii.borderMd,
+            border: Border.all(
+              color: selected ? AppColors.gold : AppColors.divider,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                selected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                size: AppSpacing.iconMd,
+                color: selected ? AppColors.gold : AppColors.textTertiary,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            job.siteName,
+                            style: textTheme.titleSmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (job.isPrivate) ...[
+                          const SizedBox(width: AppSpacing.xxs),
+                          OkChip(
+                            label: '비공개',
+                            color: AppColors.warning,
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.hairline),
+                    Text(
+                      '${_md(job.workStartDate)}–${_md(job.workEndDate)} · '
+                      '일당 ${MoneyFormat.won(job.dailyWage)} · '
+                      '모집 ${job.headcount}명',
+                      style: textTheme.labelSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

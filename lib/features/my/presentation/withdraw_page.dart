@@ -141,7 +141,7 @@ class WithdrawPage extends ConsumerWidget {
                       const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         child: Text(
-                          '진행 중인 계약이나 미확인 정산이 있어 지금은 탈퇴할 수 없습니다',
+                          '진행 중인 계약이나 미지불 정산이 있어 지금은 탈퇴할 수 없습니다',
                           style: textTheme.titleSmall!.copyWith(
                             color: AppColors.error,
                             fontWeight: FontWeight.w800,
@@ -178,7 +178,7 @@ class WithdrawPage extends ConsumerWidget {
             ),
           ] else ...[
             Text(
-              '탈퇴할 수 있는 상태입니다. 진행 중인 계약이나 미확인 정산이 없습니다.',
+              '탈퇴할 수 있는 상태입니다. 진행 중인 계약이나 미지불 정산이 없습니다.',
               style: textTheme.bodyMedium!.copyWith(color: AppColors.success),
             ),
             const SizedBox(height: AppSpacing.md),

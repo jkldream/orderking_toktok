@@ -198,8 +198,8 @@ List<WithdrawalBlocker> withdrawalBlockers({
 
     final label = siteNames[c.siteId] ?? c.employerName;
     final reason = ongoing
-        ? (unpaid > 0 ? '진행 중 · 미확인 $unpaid일' : '진행 중')
-        : '미확인 정산 $unpaid일';
+        ? (unpaid > 0 ? '진행 중 · 미지불 $unpaid일' : '진행 중')
+        : '미지불 정산 $unpaid일';
     blockers.add(
       WithdrawalBlocker(
         contractId: c.id,

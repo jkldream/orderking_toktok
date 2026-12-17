@@ -116,7 +116,8 @@ void main() {
       );
 
       expect(find.text('인력배치'), findsWidgets);
-      expect(find.text('배치된 인력'), findsWidgets);
+      // 2026-12-18 팀장 직접 검수 13: '배치된 인력'이 차수별 '체결 리스트'로 바뀌었습니다.
+      expect(find.text('체결 리스트'), findsWidgets);
     });
 
     testWidgets('지원자 N명 대기 칩은 그 공고 지원자 관리로 가고, 공고가 없으면 칩도 없다',

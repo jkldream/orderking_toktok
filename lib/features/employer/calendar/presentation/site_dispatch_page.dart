@@ -13,10 +13,11 @@ import 'package:order_king/features/common/job_board/application/job_board_jobs_
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/poom_ledger_notifier.dart';
+import 'package:order_king/features/employer/job_register/application/job_registration_notifier.dart';
 import 'package:order_king/features/employer/job_register/presentation/widgets/register_select_chip.dart';
-import 'package:order_king/features/employer/job_register/presentation/widgets/urgent_job_sheet.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_chip.dart';
+import 'package:order_king/shared/widgets/ok_number_field.dart';
 
 /// 인력배치 전체화면 — 상단 뒤로가기만, 공종은 이 페이지에서 탭 전환.
 ///
@@ -93,11 +94,29 @@ class _SiteDispatchPageState extends ConsumerState<SiteDispatchPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('인력배치', style: textTheme.titleLarge),
-                        Text(
-                          site.siteName,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodySmall,
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                site.siteName,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            // 현장명 옆에 **총 공사 기간 날짜와 총 일수** (검수 7)
+                            Text(
+                              '${DateFormat('M/d').format(site.startDate)}'
+                              '~${DateFormat('M/d').format(site.endDate)}'
+                              ' · 총 ${site.durationDays}일',
+                              key: const Key('dispatch-total-period'),
+                              style: textTheme.bodySmall!.copyWith(
+                                color: AppColors.gold,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -116,6 +135,8 @@ class _SiteDispatchPageState extends ConsumerState<SiteDispatchPage> {
                 ),
               )
             else ...[
+              // 시뮬레이션 — **현장명 아래, 공종 목록 위** (검수 11)
+              _SiteSimulationCard(site: site),
               SizedBox(
                 height: AppSpacing.xxl,
                 child: ListView.separated(
@@ -254,53 +275,65 @@ class _ProcessDispatchPanel extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        Text('필요 인원', style: textTheme.titleSmall),
+        Text('필요 인원 · 일당', style: textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.hairline),
+        Text(
+          '등급별 인원 옆에서 일당을 +/− 하거나 직접 고칠 수 있습니다. '
+          '저장한 일당은 그대로 구인공고에 실립니다.',
+          style: textTheme.labelSmall!.copyWith(
+            color: AppColors.textTertiary,
+          ),
+        ),
         const SizedBox(height: AppSpacing.sm),
-        _HeadcountRow(
+        _HeadcountWageRow(
           label: '기공',
           value: process.seniorHeadcount,
-          onChanged: (v) => notifier.updateProcessHeadcount(
+          wageWon: process.seniorWageWon,
+          onHeadcount: (v) => notifier.updateProcessHeadcount(
             siteId: site.id,
             processId: process.id,
             senior: v,
           ),
+          onWage: (v) => notifier.updateProcessCosts(
+            siteId: site.id,
+            processId: process.id,
+            seniorWageWon: v,
+          ),
         ),
-        _HeadcountRow(
+        _HeadcountWageRow(
           label: '준공',
           value: process.midHeadcount,
-          onChanged: (v) => notifier.updateProcessHeadcount(
+          wageWon: process.midWageWon,
+          onHeadcount: (v) => notifier.updateProcessHeadcount(
             siteId: site.id,
             processId: process.id,
             mid: v,
           ),
+          onWage: (v) => notifier.updateProcessCosts(
+            siteId: site.id,
+            processId: process.id,
+            midWageWon: v,
+          ),
         ),
-        _HeadcountRow(
+        _HeadcountWageRow(
           label: '초공',
           value: process.juniorHeadcount,
-          onChanged: (v) => notifier.updateProcessHeadcount(
+          wageWon: process.juniorWageWon,
+          onHeadcount: (v) => notifier.updateProcessHeadcount(
             siteId: site.id,
             processId: process.id,
             junior: v,
+          ),
+          onWage: (v) => notifier.updateProcessCosts(
+            siteId: site.id,
+            processId: process.id,
+            juniorWageWon: v,
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
 
         // ── 구인 차수 — 1차 → 2차 → 3차…
-        Row(
-          children: [
-            Expanded(child: Text('구인 차수', style: textTheme.titleSmall)),
-            OutlinedButton.icon(
-              onPressed: () => _openExtraRound(context, ref, site, process),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('추가 구인 올리기'),
-              style: OutlinedButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.xs),
+        // 공고가 없으면 [구인공고 올리기]만, 있으면 목록 위 [추가 구인 올리기]. (검수 10)
         if (jobs.isEmpty)
           Container(
             padding: const EdgeInsets.all(AppSpacing.sm),
@@ -315,14 +348,30 @@ class _ProcessDispatchPanel extends ConsumerWidget {
                 Text('아직 구인 공고가 없습니다.', style: textTheme.bodySmall),
                 const SizedBox(height: AppSpacing.xs),
                 ElevatedButton(
-                  onPressed: () =>
-                      _openExtraRound(context, ref, site, process, round: 1),
+                  key: const Key('dispatch-job-post'),
+                  onPressed: () => _openJobPost(context, ref, site, process),
                   child: const Text('구인공고 올리기'),
                 ),
               ],
             ),
           )
-        else
+        else ...[
+          Row(
+            children: [
+              Expanded(child: Text('구인 차수', style: textTheme.titleSmall)),
+              OutlinedButton.icon(
+                key: const Key('dispatch-add-round'),
+                onPressed: () => _openJobPost(context, ref, site, process),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('추가 구인 올리기'),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
           for (final job in jobs)
             _RoundCard(
               job: job,
@@ -330,9 +379,17 @@ class _ProcessDispatchPanel extends ConsumerWidget {
               onOpenApplicants: () =>
                   context.push('/jobs/${job.id}/applicants'),
             ),
+        ],
 
         const SizedBox(height: AppSpacing.md),
-        Text('배치된 인력', style: textTheme.titleSmall),
+        Text('체결 리스트', style: textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          '차수별로 나눠 보여 줍니다. 기술자 줄을 누르면 그 자리에서 날짜별 품수를 고칠 수 있습니다.',
+          style: textTheme.labelSmall!.copyWith(
+            color: AppColors.textTertiary,
+          ),
+        ),
         const SizedBox(height: AppSpacing.xs),
         if (contracts.isEmpty)
           Text(
@@ -340,8 +397,7 @@ class _ProcessDispatchPanel extends ConsumerWidget {
             style: textTheme.bodySmall,
           )
         else
-          for (final contract in contracts)
-            _PlacementRow(contract: contract, poom: poom),
+          ..._contractGroups(context, site, process, jobs, contracts, poom),
         const SizedBox(height: AppSpacing.md),
         Text('품수 조정 기록', style: textTheme.titleSmall),
         const SizedBox(height: AppSpacing.xs),
@@ -366,7 +422,106 @@ class _ProcessDispatchPanel extends ConsumerWidget {
     );
   }
 
+  /// 체결 리스트 — **1차 / 2차 추가 / 3차 추가** 식으로 나누고
+  /// 차수 옆에 그 공사의 기간(시작~끝·일수)을 적습니다 (검수 13·14).
+  List<Widget> _contractGroups(
+    BuildContext context,
+    EmployerSiteMock site,
+    SiteProcessMock process,
+    List<JobPostingMock> jobs,
+    List<ContractMock> contracts,
+    PoomLedgerNotifier poom,
+  ) {
+    final groups = <({String label, DateTime start, DateTime end, List<ContractMock> rows})>[];
+    for (final job in jobs) {
+      final rows = contracts.where((c) => c.jobId == job.id).toList();
+      if (rows.isEmpty) continue;
+      final label = job.round <= 1 ? '1차' : '${job.round}차 추가';
+      groups.add(
+        (
+          label: label,
+          start: job.workStartDate,
+          end: job.workEndDate,
+          rows: rows,
+        ),
+      );
+    }
+    // 차수와 무관한 계약(공고 없이 들어온 체결)은 마지막 줄로.
+    final known = {
+      for (final job in jobs)
+        if (contracts.any((c) => c.jobId == job.id)) job.id,
+    };
+    final rest = contracts.where((c) => !known.contains(c.jobId)).toList();
+    if (rest.isNotEmpty) {
+      final starts = rest.map((c) => c.startDate).toList()..sort();
+      final ends = rest.map((c) => c.endDate).toList()..sort();
+      groups.add(
+        (
+          label: '기타 체결',
+          start: starts.first,
+          end: ends.last,
+          rows: rest,
+        ),
+      );
+    }
+
+    final widgets = <Widget>[];
+    for (final group in groups) {
+      final days = DateTime(group.end.year, group.end.month, group.end.day)
+              .difference(
+                DateTime(group.start.year, group.start.month, group.start.day),
+              )
+              .inDays +
+          1;
+      widgets.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(0, AppSpacing.xs, 0, AppSpacing.xxs),
+          child: Text(
+            '${group.label} · '
+            '${DateFormat('M/d').format(group.start)}~'
+            '${DateFormat('M/d').format(group.end)} · $days일 · '
+            '${group.rows.length}명',
+            key: ValueKey('contract-group-${group.label}'),
+            style: Theme.of(context).textTheme.labelMedium!.copyWith(
+              color: AppColors.gold,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      );
+      for (final contract in group.rows) {
+        widgets.add(_PlacementRow(contract: contract, poom: poom));
+      }
+    }
+    return widgets;
+  }
+
   static String _poomLabel(double value) => value.toStringAsFixed(1);
+
+  /// [구인공고 올리기] — **공고 작성 페이지**로 넘깁니다.
+  /// 현장명·공종·인원·단가·기간이 입력된 상태로 열려 추가 작성만 하면 됩니다 (검수 9).
+  void _openJobPost(
+    BuildContext context,
+    WidgetRef ref,
+    EmployerSiteMock site,
+    SiteProcessMock process,
+  ) {
+    ref.read(jobRegistrationPrefillProvider.notifier).state = JobPrefillData(
+      siteId: site.id,
+      siteName: site.siteName,
+      trade: process.name,
+      startDate: process.startDate,
+      endDate: process.endDate,
+      senior: process.seniorHeadcount,
+      mid: process.midHeadcount,
+      junior: process.juniorHeadcount,
+      seniorWageWon: process.seniorWageWon,
+      midWageWon: process.midWageWon,
+      juniorWageWon: process.juniorWageWon,
+    );
+    if (GoRouter.maybeOf(context) == null) return;
+    context.push('/jobs/register');
+  }
 
   /// 저장된 공종의 등급별 일당·자재비 수정 (스펙 2.1.1 상세 설정)
   Future<void> _openCostSheet(BuildContext context, WidgetRef ref) async {
@@ -392,33 +547,6 @@ class _ProcessDispatchPanel extends ConsumerWidget {
     ).showSnackBar(const SnackBar(content: Text('일당·자재비를 저장했습니다.')));
   }
 
-  Future<void> _openExtraRound(
-    BuildContext context,
-    WidgetRef ref,
-    EmployerSiteMock site,
-    SiteProcessMock process, {
-    int? round,
-  }) async {
-    final job = await showModalBottomSheet<JobPostingMock>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _RoundPostSheet(
-        site: site,
-        process: process,
-        round:
-            round ??
-            ref
-                .read(jobBoardJobsProvider.notifier)
-                .nextRound(site.id, process.name),
-      ),
-    );
-    if (job == null || !context.mounted) return;
-    ref.read(jobBoardJobsProvider.notifier).addJob(job);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('${job.round}차 구인 공고를 올렸습니다.')));
-  }
 }
 
 /// 구인 1차·2차·3차 카드 — 상태(공고 중/마감) + 체결 리스트
@@ -455,7 +583,14 @@ class _RoundCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('${job.round}차 구인', style: textTheme.titleSmall),
+                child: Text(
+                  // 차수 옆에 그 공사의 기간·일수 (검수 14)
+                  '${job.round}차 구인 · '
+                  '${DateFormat('M/d').format(job.workStartDate)}'
+                  '~${DateFormat('M/d').format(job.workEndDate)}'
+                  ' (${job.workEndDate.difference(job.workStartDate).inDays + 1}일)',
+                  style: textTheme.titleSmall,
+                ),
               ),
               OkChip(
                 label: job.status.label,
@@ -608,22 +743,6 @@ class _PlacementRow extends ConsumerWidget {
                     child: Text(contract.paymentSent ? '입금 완료 표시됨' : '입금 완료'),
                   ),
                 ),
-                if (contract.noShow) ...[
-                  const SizedBox(width: AppSpacing.xxs),
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () async {
-                        final job = await UrgentJobSheet.show(context);
-                        if (job == null || !context.mounted) return;
-                        ref.read(jobBoardJobsProvider.notifier).addJob(job);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('30초 급구 공고를 올렸습니다.')),
-                        );
-                      },
-                      child: const Text('급구 연결'),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -1280,20 +1399,29 @@ class _CostField extends StatelessWidget {
   }
 }
 
-class _HeadcountRow extends StatelessWidget {
-  const _HeadcountRow({
+class _HeadcountWageRow extends StatelessWidget {
+  const _HeadcountWageRow({
     required this.label,
     required this.value,
-    required this.onChanged,
+    required this.wageWon,
+    required this.onHeadcount,
+    required this.onWage,
   });
 
   final String label;
   final int value;
-  final ValueChanged<int> onChanged;
+
+  /// 그 등급의 하루 일당 (원) — 인력배치에서 고친 값이 그대로 저장됩니다.
+  final int wageWon;
+  final ValueChanged<int> onHeadcount;
+  final ValueChanged<int> onWage;
+
+  static const _stepManwon = 5; // 일당 +/− 는 5만원 단위
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final manwon = (wageWon / 10000).round();
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -1304,13 +1432,58 @@ class _HeadcountRow extends StatelessWidget {
             child: Text(label, style: textTheme.titleSmall),
           ),
           IconButton(
-            onPressed: value > 0 ? () => onChanged(value - 1) : null,
+            onPressed: value > 0 ? () => onHeadcount(value - 1) : null,
             icon: const Icon(Icons.remove),
+            visualDensity: VisualDensity.compact,
           ),
-          Text('$value명', style: textTheme.titleMedium),
+          Text('${value}명', style: textTheme.titleMedium),
           IconButton(
-            onPressed: value < 99 ? () => onChanged(value + 1) : null,
+            onPressed: value < 99 ? () => onHeadcount(value + 1) : null,
             icon: const Icon(Icons.add),
+            visualDensity: VisualDensity.compact,
+          ),
+          const SizedBox(width: AppSpacing.xxs),
+          // 일당 +/− (5만원) — 누르면 바로 저장되어 구인공고에 실립니다.
+          IconButton(
+            key: ValueKey('wage-minus-$label'),
+            tooltip: '일당 ${_stepManwon}만원 내리기',
+            onPressed: manwon > SiteInputLimits.minDailyWageManwon
+                ? () => onWage(((manwon - _stepManwon)
+                          .clamp(
+                            SiteInputLimits.minDailyWageManwon,
+                            SiteInputLimits.maxDailyWageManwon,
+                          )) *
+                      10000)
+                : null,
+            icon: const Icon(Icons.remove_circle_outline, size: 20),
+            visualDensity: VisualDensity.compact,
+          ),
+          SizedBox(
+            width: 74,
+            child: OkNumberField(
+              key: ValueKey('dispatch-wage-$label'),
+              initial: manwon,
+              suffix: '만원',
+              min: SiteInputLimits.minDailyWageManwon,
+              max: SiteInputLimits.maxDailyWageManwon,
+              emptyMessage: '일당을 입력해 주세요.',
+              rangeMessage: '일당은 1만원 ~ 1,000만원까지 입력할 수 있습니다.',
+              onChanged: (v) => onWage(v * 10000),
+            ),
+          ),
+          IconButton(
+            key: ValueKey('wage-plus-$label'),
+            tooltip: '일당 ${_stepManwon}만원 올리기',
+            onPressed: manwon < SiteInputLimits.maxDailyWageManwon
+                ? () => onWage(((manwon + _stepManwon)
+                          .clamp(
+                            SiteInputLimits.minDailyWageManwon,
+                            SiteInputLimits.maxDailyWageManwon,
+                          )) *
+                      10000)
+                : null,
+            icon: const Icon(Icons.add_circle_outline, size: 20),
+            visualDensity: VisualDensity.compact,
           ),
         ],
       ),
@@ -1318,308 +1491,64 @@ class _HeadcountRow extends StatelessWidget {
   }
 }
 
-/// 추가 구인 차수 공고 — 1차·2차·3차… (인원·일당·지급 방식·개별/팀)
-class _RoundPostSheet extends StatefulWidget {
-  const _RoundPostSheet({
-    required this.site,
-    required this.process,
-    required this.round,
-  });
+/// 현장 시뮬레이션 — 현장명 아래·공종 목록 위에 놓는 총 공사 금액 카드 (검수 11).
+class _SiteSimulationCard extends StatelessWidget {
+  const _SiteSimulationCard({required this.site});
 
   final EmployerSiteMock site;
-  final SiteProcessMock process;
-  final int round;
-
-  @override
-  State<_RoundPostSheet> createState() => _RoundPostSheetState();
-}
-
-class _RoundPostSheetState extends State<_RoundPostSheet> {
-  late int _senior;
-  late int _mid;
-  late int _junior;
-  late int _seniorWageManwon;
-  late int _midWageManwon;
-  late int _juniorWageManwon;
-  String _payment = Mocks.registerPaymentOptions.first;
-  bool _team = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final p = widget.process;
-    _senior = p.seniorHeadcount;
-    _mid = p.midHeadcount;
-    _junior = p.juniorHeadcount;
-    if (_senior + _mid + _junior == 0) _senior = 1;
-    _seniorWageManwon =
-        ((p.seniorWageWon > 0 ? p.seniorWageWon : 250000) / 10000).round();
-    _midWageManwon = ((p.midWageWon > 0 ? p.midWageWon : 200000) / 10000)
-        .round();
-    _juniorWageManwon =
-        ((p.juniorWageWon > 0 ? p.juniorWageWon : 150000) / 10000).round();
-  }
-
-  int get _totalHeadcount => _senior + _mid + _junior;
-
-  /// 등급별 인원·일당을 그대로 유지합니다 — 합치지 않습니다.
-  List<GradeRequirement> get _gradeRequirements => [
-    if (_senior > 0)
-      GradeRequirement(
-        skillLevel: SkillLevel.senior,
-        headcount: _senior,
-        dailyWageWon: _seniorWageManwon * 10000,
-      ),
-    if (_mid > 0)
-      GradeRequirement(
-        skillLevel: SkillLevel.mid,
-        headcount: _mid,
-        dailyWageWon: _midWageManwon * 10000,
-      ),
-    if (_junior > 0)
-      GradeRequirement(
-        skillLevel: SkillLevel.junior,
-        headcount: _junior,
-        dailyWageWon: _juniorWageManwon * 10000,
-      ),
-  ];
-
-  SkillLevel get _representativeSkill {
-    if (_senior > 0) return SkillLevel.senior;
-    if (_mid > 0) return SkillLevel.mid;
-    return SkillLevel.junior;
-  }
-
-  int get _maxWageWon => _gradeRequirements.fold(
-    0,
-    (m, r) => r.dailyWageWon > m ? r.dailyWageWon : m,
-  );
-
-  void _submit() {
-    final reqs = _gradeRequirements;
-    if (reqs.isEmpty) return;
-    final p = widget.process;
-    final now = DateTime.now();
-    final breakdown = reqs
-        .map(
-          (r) =>
-              '${r.skillLevel.label} ${r.headcount}명'
-              '(${MoneyFormat.won(r.dailyWageWon)})',
-        )
-        .join(' / ');
-    Navigator.of(context).pop(
-      JobPostingMock(
-        id: 'job-${now.millisecondsSinceEpoch}',
-        siteId: widget.site.id,
-        siteName: widget.site.siteName,
-        tradeName: p.name,
-        region: widget.site.address.isEmpty
-            ? Mocks.regionOptions.first
-            : widget.site.address,
-        skillLevel: _representativeSkill,
-        headcount: _totalHeadcount,
-        dailyWage: _maxWageWon,
-        workStartDate: p.startDate,
-        workEndDate: p.endDate,
-        description: '${p.name} $breakdown · ${widget.round}차 구인',
-        equipmentNeeded: const [],
-        employer: Mocks.employers.first,
-        gradeRequirements: reqs,
-        recruitAsTeam: _team,
-        paymentMethods: [_payment],
-        employerName: Mocks.registerEmployerPrefill.name,
-        employerPhone: Mocks.registerEmployerPrefill.phone,
-        round: widget.round,
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          0,
-          AppSpacing.md,
-          MediaQuery.of(context).viewInsets.bottom + AppSpacing.md,
-        ),
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Text(
-              '${widget.process.name} · ${widget.round}차 구인',
-              style: textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.xxs),
-            Text(
-              '${widget.site.siteName} · '
-              '${widget.process.startDate.month}/${widget.process.startDate.day}'
-              '~${widget.process.endDate.month}/${widget.process.endDate.day}',
-              style: textTheme.bodySmall,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text('등급별 인원·일당 — 등급마다 따로 정산합니다', style: textTheme.labelSmall),
-            const SizedBox(height: AppSpacing.xs),
-            _RoundGradeRow(
-              label: '기공',
-              headcount: _senior,
-              onHeadcount: (v) => setState(() => _senior = v),
-              wageManwon: _seniorWageManwon,
-              onWage: (v) => setState(() => _seniorWageManwon = v),
-            ),
-            _RoundGradeRow(
-              label: '준공',
-              headcount: _mid,
-              onHeadcount: (v) => setState(() => _mid = v),
-              wageManwon: _midWageManwon,
-              onWage: (v) => setState(() => _midWageManwon = v),
-            ),
-            _RoundGradeRow(
-              label: '초공',
-              headcount: _junior,
-              onHeadcount: (v) => setState(() => _junior = v),
-              wageManwon: _juniorWageManwon,
-              onWage: (v) => setState(() => _juniorWageManwon = v),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text('지급 방식', style: textTheme.titleSmall),
-            const SizedBox(height: AppSpacing.xxs),
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: [
-                for (final p in Mocks.registerPaymentOptions)
-                  RegisterSelectChip(
-                    label: p,
-                    selected: _payment == p,
-                    onSelected: (_) => setState(() => _payment = p),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Wrap(
-              children: [
-                RegisterSelectChip(
-                  label: '팀으로 구함',
-                  selected: _team,
-                  onSelected: (v) => setState(() => _team = v),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            ElevatedButton(
-              onPressed: _totalHeadcount > 0 ? _submit : null,
-              child: Text('${widget.round}차 구인 공고 올리기'),
-            ),
-          ],
-        ),
+    final labor = site.plannedLaborWon;
+    final material = site.plannedMaterialWon;
+    final total = labor + material;
+    final poom = site.plannedPoomTotal;
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.sm,
       ),
-    );
-  }
-}
-
-/// 구인 시트 — 등급 한 줄의 인원·일당 stepper.
-class _RoundGradeRow extends StatelessWidget {
-  const _RoundGradeRow({
-    required this.label,
-    required this.headcount,
-    required this.onHeadcount,
-    required this.wageManwon,
-    required this.onWage,
-  });
-
-  final String label;
-  final int headcount;
-  final ValueChanged<int> onHeadcount;
-  final int wageManwon;
-  final ValueChanged<int> onWage;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppColors.navyElevated,
+        borderRadius: AppRadii.borderMd,
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(label, style: textTheme.titleSmall),
-          const SizedBox(height: AppSpacing.hairline),
           Row(
             children: [
-              _RoundStepper(
-                label: '인원',
-                value: headcount,
-                suffix: '명',
-                min: 0,
-                max: 99,
-                onChanged: onHeadcount,
+              Expanded(
+                child: Text('시뮬레이션', style: textTheme.titleSmall),
               ),
-              const Spacer(),
-              _RoundStepper(
-                label: '일당',
-                value: wageManwon,
-                suffix: '만원',
-                min: 1,
-                max: 99,
-                onChanged: onWage,
+              Text(
+                '공종 ${site.processes.length}개 · 계획 $poom품',
+                style: textTheme.labelSmall!.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
             ],
           ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            '계획 인건비 ${MoneyFormat.won(labor)} · 계획 자재비 ${MoneyFormat.won(material)}',
+            style: textTheme.labelSmall!.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.hairline),
+          Text(
+            '총 공사 금액 ${MoneyFormat.won(total)}',
+            key: const Key('dispatch-simulation-total'),
+            style: textTheme.titleMedium!.copyWith(color: AppColors.gold),
+          ),
         ],
       ),
-    );
-  }
-}
-
-class _RoundStepper extends StatelessWidget {
-  const _RoundStepper({
-    required this.label,
-    required this.value,
-    required this.suffix,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-  });
-
-  final String label;
-  final int value;
-  final String suffix;
-  final int min;
-  final int max;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(label, style: textTheme.bodySmall),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-          padding: EdgeInsets.zero,
-          onPressed: value > min ? () => onChanged(value - 1) : null,
-          icon: const Icon(Icons.remove_circle_outline, size: 18),
-        ),
-        SizedBox(
-          width: 48,
-          child: Text(
-            '$value$suffix',
-            textAlign: TextAlign.center,
-            style: textTheme.bodyMedium,
-          ),
-        ),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-          padding: EdgeInsets.zero,
-          onPressed: value < max ? () => onChanged(value + 1) : null,
-          icon: const Icon(Icons.add_circle_outline, size: 18),
-        ),
-      ],
     );
   }
 }

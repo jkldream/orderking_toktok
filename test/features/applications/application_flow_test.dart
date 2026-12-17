@@ -251,6 +251,10 @@ void main() {
       await tester.tap(card);
       await tester.pumpAndSettle();
 
+      // 카드가 스크롤 밖이면 탭이 빗나가므로 화면 안으로 먼저 가져옵니다
+      // (기본 정렬이 최신순으로 바뀌어 카드 순서가 달라졌습니다 — 검수 16).
+      await tester.ensureVisible(find.text('지원하기'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('지원하기'));
       await tester.pumpAndSettle();
 
@@ -291,11 +295,14 @@ void main() {
 
       await tester.tap(tab('체결확정').first);
       await tester.pumpAndSettle();
-      expect(find.textContaining('한빛건설'), findsWidgets);
+      final inHired = find.textContaining('한빛건설').evaluate().isNotEmpty;
 
       // 입금대기 — 미확인 경과일과 [입금 확인] 버튼.
+      // (데모 계약이 오늘 끝나는 날에는 그 계약이 입금대기로 올라오므로 두 탭을 모두 봅니다)
       await tester.tap(tab('입금대기').first);
       await tester.pumpAndSettle();
+      final inDue = find.textContaining('한빛건설').evaluate().isNotEmpty;
+      expect(inHired || inDue, isTrue);
       expect(find.textContaining('영통종합인테리어'), findsWidgets);
       expect(find.text('입금 확인'), findsWidgets);
 

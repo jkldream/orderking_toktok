@@ -4,7 +4,6 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/shared/models/ui_models.dart';
-import 'package:order_king/shared/widgets/ok_chip.dart';
 
 /// 공종 / 지역 / 기술등급을 한 줄로 고르는 필터바.
 class OkFilterBar extends ConsumerWidget {
@@ -57,24 +56,88 @@ class OkFilterBar extends ConsumerWidget {
             },
           ),
           const SizedBox(width: AppSpacing.xs),
-          ...SkillLevel.values.map((level) {
-            final selected = filter.skillLevel == level;
-            return Padding(
+          // 등급 필터 — **체크박스(복수 선택)** (2026-12-18 팀장 직접 검수 17)
+          for (final level in SkillLevel.values)
+            Padding(
               padding: const EdgeInsets.only(right: AppSpacing.xs),
-              child: OkChip(
+              child: _CheckChip(
+                key: Key('grade-check-${level.label}'),
                 label: level.label,
-                selected: selected,
-                onTap: () {
-                  if (selected) {
-                    onChanged(filter.copyWith(clearSkillLevel: true));
-                  } else {
-                    onChanged(filter.copyWith(skillLevel: level));
-                  }
-                },
+                checked: filter.skillLevels.contains(level),
+                onTap: () => onChanged(filter.toggleSkillLevel(level)),
               ),
-            );
-          }),
+            ),
+          // 팀 단위 보기 — 팀으로 구하는 공고만 (검수 21)
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.xs),
+            child: _CheckChip(
+              key: const Key('team-only-check'),
+              label: '팀 단위',
+              checked: filter.teamOnly,
+              onTap: () => onChanged(filter.copyWith(teamOnly: !filter.teamOnly)),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// 체크박스형 필터 칩 — 체크 표시가 있고 여러 개를 함께 고를 수 있습니다.
+class _CheckChip extends StatelessWidget {
+  const _CheckChip({
+    super.key,
+    required this.label,
+    required this.checked,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool checked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Material(
+      color: checked ? AppColors.goldSoft : AppColors.chipBackground,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadii.borderPill,
+        side: BorderSide(
+          color: checked ? AppColors.gold : AppColors.divider,
+        ),
+      ),
+      child: InkWell(
+        customBorder: RoundedRectangleBorder(
+          borderRadius: AppRadii.borderPill,
+        ),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                checked
+                    ? Icons.check_box_rounded
+                    : Icons.check_box_outline_blank_rounded,
+                size: AppSpacing.iconSm,
+                color: checked ? AppColors.gold : AppColors.textTertiary,
+              ),
+              const SizedBox(width: AppSpacing.hairline),
+              Text(
+                label,
+                style: textTheme.labelMedium!.copyWith(
+                  color: checked ? AppColors.gold : AppColors.textPrimary,
+                  fontWeight: checked ? FontWeight.w700 : null,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -19,10 +19,12 @@ class JobBoardFilterNotifier extends StateNotifier<JobBoardFilter> {
   void update(JobBoardFilter next) => state = next;
 }
 
-/// 구인공고 정렬 (스펙 1.1) — 기본은 **근무 시작일 가까운 순**, 최신순은 옵션.
+/// 구인공고 정렬 (스펙 1.1, 2026-12-18 팀장 직접 검수 16) —
+/// **기본값은 최신순**(최근에 올린 공고부터)입니다.
+/// 시작일순은 옵션입니다.
 enum JobSortOrder {
-  startDate('시작일순', '근무 시작일이 가까운 순'),
-  latest('최신순', '최근에 올린 공고부터');
+  latest('최신순', '최근에 올린 공고부터'),
+  startDate('시작일순', '근무 시작일이 가까운 순');
 
   const JobSortOrder(this.label, this.description);
 
@@ -36,7 +38,8 @@ final jobSortOrderProvider =
     );
 
 class JobSortOrderNotifier extends StateNotifier<JobSortOrder> {
-  JobSortOrderNotifier() : super(JobSortOrder.startDate);
+  // 2026-12-18 팀장 직접 검수 16: 기본 정렬은 최신순.
+  JobSortOrderNotifier() : super(JobSortOrder.latest);
 
   void select(JobSortOrder order) => state = order;
 }
@@ -138,15 +141,18 @@ final filteredJobsProvider = Provider<List<JobPostingMock>>(
     if (filter.region != null) {
       list = list.where((j) => j.region == filter.region).toList();
     }
-    if (filter.skillLevel != null) {
-      final level = filter.skillLevel!;
-      list = list.where((j) => _jobMatchesSkillLevel(j, level)).toList();
+    // 등급은 **체크박스 복수 선택** — 고른 등급 중 하나라도 모집하면 남깁니다.
+    if (filter.skillLevels.isNotEmpty) {
+      final levels = filter.skillLevels;
+      list = list.where((j) => levels.any((l) => _jobMatchesSkillLevel(j, l))).toList();
+    }
+    // 팀 단위 보기 — 팀으로 구하는 공고만 (검수 21)
+    if (filter.teamOnly) {
+      list = list.where((j) => j.recruitAsTeam).toList();
     }
 
-    // 기본 정렬: 근무 시작일이 가까운 순 (스펙 1.1 확정)
-    if (order == JobSortOrder.latest) {
-      list.sort((a, b) => b.workStartDate.compareTo(a.workStartDate));
-    } else {
+    // 기본 정렬(최신순)은 목록이 쌓인 순서 그대로 둡니다 — 새 공고가 맨 앞입니다.
+    if (order == JobSortOrder.startDate) {
       list.sort((a, b) => a.workStartDate.compareTo(b.workStartDate));
     }
 
