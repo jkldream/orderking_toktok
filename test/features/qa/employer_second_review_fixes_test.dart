@@ -79,15 +79,16 @@ void main() {
     );
   }
 
-  // ── 1.2 막대 식별: 현장 색 범례 ─────────────────────────────────
-  group('1.2 현장 색 범례', () {
-    testWidgets('달력 아래에 이 달 현장의 색과 이름이 함께 서고, 누르면 그 현장 카드가 열린다',
+  // ── 1.2 막대 식별: 현장 이름이 막대 위에 직접 ──────────────────
+  // (2026-12-17 구름이 추가 검수 13 — 달력 아래 색 범례를 없애고 막대에 이름을 찍음)
+  group('1.2 막대 식별', () {
+    testWidgets('달력 막대 위에 현장 이름이 직접 찍히고, 누르면 그 현장 카드가 열린다',
         (tester) async {
       final today = DateTime.now();
-      final a = site(id: 's-a', name: '범례 현장 A', color: 0);
+      final a = site(id: 's-a', name: '막대 현장 A', color: 0);
       final b = site(
         id: 's-b',
-        name: '범례 현장 B',
+        name: '막대 현장 B',
         color: 1,
         start: DateTime(today.year, today.month, 20),
         end: DateTime(today.year, today.month, 25),
@@ -102,20 +103,24 @@ void main() {
       addTearDown(container.dispose);
       await pumpPage(tester, const EmployerCalendarPage(), container: container);
 
-      expect(find.byKey(const ValueKey('site-color-legend')), findsOneWidget);
-      final legendA = find.byKey(const ValueKey('site-legend-s-a'));
-      final legendB = find.byKey(const ValueKey('site-legend-s-b'));
-      expect(legendA, findsOneWidget);
-      expect(legendB, findsOneWidget);
+      // 색 범례는 없앴고, 막대가 현장 이름을 직접 들고 있습니다.
+      expect(find.byKey(const ValueKey('site-color-legend')), findsNothing);
+      Finder barsOf(String id) => find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key as ValueKey<String>).value.startsWith('site-bar-$id-'),
+      );
+      final barA = barsOf('s-a');
+      expect(barA, findsWidgets);
       expect(
-        find.descendant(of: legendA, matching: find.text('범례 현장 A')),
+        find.descendant(of: barA.first, matching: find.text('막대 현장 A')),
         findsOneWidget,
       );
 
-      // 범례의 B를 누르면 B의 날짜(20일)로 이동하고 B 카드가 펼쳐집니다.
-      await tester.tap(
-        find.descendant(of: legendB, matching: find.text('범례 현장 B')),
-      );
+      // 막대의 B를 누르면 B의 날짜(20일)로 이동하고 B 카드가 펼쳐집니다.
+      final barB = barsOf('s-b');
+      expect(barB, findsWidgets);
+      await tester.tap(barB.first);
       await tester.pumpAndSettle();
       final state = container.read(employerSitesProvider);
       expect(state.selectedDate.day, 20);
@@ -123,7 +128,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(EmployerSiteCard),
-          matching: find.text('범례 현장 B'),
+          matching: find.text('막대 현장 B'),
         ),
         findsOneWidget,
       );
@@ -156,7 +161,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('site-legend-empty')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('calendar-empty-month-note')),
+        findsOneWidget,
+      );
       expect(find.text('이 달에 걸친 현장이 없습니다.'), findsOneWidget);
     });
   });
@@ -390,7 +398,7 @@ void main() {
 
       int barCount() => tester
           .widgetList<Positioned>(find.byType(Positioned))
-          .where((p) => p.height == 4.0)
+          .where((p) => p.height == EmployerMonthCalendar.siteBarHeight)
           .length;
 
       await tester.tap(find.byIcon(Icons.chevron_left).first);
@@ -456,9 +464,9 @@ void main() {
     });
   });
 
-  // ── 추가: 현장명 수정·현장 삭제 버튼 ────────────────────────────
+  // ── 추가: 현장명 수정·삭제·마감은 편집 시트 안 ──────────────
   group('추가 현장명 수정·삭제', () {
-    testWidgets('카드에 [현장명 수정]·[현장 삭제] 버튼이 보이고, 수정은 편집 시트를 연다',
+    testWidgets('카드는 편집 아이콘을 들고 있고, 누르면 편집 시트에 삭제·마감이 있다',
         (tester) async {
       final container = ProviderContainer(
         overrides: [
@@ -470,15 +478,17 @@ void main() {
       addTearDown(container.dispose);
       await pumpPage(tester, const EmployerCalendarPage(), container: container);
 
+      // 카드 겉면에는 이름 수정 아이콘 하나만 — 삭제·마감은 편집 시트 안으로 옮겼습니다.
       final edit = find.byKey(const ValueKey('site-edit-button'));
-      final delete = find.byKey(const ValueKey('site-delete-button'));
       expect(edit, findsOneWidget);
-      expect(delete, findsOneWidget);
+      expect(find.byKey(const ValueKey('site-delete-button')), findsNothing);
 
       await tester.ensureVisible(edit);
       await tester.tap(edit);
       await tester.pumpAndSettle();
       expect(find.text('현장 정보 수정'), findsOneWidget);
+      expect(find.byKey(const Key('site-edit-delete')), findsOneWidget);
+      expect(find.byKey(const Key('site-edit-close')), findsOneWidget);
     });
 
     testWidgets('현장 삭제를 확인하면 달력과 카드에서 사라진다', (tester) async {
@@ -494,9 +504,12 @@ void main() {
       addTearDown(container.dispose);
       await pumpPage(tester, const EmployerCalendarPage(), container: container);
 
-      final delete = find.byKey(const ValueKey('site-delete-button'));
-      await tester.ensureVisible(delete);
-      await tester.tap(delete);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('site-edit-button')),
+      );
+      await tester.tap(find.byKey(const ValueKey('site-edit-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('site-edit-delete')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('site-delete-confirm')), findsOneWidget);
 
@@ -517,10 +530,11 @@ void main() {
 
       final card = find.byType(EmployerSiteCard).first;
       await tester.ensureVisible(card);
-      // 오늘 현장 카드 중 계약이 있는 현장을 고릅니다.
-      final delete = find.byKey(const ValueKey('site-delete-button')).first;
-      await tester.ensureVisible(delete);
-      await tester.tap(delete);
+      final edit = find.byKey(const ValueKey('site-edit-button')).first;
+      await tester.ensureVisible(edit);
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('site-edit-delete')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('site-delete-blocked')), findsOneWidget);

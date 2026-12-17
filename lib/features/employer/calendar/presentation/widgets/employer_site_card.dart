@@ -9,11 +9,112 @@ import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/employer/calendar/application/poom_ledger_notifier.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_edit_bottom_sheet.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
 import 'package:order_king/shared/providers/nav_provider.dart';
 import 'package:order_king/shared/widgets/ok_chip.dart';
+
+/// 현장 카드·상세가 함께 쓰는 **한 벌의 숫자** — 품수·노무비·진행률.
+///
+/// 목업의 고정 숫자(`elapsedDays`·`spentWon`·`*ManDaysActual`)를 쓰지 않고
+/// 날짜·공종 계획·계약·품수 장부에서 다시 셉니다. 그래야 현장 카드·인력배치·
+/// 달력이 같은 값을 보여 줍니다 (구름이 검수: 품수·진행률·비용 불일치).
+class SiteMetrics {
+  const SiteMetrics({
+    required this.today,
+    required this.phase,
+    required this.elapsedDays,
+    required this.remainingDays,
+    required this.progressPercent,
+    required this.plannedLaborWon,
+    required this.plannedMaterialWon,
+    required this.actualLaborWon,
+    required this.plannedPoom,
+    required this.actualPoom,
+    required this.plannedPoomByGrade,
+    required this.actualPoomByGrade,
+  });
+
+  factory SiteMetrics.of({
+    required EmployerSiteMock site,
+    required List<ContractMock> contracts,
+    required PoomLedgerNotifier poom,
+    required DateTime today,
+  }) {
+    final day = DateTime(today.year, today.month, today.day);
+    double actualPoomOfGrade(String grade) {
+      var total = 0.0;
+      for (final contract in contracts) {
+        if (contract.techTier != grade) continue;
+        for (final workDay in contract.days) {
+          if (workDay.isAfter(day)) continue;
+          total += poom.poomFor(contract, workDay);
+        }
+      }
+      return total;
+    }
+
+    var actualLabor = 0;
+    for (final contract in contracts) {
+      for (final workDay in contract.days) {
+        if (workDay.isAfter(day)) continue;
+        actualLabor += (poom.poomFor(contract, workDay) * contract.dailyWage).round();
+      }
+    }
+
+    final plannedByGrade = <String, int>{
+      for (final grade in ['기공', '준공', '초공'])
+        grade: site.plannedPoomOf(grade),
+    };
+    final actualByGrade = <String, double>{
+      for (final grade in ['기공', '준공', '초공']) grade: actualPoomOfGrade(grade),
+    };
+
+    return SiteMetrics(
+      today: day,
+      phase: site.phaseOn(day),
+      elapsedDays: site.elapsedDaysOn(day),
+      remainingDays: site.remainingDaysOn(day),
+      progressPercent: site.progressPercentOn(day),
+      plannedLaborWon: site.plannedLaborWon,
+      plannedMaterialWon: site.plannedMaterialWon,
+      actualLaborWon: actualLabor,
+      plannedPoom: plannedByGrade.values.fold<int>(0, (a, b) => a + b),
+      actualPoom: actualByGrade.values.fold<double>(0, (a, b) => a + b),
+      plannedPoomByGrade: plannedByGrade,
+      actualPoomByGrade: actualByGrade,
+    );
+  }
+
+  final DateTime today;
+  final SitePhase phase;
+  final int elapsedDays;
+  final int remainingDays;
+  final int progressPercent;
+
+  /// 계획 인건비 (공종별 인원 × 일당 × 일수)
+  final int plannedLaborWon;
+
+  /// 계획 자재비
+  final int plannedMaterialWon;
+
+  /// 실집행 노무비 — **오늘까지** 일한 계약의 품수 × 일당
+  final int actualLaborWon;
+
+  /// 계획 품수 합
+  final int plannedPoom;
+
+  /// 실적 품수 합 (오늘까지)
+  final double actualPoom;
+
+  final Map<String, int> plannedPoomByGrade;
+  final Map<String, double> actualPoomByGrade;
+
+  /// 예산 = 계획 인건비 + 자재비
+  int get budgetWon => plannedLaborWon + plannedMaterialWon;
+}
 
 /// 무지개 대가리 + 아코디언 상세 미니 대시보드
 ///
@@ -31,6 +132,8 @@ class EmployerSiteCard extends ConsumerWidget {
     required this.onColorChange,
     required this.onDelete,
     this.onRequestPayment,
+    this.onCloseSite,
+    this.onReopenSite,
     this.readOnly = false,
   });
 
@@ -51,6 +154,10 @@ class EmployerSiteCard extends ConsumerWidget {
   onUpdate;
   final ValueChanged<int> onColorChange;
   final VoidCallback onDelete;
+
+  /// [현장 마감] / [마감 취소] — 편집 시트 안에서 부릅니다 (추가 검수 7·13).
+  final VoidCallback? onCloseSite;
+  final VoidCallback? onReopenSite;
 
   /// 입금 확인을 기다리는 현장([EmployerSiteMock.awaitingPayment])에서만 불립니다.
   /// null이면 '입금 확인 요청' 버튼을 그리지 않습니다. (관리자 열람용)
@@ -92,6 +199,15 @@ class EmployerSiteCard extends ConsumerWidget {
             Navigator.of(sheetContext).pop();
             onDelete();
           },
+          // 마감·마감 취소도 **편집 시트 안**에서 — 카드 겉면을 깔끔히 (추가 검수 13)
+          onToggleClosed: () {
+            Navigator.of(sheetContext).pop();
+            if (site.isClosed) {
+              onReopenSite?.call();
+            } else {
+              onCloseSite?.call();
+            }
+          },
         );
       },
     );
@@ -129,7 +245,22 @@ class EmployerSiteCard extends ConsumerWidget {
 
     // '오늘 투입'도 인력배치 화면과 **같은 계약**(contractsProvider)에서 셉니다.
     // — 현장의 정적 목업 숫자가 아니라 실제 배치된 인력 중 오늘 나오는 사람.
-    final today = DateTime.now();
+    final poomState = ref.watch(poomLedgerProvider.notifier);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final metrics = SiteMetrics.of(
+      site: site,
+      contracts: placements,
+      poom: poomState,
+      today: today,
+    );
+    // 업체가 입금 확인을 기다리는 현장 — 계약의 정산 단계로 판단하고,
+    // 저장된 표시(awaitingPayment)도 함께 봅니다. (목업 현장 중 정산 대기로 표시된 곳)
+    final awaitingPayment =
+        site.awaitingPayment ||
+        placements.any(
+          (c) => c.settlementOn(today) == ContractSettlement.paymentDue,
+        );
     final todayPlacements = placements
         .where(
           (c) =>
@@ -144,15 +275,14 @@ class EmployerSiteCard extends ConsumerWidget {
         .toList();
 
     // 구인 — 누를 곳이 있는 칩만 그립니다.
-    // '지원자 N명 대기'는 그 현장 공고의 **아직 정리되지 않은 지원**(지원·제안 보냄) 수입니다.
+    // '지원자 N명 대기'는 그 현장 공고의 지원자 수 계산 하나만 씁니다 (지원자 수 불일치 수정).
     final job = _linkedJob(ref.watch(jobBoardJobsProvider));
-    final waiting = job == null
-        ? 0
+    final counts = job == null
+        ? JobApplicantCounts.empty
         : ref
-              .watch(applicationsProvider)
-              .where((a) => a.jobId == job.id && a.status.isOpen)
-              .length;
-    final onOpenApplicants = readOnly || job == null || waiting <= 0
+              .watch(applicationsProvider.notifier)
+              .countsForJob(job.id);
+    final onOpenApplicants = readOnly || job == null || counts.total <= 0
         ? null
         : () => context.push('/jobs/${job.id}/applicants');
     final onOpenContacts = readOnly || site.acceptedContacts <= 0
@@ -192,12 +322,13 @@ class EmployerSiteCard extends ConsumerWidget {
                       ),
                     ),
                     GestureDetector(
+                      key: const ValueKey('site-edit-button'),
                       onTap: readOnly ? null : () => _openEditSheet(context, ref),
                       behavior: HitTestBehavior.opaque,
                       child: readOnly
                           ? const SizedBox.shrink()
                           : Tooltip(
-                              message: '현장명 수정',
+                              message: '현장 정보 수정 · 삭제 · 마감',
                               child: Padding(
                                 padding: const EdgeInsets.all(AppSpacing.xxs),
                                 child: Icon(
@@ -209,39 +340,16 @@ class EmployerSiteCard extends ConsumerWidget {
                             ),
                     ),
                     const SizedBox(width: AppSpacing.xxs),
-                    OkChip(label: site.lifecycleBadge),
+                    OkChip(label: site.statusLabelOn(today)),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
                   '${DateFormat('M/d').format(site.startDate)}'
                   ' ~ ${DateFormat('M/d').format(site.endDate)}'
-                  ' · (${site.elapsedDays}일/${site.totalDays}일)',
+                  ' · (${metrics.elapsedDays}일/${site.totalDays}일)',
                   style: textTheme.bodySmall,
                 ),
-                // 현장명 수정 / 현장 삭제 — 접지 않아도 바로 보이는 자리.
-                // (구름이 2차 검수 추가: 현장명 수정 버튼·현장 삭제 버튼 필요)
-                if (!readOnly) ...[
-                  const SizedBox(height: AppSpacing.xxs),
-                  Row(
-                    children: [
-                      _CardActionButton(
-                        key: const ValueKey('site-edit-button'),
-                        icon: Icons.edit_outlined,
-                        label: '현장명 수정',
-                        onPressed: () => _openEditSheet(context, ref),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      _CardActionButton(
-                        key: const ValueKey('site-delete-button'),
-                        icon: Icons.delete_outline,
-                        label: '현장 삭제',
-                        color: AppColors.error,
-                        onPressed: onDelete,
-                      ),
-                    ],
-                  ),
-                ],
                 if (site.hasProcesses) ...[
                   const SizedBox(height: AppSpacing.xxs),
                   _ProcessSummaryRow(processes: site.processes),
@@ -268,13 +376,16 @@ class EmployerSiteCard extends ConsumerWidget {
                   child: expanded
                       ? _MiniDashboard(
                           site: site,
+                          metrics: metrics,
                           readOnly: readOnly,
+                          awaitingPayment: awaitingPayment,
                           onAddProcess: onAddProcess,
                           onDispatch: onDispatch,
                           onRequestPayment: onRequestPayment,
                           onOpenApplicants: onOpenApplicants,
                           onOpenContacts: onOpenContacts,
-                          waitingApplicants: waiting,
+                          waitingApplicants: counts.total,
+                          waitingOnly: counts.waiting,
                           todayPlacements: todayPlacements,
                           wonFormat: _won,
                         )
@@ -284,46 +395,6 @@ class EmployerSiteCard extends ConsumerWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// 현장 카드의 작은 동작 버튼 — [현장명 수정] · [현장 삭제]
-class _CardActionButton extends StatelessWidget {
-  const _CardActionButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-    this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final tone = color ?? AppColors.textSecondary;
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon, size: AppSpacing.iconSm, color: tone),
-      label: Text(
-        label,
-        style: textTheme.labelSmall!.copyWith(color: tone),
-      ),
-      style: OutlinedButton.styleFrom(
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xs,
-          vertical: AppSpacing.xxs,
-        ),
-        side: BorderSide(color: AppColors.divider),
-        visualDensity: VisualDensity.compact,
       ),
     );
   }
@@ -359,25 +430,37 @@ class _ProcessSummaryRow extends StatelessWidget {
 class _MiniDashboard extends StatelessWidget {
   const _MiniDashboard({
     required this.site,
+    required this.metrics,
     required this.onAddProcess,
     required this.onDispatch,
     required this.wonFormat,
     required this.waitingApplicants,
+    required this.waitingOnly,
     this.todayPlacements = const [],
     this.onRequestPayment,
     this.onOpenApplicants,
     this.onOpenContacts,
+    this.awaitingPayment = false,
     this.readOnly = false,
   });
 
   final EmployerSiteMock site;
+
+  /// 카드·상세·인력배치가 같은 값을 쓰도록 한 곳에서 센 숫자 (품수·노무비·진행률)
+  final SiteMetrics metrics;
+
+  /// 입금 확인을 기다리는 날이 있는 현장인가 — 계약의 정산 단계로 계산합니다.
+  final bool awaitingPayment;
   final bool readOnly;
   final VoidCallback onAddProcess;
   final VoidCallback onDispatch;
   final VoidCallback? onRequestPayment;
 
-  /// 그 현장 공고의 대기 지원자 수 — 0이면 칩을 그리지 않습니다.
+  /// 그 현장 공고의 지원자 수 — 0이면 칩을 그리지 않습니다.
   final int waitingApplicants;
+
+  /// 그중 아직 답을 기다리는 수 (지원·제안 보냄)
+  final int waitingOnly;
 
   /// 오늘 이 현장에 배치된 계약(인력) — '오늘 투입' 숫자의 유일한 재료.
   final List<ContractMock> todayPlacements;
@@ -387,14 +470,25 @@ class _MiniDashboard extends StatelessWidget {
   final VoidCallback? onOpenContacts;
   final NumberFormat wonFormat;
 
+  static String _poom(double value) => value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toStringAsFixed(1);
+
+  static int _share(double actual, int planned) {
+    if (planned <= 0) return 0;
+    final percent = (actual / planned * 100).round();
+    return percent > 100 ? 100 : percent;
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final spendRatio = site.budgetWon <= 0
+    final budget = metrics.budgetWon;
+    final spendRatio = budget <= 0
         ? 0.0
-        : (site.spentWon / site.budgetWon).clamp(0.0, 1.0);
-    final todayLabel = DateFormat('MM.dd').format(DateTime.now());
-    final inProgress = todayPlacements.isNotEmpty;
+        : (metrics.actualLaborWon / budget).clamp(0.0, 1.0);
+    final todayLabel = DateFormat('MM.dd').format(metrics.today);
+    final inProgress = metrics.phase == SitePhase.inProgress;
     final trade = todayPlacements.isNotEmpty
         ? todayPlacements.first.trade
         : (site.activeTrade.isEmpty ? '-' : site.activeTrade);
@@ -440,7 +534,7 @@ class _MiniDashboard extends StatelessWidget {
             ),
           // 입금 확인을 기다리는 현장 — 기술자에게 확인을 요청하는 자리.
           if (!readOnly &&
-              site.awaitingPayment &&
+              awaitingPayment &&
               onRequestPayment != null) ...[
             const SizedBox(height: AppSpacing.xs),
             OutlinedButton.icon(
@@ -485,18 +579,21 @@ class _MiniDashboard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${site.elapsedDays}/${site.totalDays}일',
+                        '${metrics.elapsedDays}/${site.totalDays}일',
                         style: textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xxs),
                       Text(
-                        inProgress ? '투입중' : '대기',
+                        '${metrics.phase.label} · ${metrics.progressPercent}%',
                         style: textTheme.labelSmall?.copyWith(
                           color: inProgress
                               ? AppColors.gold
-                              : AppColors.textTertiary,
+                              : (metrics.phase == SitePhase.ended ||
+                                    metrics.phase == SitePhase.closed
+                                ? AppColors.success
+                                : AppColors.textTertiary),
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -512,33 +609,29 @@ class _MiniDashboard extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           _StatBox(
             title: '총 투입 품수',
-            child: site.totalManDaysPlanned <= 0
-                ? Text('-', style: textTheme.labelSmall)
+            child: metrics.plannedPoom <= 0
+                ? Text(
+                    '공종 상세 설정에서 필요 인원을 넣으면 계획 품수가 잡힙니다.',
+                    style: textTheme.labelSmall,
+                  )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '합계 ${site.totalManDaysPlanned}품',
+                        '계획 ${metrics.plannedPoom}품 · '
+                        '실적 ${_poom(metrics.actualPoom)}품',
                         style: textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        '기공 ${site.seniorManDaysActual}/${site.seniorManDaysPlanned}품'
-                        ' · ${site.manDaysSharePercent(site.seniorManDaysPlanned)}%',
-                        style: textTheme.labelSmall,
-                      ),
-                      Text(
-                        '준공 ${site.midManDaysActual}/${site.midManDaysPlanned}품'
-                        ' · ${site.manDaysSharePercent(site.midManDaysPlanned)}%',
-                        style: textTheme.labelSmall,
-                      ),
-                      Text(
-                        '초공 ${site.juniorManDaysActual}/${site.juniorManDaysPlanned}품'
-                        ' · ${site.manDaysSharePercent(site.juniorManDaysPlanned)}%',
-                        style: textTheme.labelSmall,
-                      ),
+                      for (final grade in ['기공', '준공', '초공'])
+                        Text(
+                          '$grade ${_poom(metrics.actualPoomByGrade[grade] ?? 0)}/'
+                          '${metrics.plannedPoomByGrade[grade] ?? 0}품'
+                          ' · ${_share(metrics.actualPoomByGrade[grade] ?? 0, metrics.plannedPoomByGrade[grade] ?? 0)}%',
+                          style: textTheme.labelSmall,
+                        ),
                     ],
                   ),
           ),
@@ -549,9 +642,17 @@ class _MiniDashboard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '지출 ${wonFormat.format(site.spentWon)} / '
-                  '${site.budgetWon > 0 ? '예산 ${wonFormat.format(site.budgetWon)}' : '예산 미정'}',
+                  '실집행 ${wonFormat.format(metrics.actualLaborWon)} / '
+                  '${budget > 0 ? '예산 ${wonFormat.format(budget)}' : '예산 미정'}',
                   style: textTheme.labelSmall,
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  '계획 인건비 ${wonFormat.format(metrics.plannedLaborWon)}'
+                  ' + 자재비 ${wonFormat.format(metrics.plannedMaterialWon)}',
+                  style: textTheme.labelSmall!.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.xxs),
                 ClipRRect(
@@ -565,6 +666,12 @@ class _MiniDashboard extends StatelessWidget {
                 ),
                 if (site.laborCostsByTrade.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    '공종별 계획 인건비',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                   for (final row in site.laborCostsByTrade.take(3))
                     Text(
                       '${row.trade} ${wonFormat.format(row.won)}',
@@ -708,7 +815,9 @@ class _MiniDashboard extends StatelessWidget {
                 if (onOpenApplicants != null)
                   OkChip(
                     key: const ValueKey<String>('site-applicants-chip'),
-                    label: '지원자 $waitingApplicants명 대기',
+                    label: waitingOnly > 0
+                        ? '지원자 $waitingApplicants명 · 대기 $waitingOnly'
+                        : '지원자 $waitingApplicants명',
                     onTap: onOpenApplicants,
                   ),
                 if (onOpenContacts != null)

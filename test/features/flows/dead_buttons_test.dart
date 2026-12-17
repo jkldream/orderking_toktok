@@ -165,7 +165,15 @@ void main() {
 
       final waiting = openApplicants(container, 'job-1');
       expect(waiting, greaterThan(0), reason: 'job-1 에 답을 기다리는 지원이 있어야 합니다');
-      expect(find.text('지원자 $waiting명 대기'), findsOneWidget);
+      // 칩은 **전체 지원자 수 + 대기 수**를 함께 찍습니다 (숫자가 어긋나 보이지 않게).
+      final counts = JobApplicantCounts.of(
+        'job-1',
+        container.read(applicationsProvider),
+      );
+      expect(
+        find.text('지원자 ${counts.total}명 · 대기 ${counts.waiting}'),
+        findsOneWidget,
+      );
 
       await tapVisible(
         tester,
@@ -192,7 +200,7 @@ void main() {
         find.byKey(const ValueKey<String>('site-applicants-chip')),
         findsNothing,
       );
-      expect(find.text('지원자 3명 대기'), findsNothing);
+      expect(find.textContaining('지원자'), findsNothing);
     });
 
     testWidgets('인맥 N명 수락 칩을 누르면 인맥 탭으로 간다', (tester) async {

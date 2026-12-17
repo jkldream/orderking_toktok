@@ -221,6 +221,22 @@ class GradeRequirement {
   final int dailyWageWon;
 }
 
+/// 현장 진행 단계 — **오늘**과 공사 기간·마감 기록으로 계산합니다.
+///
+/// 목업의 고정 숫자(`elapsedDays`)를 쓰지 않고 날짜에서 다시 세우는 이유는,
+/// 기간이 지난 현장이 '진행 중'으로 남는 문제(구름이 추가 검수)를 없애기 위해서입니다.
+/// (스키마: order_projects.start_date·end_date, 마감은 앱 상태로만 둡니다)
+enum SitePhase {
+  upcoming('공사 예정'),
+  inProgress('진행 중'),
+  ended('공사 완료'),
+  closed('마감');
+
+  const SitePhase(this.label);
+
+  final String label;
+}
+
 /// 공고 상태 — 정원이 차면 자동 마감(`filled`), 근무일이 지나면 마감(`closed`).
 /// (스키마 후보: job_posts.status)
 enum JobPostStatus {
@@ -355,6 +371,27 @@ class JobPostingMock {
   final String? hiddenBy;
 
   bool get isOpen => status == JobPostStatus.open;
+
+  /// 근무 시작일이 지났나 — 모집 기간이 끝난 공고 (스펙 1.1 "근무일이 지나면 자동 마감").
+  bool isPastOn(DateTime today) {
+    final t = DateTime(today.year, today.month, today.day);
+    final start = DateTime(
+      workStartDate.year,
+      workStartDate.month,
+      workStartDate.day,
+    );
+    return start.isBefore(t);
+  }
+
+  /// 지금 지원받을 수 있는 공고인가 — 공고 중이고 근무 시작일이 오늘 이후.
+  bool isRecruitActiveOn(DateTime today) =>
+      status == JobPostStatus.open && !isPastOn(today);
+
+  /// 목록에 찍는 상태 말 — 색과 글자를 함께 씁니다 (스펙 1.15).
+  String statusLabelOn(DateTime today) {
+    if (isPastOn(today) && status == JobPostStatus.open) return '마감';
+    return status.label;
+  }
 
   JobPostingMock copyWith({
     String? id,
@@ -848,6 +885,7 @@ class EmployerSiteMock {
     this.lifecycleBadge = '🚧 공종진행',
     this.awaitingPayment = false,
     this.jobId = '',
+    this.closedAt,
   });
 
   final String id;
@@ -913,7 +951,94 @@ class EmployerSiteMock {
   /// (스키마 후보: job_postings.site_id)
   final String jobId;
 
+  /// 업체가 [현장 마감]을 누른 시각 — 마감한 현장은 '진행 중'이 아니라 '마감'입니다.
+  /// (스펙 2.1.1 현장 완료·마감 흐름, 추가 검수: 지난 현장 진행 표시)
+  final DateTime? closedAt;
+
+  bool get isClosed => closedAt != null;
+
   bool get hasProcesses => processes.isNotEmpty;
+
+  /// 공사 기간 일수 (첫날 포함)
+  int get durationDays =>
+      DateTime(endDate.year, endDate.month, endDate.day)
+          .difference(DateTime(startDate.year, startDate.month, startDate.day))
+          .inDays +
+      1;
+
+  /// 오늘까지 지난 일수 — 공사 시작 전이면 0, 끝난 뒤면 전체 일수
+  int elapsedDaysOn(DateTime today) {
+    final t = DateTime(today.year, today.month, today.day);
+    final s = DateTime(startDate.year, startDate.month, startDate.day);
+    if (t.isBefore(s)) return 0;
+    final elapsed = t.difference(s).inDays + 1;
+    return elapsed > durationDays ? durationDays : elapsed;
+  }
+
+  /// 남은 일수 — 끝난 뒤면 0
+  int remainingDaysOn(DateTime today) {
+    final left = durationDays - elapsedDaysOn(today);
+    return left < 0 ? 0 : left;
+  }
+
+  /// 진행률(%) — 오늘까지 지난 날 / 전체 공사 일수 (끝났으면 100)
+  int progressPercentOn(DateTime today) {
+    if (durationDays <= 0) return 0;
+    final percent = (elapsedDaysOn(today) / durationDays * 100).round();
+    return percent.clamp(0, 100);
+  }
+
+  /// 오늘 기준 단계 — 마감했으면 마감, 기간 전이면 예정, 기간 안이면 진행 중.
+  SitePhase phaseOn(DateTime today) {
+    if (isClosed) return SitePhase.closed;
+    final t = DateTime(today.year, today.month, today.day);
+    final s = DateTime(startDate.year, startDate.month, startDate.day);
+    final e = DateTime(endDate.year, endDate.month, endDate.day);
+    if (t.isBefore(s)) return SitePhase.upcoming;
+    if (t.isAfter(e)) return SitePhase.ended;
+    return SitePhase.inProgress;
+  }
+
+  /// 카드 배지 글자 — 색과 글자를 함께 씁니다 (스펙 1.15)
+  String statusLabelOn(DateTime today) {
+    final phase = phaseOn(today);
+    final icon = switch (phase) {
+      SitePhase.upcoming => '🕒',
+      SitePhase.inProgress => '🚧',
+      SitePhase.ended => '✅',
+      SitePhase.closed => '🗂',
+    };
+    return '$icon ${phase.label}';
+  }
+
+  /// 공종 목록의 계획 인건비 합 (상세 설정과 같은 식)
+  int get plannedLaborWon =>
+      processes.fold<int>(0, (sum, p) => sum + p.laborCostWon);
+
+  /// 공종 목록의 계획 자재비 합
+  int get plannedMaterialWon =>
+      processes.fold<int>(0, (sum, p) => sum + p.materialCostWon);
+
+  /// 계획 총 공사 금액 = 인건비 + 자재비 (= 예산)
+  int get plannedBudgetWon => plannedLaborWon + plannedMaterialWon;
+
+  /// 공종 목록의 계획 품수 합 (인원 × 일수)
+  int get plannedPoomTotal =>
+      processes.fold<int>(0, (sum, p) => sum + p.totalHeadcount * p.days);
+
+  /// 등급별 계획 품수 — 카드와 인력배치가 같은 식을 쓰도록 여기 한 곳에서 셉니다.
+  int plannedPoomOf(String gradeLabel) {
+    var total = 0;
+    for (final p in processes) {
+      total += switch (gradeLabel) {
+        '기공' => p.seniorHeadcount * p.days,
+        '준공' => p.midHeadcount * p.days,
+        '초공' => p.juniorHeadcount * p.days,
+        _ => 0,
+      };
+    }
+    return total;
+  }
 
   int get totalActualHeadcount => seniorActual + midActual + juniorActual;
 
@@ -964,6 +1089,8 @@ class EmployerSiteMock {
     int? budgetWon,
     List<({String trade, int won})>? laborCostsByTrade,
     List<({String trade, int percent})>? topTradeShares,
+    DateTime? closedAt,
+    bool clearClosed = false,
   }) => EmployerSiteMock(
     id: id,
     siteName: siteName ?? this.siteName,
@@ -1001,6 +1128,7 @@ class EmployerSiteMock {
     lifecycleBadge: lifecycleBadge,
     awaitingPayment: awaitingPayment,
     jobId: jobId ?? this.jobId,
+    closedAt: clearClosed ? null : (closedAt ?? this.closedAt),
   );
 }
 

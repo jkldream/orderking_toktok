@@ -31,6 +31,7 @@ class MonthBarRun {
     required this.start,
     required this.end,
     required this.color,
+    this.label = '',
   });
 
   /// 같은 현장의 조각을 묶는 이름 (현장 id / 색 묶음)
@@ -38,6 +39,9 @@ class MonthBarRun {
   final DateTime start;
   final DateTime end;
   final Color color;
+
+  /// 막대 위에 직접 찍는 이름 — 색만으로 어느 현장인지 알 수 없을 때 (업체 달력)
+  final String label;
 }
 
 /// 하루짜리 출역 표시 — 연속한 날은 [mergeDayRuns]에서 하나로 이어집니다.
@@ -57,6 +61,7 @@ class MonthBarSegment {
     required this.endCol,
     required this.lane,
     required this.color,
+    this.label = '',
   });
 
   /// 0(일)~6(토)
@@ -68,6 +73,9 @@ class MonthBarSegment {
 
   final String id;
   final Color color;
+
+  /// 막대 위에 직접 찍는 이름 (비어 있으면 색만)
+  final String label;
 }
 
 DateTime monthCalendarDateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -155,6 +163,7 @@ List<MonthBarSegment> layoutWeekBarSegments({
         endCol: endCol.clamp(0, 6),
         lane: 0,
         color: run.color,
+        label: run.label,
       ),
     );
   }
@@ -184,6 +193,7 @@ List<MonthBarSegment> layoutWeekBarSegments({
         endCol: segment.endCol,
         lane: lane,
         color: segment.color,
+        label: segment.label,
       ),
     );
   }

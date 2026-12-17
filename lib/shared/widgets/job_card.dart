@@ -23,6 +23,8 @@ class JobCard extends ConsumerWidget {
     this.applicantCount,
     this.onOpenApplicants,
     this.onReport,
+    this.onCloseJob,
+    this.dimmed = false,
   });
 
   final JobPostingMock job;
@@ -46,6 +48,13 @@ class JobCard extends ConsumerWidget {
 
   /// `⋯ > 신고` — 허위/스팸/금전요구 3종 (스펙 1.1). null이면 메뉴를 숨깁니다.
   final ValueChanged<String>? onReport;
+
+  /// `⋯ > 공고 마감` — 업체가 자기 공고의 모집을 끝냅니다 (스펙 1.1).
+  /// null이면 메뉴를 그리지 않습니다.
+  final VoidCallback? onCloseJob;
+
+  /// 마감·지난 공고 묶음에서 흐리게 보이기
+  final bool dimmed;
 
   /// 지원하기 — presentation/application이 처리 (카드 UI는 콜백만 호출)
   final VoidCallback? onApply;
@@ -96,10 +105,12 @@ class JobCard extends ConsumerWidget {
                               const SizedBox(width: AppSpacing.xs),
                               OkChip(label: '${job.round}차 구인'),
                             ],
-                            if (job.status != JobPostStatus.open) ...[
+                            // 상태는 **오늘**을 기준으로 — 근무일이 지난 공고는 '마감'입니다.
+                            if (job.statusLabelOn(DateTime.now()) !=
+                                JobPostStatus.open.label) ...[
                               const SizedBox(width: AppSpacing.xs),
                               OkChip(
-                                label: job.status.label,
+                                label: job.statusLabelOn(DateTime.now()),
                                 color: AppColors.error,
                               ),
                             ],
@@ -131,26 +142,39 @@ class JobCard extends ConsumerWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (onReport != null)
+                          if (onReport != null || onCloseJob != null)
                             PopupMenuButton<String>(
                               tooltip: '더보기',
                               padding: EdgeInsets.zero,
                               iconSize: 20,
                               icon: Icon(Icons.more_horiz, color: muted),
-                              onSelected: onReport,
-                              itemBuilder: (context) => const [
-                                PopupMenuItem(
-                                  value: '허위 공고',
-                                  child: Text('허위 공고 신고'),
-                                ),
-                                PopupMenuItem(
-                                  value: '스팸 공고',
-                                  child: Text('스팸 공고 신고'),
-                                ),
-                                PopupMenuItem(
-                                  value: '금전요구',
-                                  child: Text('금전요구 신고'),
-                                ),
+                              onSelected: (value) {
+                                if (value == '공고 마감') {
+                                  onCloseJob?.call();
+                                } else {
+                                  onReport?.call(value);
+                                }
+                              },
+                              itemBuilder: (context) => [
+                                if (onCloseJob != null && job.isOpen)
+                                  const PopupMenuItem(
+                                    value: '공고 마감',
+                                    child: Text('공고 마감'),
+                                  ),
+                                if (onReport != null) ...const [
+                                  PopupMenuItem(
+                                    value: '허위 공고',
+                                    child: Text('허위 공고 신고'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: '스팸 공고',
+                                    child: Text('스팸 공고 신고'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: '금전요구',
+                                    child: Text('금전요구 신고'),
+                                  ),
+                                ],
                               ],
                             ),
                           Icon(
@@ -369,15 +393,22 @@ class _ExpandedDetail extends ConsumerWidget {
           if (showApply)
             SizedBox(
               width: double.infinity,
-              child: applied
-                  ? OutlinedButton.icon(
+              child: job.isRecruitActiveOn(DateTime.now())
+                  ? (applied
+                        ? OutlinedButton.icon(
+                            onPressed: null,
+                            icon: const Icon(Icons.check_rounded),
+                            label: const Text('지원함'),
+                          )
+                        : ElevatedButton(
+                            onPressed: onApply,
+                            child: const Text('지원하기'),
+                          ))
+                  // 근무일이 지난 공고는 지원할 수 없습니다 (스펙 1.1 자동 마감).
+                  : OutlinedButton.icon(
                       onPressed: null,
-                      icon: const Icon(Icons.check_rounded),
-                      label: const Text('지원함'),
-                    )
-                  : ElevatedButton(
-                      onPressed: onApply,
-                      child: const Text('지원하기'),
+                      icon: const Icon(Icons.lock_clock_rounded),
+                      label: const Text('모집이 끝난 공고'),
                     ),
             ),
           if (afterApply != null) ...[

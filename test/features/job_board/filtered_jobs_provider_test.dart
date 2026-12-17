@@ -4,12 +4,19 @@ import 'package:order_king/features/common/job_board/application/job_board_provi
 import 'package:order_king/shared/models/ui_models.dart';
 
 void main() {
-  test('필터 없으면 mock 전체와 동일 건수', () {
+  test('필터 없으면 목업 중 **모집 중인 공고**만 남는다 (지난 공고 제외)', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
+    final today = DateTime.now();
     final jobs = container.read(filteredJobsProvider);
-    expect(jobs.length, 7);
+    // 목업 7건 중 '영통 상가 목공'(team-job-2)은 이틀 전에 시작해 모집이 끝났습니다.
+    expect(jobs.length, 6);
+    expect(jobs.every((j) => j.isRecruitActiveOn(today)), isTrue);
+
+    // 지난 공고는 '마감·지난 공고' 목록에서 다시 볼 수 있습니다.
+    final archived = container.read(archivedJobsProvider);
+    expect(archived.map((j) => j.id), contains('team-job-2'));
   });
 
   test('trade 필터 시 해당 공정만 남는다', () {

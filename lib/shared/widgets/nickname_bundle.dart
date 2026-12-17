@@ -232,7 +232,8 @@ class NicknameBundleDetail extends StatelessWidget {
             ],
             if (data.monthAvailability.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.md),
-              Text('이번 달 일정', style: textTheme.titleSmall),
+              // 어느 달 달력인지 **연월**을 함께 적습니다 (구름이 추가 검수 11).
+              Text(_availabilityTitle(data), style: textTheme.titleSmall),
               const SizedBox(height: AppSpacing.xxs),
               Text(
                 '일정 내용은 보이지 않고, 일정이 있는 날과 비어 있는 날만 보여 줍니다.',
@@ -341,4 +342,12 @@ class NicknameBundleDetail extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 가용 달력 제목 — 어느 달인지 연월을 함께 적습니다 (구름이 추가 검수 11).
+/// 표시할 날짜들의 첫 달을 쓰고, 없으면 이번 달.
+String _availabilityTitle(NicknameBundleData data) {
+  final first = data.monthAvailability.first.date;
+  final now = data.monthAvailability.isEmpty ? DateTime.now() : first;
+  return '${now.year}년 ${now.month}월 일정';
 }

@@ -118,7 +118,9 @@ void main() {
       await tester.tap(find.byKey(const Key('nickname-bundle-w-demo')));
       await tester.pumpAndSettle();
       expect(find.text('사실 숫자만 보여 줍니다 · 별점 없음'), findsOneWidget);
-      expect(find.text('이번 달 일정'), findsOneWidget);
+      // 달력 제목에 **연월**이 함께 찍힙니다 (구름이 추가 검수 11).
+      expect(find.textContaining('년 '), findsWidgets);
+      expect(find.textContaining('월 일정'), findsOneWidget);
       expect(find.text('일정 내용은 보이지 않고, 일정이 있는 날과 비어 있는 날만 보여 줍니다.'), findsOneWidget);
       expect(find.text('체결'), findsOneWidget);
       expect(find.text('재고용'), findsOneWidget);

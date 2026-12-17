@@ -183,6 +183,9 @@ class JobRegistrationState {
     if (siteName.trim().isEmpty) missing.add('현장명');
     if (tradeName == null || tradeName!.isEmpty) missing.add('공종');
     if (region.isEmpty) missing.add('현장 위치');
+    // 상세 주소 — 구인공고에는 구/동까지만 보이고, 체결자에게만 전체 주소가 공개됩니다.
+    // 비어 있으면 어느 현장인지 알 수 없어 등록하지 않습니다 (검수 1).
+    if (addressDetail.trim().isEmpty) missing.add('상세 주소');
     if (totalHeadcount <= 0) missing.add('모집 인원');
     for (final slot in gradeSlots) {
       if (slot.headcount <= 0) continue;

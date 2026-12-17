@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:order_king/core/constants/app_mode.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/common/notifications/application/notification_models.dart';
+import 'package:order_king/shared/providers/mode_provider.dart';
 
 export 'package:order_king/features/common/notifications/application/notification_models.dart';
 
@@ -36,6 +38,17 @@ class NotificationCenter extends ChangeNotifier {
   /// 안 읽은 개수 — 상단 종 배지가 이 값을 씁니다.
   int get unreadCount => _items.where((n) => !n.read).length;
 
+  /// 그 모드에서 보이는 알림만 (업체·기술자 알림 섞임 방지 — 추가 검수 12)
+  List<AppNotification> itemsFor({required bool isWorker}) =>
+      List<AppNotification>.unmodifiable(
+        _items.where((n) => n.visibleIn(isWorker: isWorker)),
+      );
+
+  /// 그 모드의 안 읽은 개수 — 종 배지도 모드별로 셉니다.
+  int unreadCountFor({required bool isWorker}) => _items
+      .where((n) => !n.read && n.visibleIn(isWorker: isWorker))
+      .length;
+
   /// 알림을 만드는 **유일한 통로**.
   ///
   /// [id]를 주면 같은 id는 한 번만 남습니다. (같은 '입금 확인 요청'을 다시
@@ -50,6 +63,7 @@ class NotificationCenter extends ChangeNotifier {
     String? actionLabel,
     String? id,
     DateTime? createdAt,
+    AlertAudience? audience,
   }) {
     if (id != null && _items.any((n) => n.id == id)) return null;
 
@@ -63,6 +77,8 @@ class NotificationCenter extends ChangeNotifier {
       targetRoute: targetRoute,
       targetPath: targetPath,
       actionLabel: actionLabel,
+      // 모드를 지정하지 않으면 종류별 기본 주인 — 업체/기술자 알림이 섞이지 않게.
+      audience: audience ?? defaultAudienceOf(kind),
     );
 
     _items.insert(0, notification);
@@ -104,8 +120,9 @@ final notificationCenterProvider = ChangeNotifierProvider<NotificationCenter>(
   (ref) => NotificationCenter(initial: Mocks.notifications),
 );
 
-/// 상단 종 배지 숫자 — **안 읽은 알림 수**. 0이면 헤더가 배지를 숨깁니다.
-/// (예전에 0으로 고정돼 있던 자리를 그대로 씁니다 — 헤더는 수정 불필요)
+/// 상단 종 배지 숫자 — **지금 모드의 안 읽은 알림 수**. 0이면 헤더가 배지를 숨깁니다.
 final notificationBadgeCountProvider = Provider<int>(
-  (ref) => ref.watch(notificationCenterProvider).unreadCount,
+  (ref) => ref
+      .watch(notificationCenterProvider)
+      .unreadCountFor(isWorker: ref.watch(modeProvider) == AppMode.worker),
 );

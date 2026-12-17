@@ -74,6 +74,13 @@ void main() {
     final updated = contracts.byId(contract.id)!;
     expect(updated.paymentSent, isTrue);
     expect(updated.paymentSentMethod, '당일');
+
+    // 검증(검수 6) — 같은 계약을 다시 표시하지 않고, 작업 종료일 전이면 거절합니다.
+    expect(
+      contracts.markPaymentSent(contract.id, '익일'),
+      PaymentMarkOutcome.alreadySent,
+    );
+
   });
 
   test('저장된 공정의 일당·자재비를 고치면 인건비가 다시 계산된다', () {

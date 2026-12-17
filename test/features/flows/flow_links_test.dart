@@ -250,6 +250,21 @@ void main() {
       expect(alert.targetPath, startsWith('/worker/schedule?date='));
 
       // 종 → 알림 → 기술자 '내 스케줄' 그 날짜
+      // (알림은 **기술자 알림**이라 업체 모드 알림함에는 나오지 않습니다 — 분리 확인)
+      expect(
+        center
+            .itemsFor(isWorker: false)
+            .where((n) => n.title == '봉담 단독주택 목공 입금 확인 요청'),
+        isEmpty,
+        reason: '업체 모드 알림함에는 기술자 알림이 섞이지 않습니다',
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ModeSwitcher),
+          matching: find.text('기술자'),
+        ),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('공지&알림'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('봉담 단독주택 목공 입금 확인 요청'));

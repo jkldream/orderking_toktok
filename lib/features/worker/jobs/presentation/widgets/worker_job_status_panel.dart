@@ -132,6 +132,16 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
         );
       case OfferAcceptOutcome.notOfferable:
         _snack('이미 정리된 제안입니다.');
+      case OfferAcceptOutcome.gradeNotRecruited:
+        await _dialog(
+          title: '등급이 맞지 않습니다',
+          message:
+              '${row.siteName}\n'
+              '이 공고는 ${row.techTier} 등급을 모집하지 않습니다.\n'
+              '업체에 문의해 주세요.',
+          accent: AppColors.warning,
+          icon: Icons.info_outline_rounded,
+        );
       case OfferAcceptOutcome.jobMissing:
         _snack('공고를 찾을 수 없습니다.');
     }

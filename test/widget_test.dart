@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:order_king/app.dart';
 import 'package:order_king/core/constants/app_colors.dart';
+import 'package:order_king/features/employer/calendar/presentation/widgets/employer_month_calendar.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/shared/widgets/app_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -183,7 +184,11 @@ void main() {
   testWidgets('달력 위를 가로로 밀면 다음 메뉴로 넘어간다', (tester) async {
     await pumpApp(tester);
 
-    await tester.drag(find.byType(PageView), const Offset(-600, 0));
+    // 달력(현장 막대) 위에서 가로로 밉니다 — 모드 첫 탭이 스케줄이므로 그 화면에서 검사합니다.
+    await tester.drag(
+      find.byType(EmployerMonthCalendar),
+      const Offset(-600, 0),
+    );
     await tester.pumpAndSettle();
 
     expect(find.textContaining('구인공고'), findsWidgets);
@@ -198,6 +203,7 @@ void main() {
     await switchMode(tester, '기술자');
 
     for (var i = 0; i < 4; i++) {
+      // 기술자 화면(일감)은 입력칸이 없어 페이지뷰 가운데를 밀어도 됩니다.
       await tester.drag(find.byType(PageView), const Offset(-600, 0));
       await tester.pumpAndSettle();
     }

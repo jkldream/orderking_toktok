@@ -14,6 +14,7 @@ class SiteEditBottomSheet extends StatefulWidget {
     required this.onSave,
     required this.onColorChange,
     required this.onRequestDelete,
+    this.onToggleClosed,
     this.isNameTaken,
   });
 
@@ -27,6 +28,10 @@ class SiteEditBottomSheet extends StatefulWidget {
   onSave;
   final ValueChanged<int> onColorChange;
   final VoidCallback onRequestDelete;
+
+  /// [현장 마감] / [마감 취소] — 카드 겉면 대신 편집 시트 안에 둡니다.
+  /// (추가 검수 13: 현장 삭제·마감 버튼은 편집 안으로)
+  final VoidCallback? onToggleClosed;
 
   /// 같은 이름의 **다른** 현장이 있는지 — 있으면 저장 전에 한 번 더 묻습니다.
   /// (빈 값·중복을 여기서 막습니다 · 구름이 2차 검수 1.3·추가)
@@ -166,6 +171,7 @@ class _SiteEditBottomSheetState extends State<SiteEditBottomSheet> {
                   Material(
                     color: Colors.transparent,
                     child: InkWell(
+                      key: const Key('site-edit-color'),
                       onTap: _openPaletteDialog,
                       customBorder: const CircleBorder(),
                       child: Container(
@@ -251,6 +257,32 @@ class _SiteEditBottomSheetState extends State<SiteEditBottomSheet> {
                 },
               ),
               const SizedBox(height: AppSpacing.md),
+              // 현장 마감 — 공사가 끝난 현장을 '진행 중'에서 내립니다 (추가 검수 7·13).
+              // 마감한 현장은 달력에 남고 배지가 '마감'으로 보입니다.
+              if (widget.onToggleClosed != null) ...[
+                OutlinedButton.icon(
+                  key: const Key('site-edit-close'),
+                  onPressed: widget.onToggleClosed,
+                  icon: Icon(
+                    widget.site.isClosed
+                        ? Icons.unarchive_outlined
+                        : Icons.task_alt_rounded,
+                    size: AppSpacing.iconMd,
+                  ),
+                  label: Text(widget.site.isClosed ? '마감 취소' : '현장 마감'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: widget.site.isClosed
+                        ? AppColors.textSecondary
+                        : AppColors.success,
+                    side: BorderSide(
+                      color: widget.site.isClosed
+                          ? AppColors.divider
+                          : AppColors.success.withValues(alpha: 0.6),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+              ],
               Row(
                 children: [
                   Expanded(

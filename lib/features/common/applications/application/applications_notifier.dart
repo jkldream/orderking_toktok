@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/core/persistence/ok_local_codec.dart';
+import 'package:order_king/core/persistence/ok_local_store.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/common/applications/application/application_models.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
@@ -34,10 +36,53 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     this._ref, {
     DateTime Function()? clock,
     List<JobApplication>? initial,
+    bool persist = true,
   }) : _clock = clock ?? DateTime.now,
-       super(List<JobApplication>.from(initial ?? Mocks.applications));
+       _persist = persist && initial == null,
+       super(List<JobApplication>.from(initial ?? Mocks.applications)) {
+    if (_persist) {
+      addListener((_) => _saveSoon());
+      _hydrate();
+    }
+  }
 
   final Ref _ref;
+
+  /// 이 기기에 남기는가 (새로고침 유지 — 추가 검수 8)
+  final bool _persist;
+  bool _hydrated = false;
+  bool _dirtyBeforeHydrate = false;
+
+  Future<void> _hydrate() async {
+    final raw = await OkLocalStore.read(OkLocalStore.applicationsKey);
+    if (!mounted) return;
+    if (raw is List && raw.isNotEmpty) {
+      final restored = <JobApplication>[
+        for (final row in raw)
+          if (OkLocalCodec.applicationFromJson(row)
+              case final JobApplication application)
+            application,
+      ];
+      if (restored.isNotEmpty) state = restored;
+    }
+    _hydrated = true;
+    if (_dirtyBeforeHydrate) {
+      _dirtyBeforeHydrate = false;
+      _saveSoon();
+    }
+  }
+
+  void _saveSoon() {
+    if (!_persist) return;
+    if (!_hydrated) {
+      _dirtyBeforeHydrate = true;
+      return;
+    }
+    OkLocalStore.write(
+      OkLocalStore.applicationsKey,
+      [for (final a in state) OkLocalCodec.applicationToJson(a)],
+    );
+  }
 
   /// 제안 시각·테스트용 시계. 만료 계산에는 쓰지 않습니다.
   final DateTime Function() _clock;
@@ -59,6 +104,10 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
   bool hasApplied(String jobId) => state.any((a) => a.jobId == jobId);
 
   int countForJob(String jobId) => state.where((a) => a.jobId == jobId).length;
+
+  /// 한 공고의 지원자 수 묶음 — 화면 모두가 이 값을 씁니다 (지원자 수 불일치 수정).
+  JobApplicantCounts countsForJob(String jobId) =>
+      JobApplicantCounts.of(jobId, state);
 
   int hiredCountForJob(String jobId) =>
       state.where((a) => a.jobId == jobId && a.status.isHired).length;
@@ -94,12 +143,23 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     );
   }
 
-  /// 등급별 잔여 정원. 모집하지 않는 등급이면 전체 잔여 자리를 돌려줍니다.
+  /// 그 공고가 **모집하지 않는 등급**의 사람인가 — 채용·확정을 막는 판정.
+  /// (검수: 등급 불일치 채용 허용 — 등급표가 있는 공고에서만 적용합니다)
+  bool isGradeMismatch(JobPostingMock job, String gradeLabel) {
+    if (job.gradeRequirements.isEmpty) return false;
+    const known = {'초공', '준공', '기공'};
+    if (!known.contains(gradeLabel)) return false;
+    return !isGradeRecruited(job, gradeLabel);
+  }
+
+  /// 등급별 잔여 정원. 모집하지 않는 등급이면 **0자리**를 돌려줍니다.
+  /// (예전에는 전체 잔여 자리를 돌려줘 등급이 다른 사람도 제안·채용됐습니다 — 검수)
   int seatsLeftForGrade(JobPostingMock job, String gradeLabel) {
     // 등급별 모집표가 없는 공고는 전체 정원만 봅니다.
-    if (job.gradeRequirements.isEmpty || !isGradeRecruited(job, gradeLabel)) {
+    if (job.gradeRequirements.isEmpty) {
       return seatsLeftForJob(job.id);
     }
+    if (!isGradeRecruited(job, gradeLabel)) return 0;
     final target = job.gradeRequirements
         .where((r) => r.skillLevel.label == gradeLabel)
         .fold<int>(0, (sum, r) => sum + r.headcount);
@@ -155,6 +215,8 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     int offerOrder = 1,
   }) {
     if (seatsLeftForJob(job.id) <= 0) return null;
+    // 모집하지 않는 등급의 인맥에게는 제안하지 않습니다 (등급 불일치 — 검수 3).
+    if (isGradeMismatch(job, techTier)) return null;
     if (state.any(
       (a) => a.jobId == job.id && a.workerName == workerName && a.status.isOpen,
     )) {
@@ -217,17 +279,23 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     String techTier = '',
   }) {
     if (hasApplied(job.id)) return ApplyOutcome.alreadyApplied;
+    // 근무일이 지난 공고는 받지 않습니다 (스펙 1.1 자동 마감 · 추가 검수 10).
+    if (!job.isRecruitActiveOn(_clock())) return ApplyOutcome.closed;
     if (hiredCountForJob(job.id) >= job.headcount) return ApplyOutcome.full;
 
     final now = _clock();
+    final tier = techTier.trim().isNotEmpty
+        ? techTier.trim()
+        : job.skillLevel.label;
+    // 공고가 모집하지 않는 등급으로는 지원할 수 없습니다 (등급 불일치 — 검수 3).
+    if (isGradeMismatch(job, tier)) return ApplyOutcome.gradeNotRecruited;
+
     final application = JobApplication(
       id: 'app-${now.microsecondsSinceEpoch}',
       jobId: job.id,
       workerName: Mocks.myProfile.nickname,
       trade: job.tradeName,
-      techTier: techTier.trim().isNotEmpty
-          ? techTier.trim()
-          : job.skillLevel.label,
+      techTier: tier,
       phone: phone,
       appliedAt: now,
       status: ApplicationStatus.applied,
@@ -283,7 +351,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
       final offers =
           application.jobId == jobId &&
           ids.contains(application.id) &&
-          application.status == ApplicationStatus.applied;
+          application.status == ApplicationStatus.applied &&
+          // 모집하지 않는 등급은 제안 대상에서 빠집니다 (검수 3).
+          !isGradeMismatch(job, application.techTier);
       final updated = offers
           ? application.copyWith(
               status: ApplicationStatus.offered,
@@ -348,6 +418,10 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     }
 
     // 판정은 오직 '누른 순간의 남은 자리' — 시간 조건은 없습니다.
+    if (isGradeMismatch(job, application.techTier)) {
+      // 업체가 모집하지 않는 등급으로 보낸 제안 — 확정하지 않고 제안을 살려 둡니다.
+      return OfferAcceptOutcome.gradeNotRecruited;
+    }
     if (hiredCountForJob(job.id) >= job.headcount ||
         (isGradeRecruited(job, application.techTier) &&
             seatsLeftForGrade(job, application.techTier) <= 0)) {
@@ -427,6 +501,10 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     final job = _jobOf(application.jobId);
     if (job == null) return HireOutcome.jobMissing;
     if (hiredCountForJob(job.id) >= job.headcount) return HireOutcome.full;
+    // 모집하지 않는 등급은 채용하지 않습니다 (검수: 등급 불일치 채용 허용).
+    if (isGradeMismatch(job, application.techTier)) {
+      return HireOutcome.gradeNotRecruited;
+    }
     if (isGradeRecruited(job, application.techTier) &&
         seatsLeftForGrade(job, application.techTier) <= 0) {
       return HireOutcome.gradeFull;
@@ -607,16 +685,57 @@ final applicationsProvider =
 /// ★ **Supabase 로 옮길 때 이 클래스만** `contracts`·`contract_days` 조회와
 ///   갱신으로 바꾸면 됩니다. 화면은 [contractsProvider] 하나만 봅니다.
 class ContractsNotifier extends StateNotifier<List<ContractMock>> {
-  ContractsNotifier(this._ref)
-    : super(
+  ContractsNotifier(this._ref, {bool persist = true})
+    // ignore: prefer_initializing_formals — named 파라미터는 밑줄 이름을 못 씁니다
+    : _persist = persist,
+      super(
         List<ContractMock>.from([
           ...Mocks.contracts,
           ...Mocks.employerPlacements,
         ]),
-      );
+      ) {
+    if (_persist) {
+      addListener((_) => _saveSoon());
+      _hydrate();
+    }
+  }
 
   /// 화면이 쓰는 다른 창구들(현장 이름·알림)을 읽기 위한 ref.
   final Ref _ref;
+
+  /// 이 기기에 남기는가 (새로고침 유지 — 추가 검수 8)
+  final bool _persist;
+  bool _hydrated = false;
+  bool _dirtyBeforeHydrate = false;
+
+  Future<void> _hydrate() async {
+    final raw = await OkLocalStore.read(OkLocalStore.contractsKey);
+    if (!mounted) return;
+    if (raw is List && raw.isNotEmpty) {
+      final restored = <ContractMock>[
+        for (final row in raw)
+          if (OkLocalCodec.contractFromJson(row) case final ContractMock c) c,
+      ];
+      if (restored.isNotEmpty) state = restored;
+    }
+    _hydrated = true;
+    if (_dirtyBeforeHydrate) {
+      _dirtyBeforeHydrate = false;
+      _saveSoon();
+    }
+  }
+
+  void _saveSoon() {
+    if (!_persist) return;
+    if (!_hydrated) {
+      _dirtyBeforeHydrate = true;
+      return;
+    }
+    OkLocalStore.write(
+      OkLocalStore.contractsKey,
+      [for (final c in state) OkLocalCodec.contractToJson(c)],
+    );
+  }
 
   List<ContractMock> forSite(String siteId) =>
       List<ContractMock>.unmodifiable(state.where((c) => c.siteId == siteId));
@@ -640,15 +759,26 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
   }
 
   /// 업체 [입금 완료] — 데이터·알림만 쌓고 최종 완료는 기술자 확인 (스펙 1.4)
-  void markPaymentSent(String contractId, String method) {
+  ///
+  /// 검증(구름이 검수 6): 이미 표시한 계약·작업 종료일 전·0품만 있는 계약은
+  /// 표시하지 않고 까닭을 돌려줍니다. 화면은 이 값으로 안내만 합니다.
+  PaymentMarkOutcome markPaymentSent(
+    String contractId,
+    String method, {
+    DateTime? at,
+  }) {
     final contract = byId(contractId);
-    if (contract == null) return;
+    if (contract == null) return PaymentMarkOutcome.notFound;
+    if (contract.paymentSent) return PaymentMarkOutcome.alreadySent;
+
+    final now = at ?? DateTime.now();
+    // 정산 대상(0품 제외)이 하나도 없으면 표시하지 않습니다.
+    if (contract.payableDays.isEmpty) return PaymentMarkOutcome.noPayableDays;
+
     update(
-      contract.copyWith(
-        paymentSentMethod: method,
-        paymentSentAt: DateTime.now(),
-      ),
+      contract.copyWith(paymentSentMethod: method, paymentSentAt: now),
     );
+    return PaymentMarkOutcome.sent;
   }
 
   void add(ContractMock contract) {
@@ -689,6 +819,8 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
           body: '${contract.workerName} 님이 ${_md(d)} 입금을 확인했습니다',
           targetRoute: 'schedule',
           actionLabel: '스케줄 보기',
+          // 업체가 보는 알림 — 기술자가 확인했다는 소식
+          audience: AlertAudience.order,
         );
 
     return true;
@@ -730,6 +862,8 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
               '${contract.workerName} 님이 ${unpaid.length}일치 입금을 확인했습니다',
           targetRoute: 'schedule',
           actionLabel: '스케줄 보기',
+          // 업체가 보는 알림 — 기술자가 확인했다는 소식
+          audience: AlertAudience.order,
         );
 
     return true;
@@ -757,3 +891,13 @@ final contractsProvider =
     StateNotifierProvider<ContractsNotifier, List<ContractMock>>(
       (ref) => ContractsNotifier(ref),
     );
+
+/// [입금 완료] 표시 결과 — 화면은 이 값으로 안내 문구만 고릅니다.
+enum PaymentMarkOutcome {
+  sent,
+  alreadySent,
+
+  /// 0품(휴무·우천)만 있어 정산 대상이 없습니다.
+  noPayableDays,
+  notFound,
+}

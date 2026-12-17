@@ -422,8 +422,71 @@ class ContractMock {
   );
 }
 
+/// 공고 한 건의 지원자 수 — **목록·지원자 관리·홈 현장 카드가 같은 숫자**를 쓰도록
+/// 한 곳에서 셉니다 (구름이 검수: 지원자 수 불일치).
+///
+/// · `total` = 그 공고에 들어온 지원·제안 행 전부 (거절·만료 포함 — 이력은 남깁니다)
+/// · `waiting` = 아직 정리되지 않은 행 (지원·제안 보냄)
+/// · `hired` = 확정
+/// · `closed` = 거절 · 만료
+@immutable
+class JobApplicantCounts {
+  const JobApplicantCounts({
+    required this.total,
+    required this.waiting,
+    required this.hired,
+    required this.closed,
+  });
+
+  factory JobApplicantCounts.of(
+    String jobId,
+    Iterable<JobApplication> applications,
+  ) {
+    var total = 0;
+    var waiting = 0;
+    var hired = 0;
+    var closed = 0;
+    for (final application in applications) {
+      if (application.jobId != jobId) continue;
+      total++;
+      if (application.status.isHired) {
+        hired++;
+      } else if (application.status.isOpen) {
+        waiting++;
+      } else {
+        closed++;
+      }
+    }
+    return JobApplicantCounts(
+      total: total,
+      waiting: waiting,
+      hired: hired,
+      closed: closed,
+    );
+  }
+
+  static const empty = JobApplicantCounts(
+    total: 0,
+    waiting: 0,
+    hired: 0,
+    closed: 0,
+  );
+
+  final int total;
+  final int waiting;
+  final int hired;
+  final int closed;
+
+  /// 공고 카드의 '지원자 N명'
+  String get cardLabel => '지원자 $total명';
+
+  /// 현장 카드의 칩 — 전체와 대기를 함께 보여 숫자가 어긋나 보이지 않게 합니다.
+  String get siteChipLabel =>
+      waiting > 0 ? '지원자 $total명 · 대기 $waiting' : '지원자 $total명';
+}
+
 /// 지원하기 결과 — 화면은 이 값으로 안내 문구만 고릅니다.
-enum ApplyOutcome { applied, alreadyApplied, full }
+enum ApplyOutcome { applied, alreadyApplied, full, closed, gradeNotRecruited }
 
 /// 채용 결과
 enum HireOutcome {
@@ -435,6 +498,9 @@ enum HireOutcome {
 
   /// 그 지원자의 등급 자리가 찼다 (스펙 1.2 — 등급별 정원 체크)
   gradeFull,
+
+  /// 그 공고가 모집하지 않는 등급의 지원자 — 채용하지 않습니다 (검수: 등급 불일치 채용)
+  gradeNotRecruited,
 
   /// 인맥 제안이 아직 기술자 수락을 기다리는 중 — 수락 전에는 채용할 수 없다
   offerPending,
@@ -457,6 +523,9 @@ enum OfferAcceptOutcome {
 
   /// 공고를 찾을 수 없다.
   jobMissing,
+
+  /// 그 공고가 모집하지 않는 등급의 제안 — 확정하지 않고 제안도 살려 둡니다.
+  gradeNotRecruited,
 }
 
 /// 기술자가 제안을 거절했을 때의 결과.

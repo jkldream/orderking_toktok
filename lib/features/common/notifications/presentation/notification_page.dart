@@ -121,13 +121,18 @@ class NotificationPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final center = ref.watch(notificationCenterProvider);
-    final items = center.items;
+    final isWorker = ref.watch(modeProvider) == AppMode.worker;
+    // 업체 화면에는 업체 알림만, 기술자 화면에는 기술자 알림만 (추가 검수 12).
+    final items = center.itemsFor(isWorker: isWorker);
+    final unread = center.unreadCountFor(isWorker: isWorker);
     final textTheme = Theme.of(context).textTheme;
 
     if (items.isEmpty) {
-      return const OkEmptyState(
+      return OkEmptyState(
         message: '새 알림이 없습니다',
-        hint: '지원·채용·팀 정산·입금 확인 소식이 오면 여기에 쌓입니다.',
+        hint: isWorker
+            ? '지원·채용·팀 정산·입금 확인 소식이 오면 여기에 쌓입니다.'
+            : '지원·제안·입금 확인 소식이 오면 여기에 쌓입니다.',
         icon: Icons.notifications_none_rounded,
       );
     }
@@ -154,17 +159,17 @@ class NotificationPage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text(
-                '안 읽음 ${center.unreadCount}건',
+                '안 읽음 $unread건',
                 style: textTheme.labelMedium!.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: center.unreadCount > 0
+                  color: unread > 0
                       ? AppColors.gold
                       : AppColors.textSecondary,
                 ),
               ),
               const Spacer(),
               TextButton(
-                onPressed: center.unreadCount > 0 ? center.markAllRead : null,
+                onPressed: unread > 0 ? center.markAllRead : null,
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.gold,
                   minimumSize: const Size(0, 40),

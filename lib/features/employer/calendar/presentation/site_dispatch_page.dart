@@ -516,6 +516,11 @@ class _PlacementRow extends ConsumerWidget {
   final ContractMock contract;
   final PoomLedgerNotifier poom;
 
+  /// 품수 표기 — 1.0은 '1', 1.5는 '1.5'
+  static String _poomLabel(double value) => value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toStringAsFixed(1);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
@@ -597,8 +602,10 @@ class _PlacementRow extends ConsumerWidget {
                 const SizedBox(width: AppSpacing.xxs),
                 Expanded(
                   child: TextButton(
-                    onPressed: () => _openPaymentSheet(context, ref),
-                    child: const Text('입금 완료'),
+                    onPressed: contract.paymentSent
+                        ? () => _showPaymentAlreadySent(context)
+                        : () => _openPaymentSheet(context, ref),
+                    child: Text(contract.paymentSent ? '입금 완료 표시됨' : '입금 완료'),
                   ),
                 ),
                 if (contract.noShow) ...[
@@ -634,7 +641,48 @@ class _PlacementRow extends ConsumerWidget {
     );
   }
 
+  /// 이미 입금 완료로 표시된 계약 — 금액·방식·날짜를 보여 주고 다시 표시하지 않게 합니다.
+  void _showPaymentAlreadySent(BuildContext context) {
+    final at = contract.paymentSentAt;
+    final when = at == null
+        ? ''
+        : '${at.month}/${at.day} ${at.hour.toString().padLeft(2, '0')}:'
+              '${at.minute.toString().padLeft(2, '0')}';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '이미 입금 완료로 표시했습니다 · '
+          '${contract.paymentSentMethod} · $when · 기술자 확인을 기다립니다',
+        ),
+      ),
+    );
+  }
+
+  /// [입금 완료] — 금액·대상 날짜(0품 제외)·지급 방식을 보여 주고, 확인을 받아 표시합니다.
+  /// (구름이 검수: 금액·날짜·중복·확인 다이얼로그·0품 제외 검증 부족)
   Future<void> _openPaymentSheet(BuildContext context, WidgetRef ref) async {
+    if (contract.paymentSent) {
+      _showPaymentAlreadySent(context);
+      return;
+    }
+
+    final poom = ref.read(poomLedgerProvider.notifier);
+    final payableDays = contract.payableDays;
+    final zeroDays = contract.days.length - payableDays.length;
+    if (payableDays.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('0품(휴무·우천)만 있는 계약은 정산 대상이 아닙니다.'),
+        ),
+      );
+      return;
+    }
+    final totalPoom = payableDays.fold<double>(
+      0,
+      (sum, day) => sum + poom.poomFor(contract, day),
+    );
+    final amount = poom.totalWage(contract);
+
     final method = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -651,7 +699,19 @@ class _PlacementRow extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.xxs),
               Text(
-                '지급 방식을 고르면 데이터와 알림이 쌓입니다. '
+                '정산 ${payableDays.length}일 · ${_poomLabel(totalPoom)}품 · '
+                '${MoneyFormat.won(amount)}',
+                key: const Key('payment-sheet-amount'),
+                style: Theme.of(sheetContext).textTheme.bodySmall,
+              ),
+              if (zeroDays > 0)
+                Text(
+                  '0품(휴무·우천) $zeroDays일은 정산에서 뺐습니다.',
+                  style: Theme.of(sheetContext).textTheme.labelSmall,
+                ),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                '지급 방식을 고르고 한 번 더 확인하면 기록과 알림이 썁입니다. '
                 '최종 완료는 기술자의 [입금 확인]입니다.',
                 style: Theme.of(sheetContext).textTheme.bodySmall,
               ),
@@ -663,7 +723,7 @@ class _PlacementRow extends ConsumerWidget {
                   for (final m in Mocks.registerPaymentOptions)
                     RegisterSelectChip(
                       label: m,
-                      selected: false,
+                      selected: m == contract.payMethod,
                       onSelected: (_) => Navigator.pop(sheetContext, m),
                     ),
                 ],
@@ -674,15 +734,63 @@ class _PlacementRow extends ConsumerWidget {
       ),
     );
     if (method == null || !context.mounted) return;
-    ref.read(contractsProvider.notifier).markPaymentSent(contract.id, method);
+
+    // 한 번 더 확인 — 금액·날짜·방식을 그대로 보여 주고 눌러야 기록합니다.
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('입금 완료로 표시할까요?'),
+        content: Text(
+          '${contract.workerName} · ${contract.trade}\n'
+          '정산 ${payableDays.length}일 · ${_poomLabel(totalPoom)}품\n'
+          '금액 ${MoneyFormat.won(amount)} · $method 지급\n\n'
+          '기술자가 [입금 확인]을 누르면 정산이 완료됩니다.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            key: const Key('payment-confirm-send'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('입금 완료로 표시'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+
+    final outcome = ref
+        .read(contractsProvider.notifier)
+        .markPaymentSent(contract.id, method);
+    if (outcome != PaymentMarkOutcome.sent) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(switch (outcome) {
+            PaymentMarkOutcome.alreadySent =>
+              '이미 입금 완료로 표시했습니다 · 기술자 확인을 기다립니다',
+            PaymentMarkOutcome.noPayableDays =>
+              '0품(휴무·우천)만 있는 계약은 정산 대상이 아닙니다.',
+            _ => '계약을 찾을 수 없습니다.',
+          }),
+        ),
+      );
+      return;
+    }
     ref
         .read(notificationCenterProvider.notifier)
         .emit(
           kind: AlertKind.paymentConfirm,
           title: '${contract.workerName} 님 입금 완료',
-          body: '${contract.trade} · $method 지급으로 표시했습니다',
-          targetRoute: 'jobs',
+          body:
+              '${contract.trade} · $method 지급 · ${MoneyFormat.won(amount)}'
+              ' · 확인을 기다립니다',
+          targetRoute: 'schedule',
           actionLabel: '확인',
+          // 받는 쪽은 기술자 — 업체 알림함에는 쌓지 않습니다.
+          audience: AlertAudience.worker,
         );
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('입금 완료로 표시했습니다 · 기술자 확인을 기다립니다')),

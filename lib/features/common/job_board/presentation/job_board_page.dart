@@ -73,10 +73,47 @@ class JobBoardPage extends ConsumerWidget {
       ApplyOutcome.applied => '지원했습니다 · 내 일감 현황에 바로 올라갑니다',
       ApplyOutcome.alreadyApplied => '이미 지원한 공고입니다',
       ApplyOutcome.full => '정원이 차서 지원할 수 없습니다',
+      ApplyOutcome.closed => '근무일이 지나 모집이 끝난 공고입니다',
+      ApplyOutcome.gradeNotRecruited =>
+        '이 공고는 $tier 등급을 모집하지 않습니다',
     };
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// `⋯ > 공고 마감` — 업체가 자기 공고 모집을 끝냅니다 (스펙 1.1).
+  Future<void> _closeJob(
+    BuildContext context,
+    WidgetRef ref,
+    JobPostingMock job,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('공고를 마감할까요?'),
+        content: Text(
+          '${job.siteName} · ${job.tradeName} ${job.round}차 공고를 마감합니다.\n'
+          '마감한 공고는 활성 구인 목록에서 빠지고, 지원자에게는 새 지원을 받지 않습니다.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            key: const Key('job-close-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('마감'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    ref.read(jobBoardJobsProvider.notifier).closeJob(job.id);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('공고를 마감했습니다.')));
   }
 
   /// `⋯ > 신고` — 사유 3종 중 고르고 상세 사유를 적은 뒤 확인 다이얼로그에서
@@ -117,6 +154,7 @@ class JobBoardPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(jobBoardFilterProvider);
     final jobs = ref.watch(filteredJobsProvider);
+    final archived = ref.watch(archivedJobsProvider);
     final expandedId = ref.watch(expandedJobIdProvider);
     final mode = ref.watch(modeProvider);
     final applications = ref.watch(applicationsProvider);
@@ -149,7 +187,9 @@ class JobBoardPage extends ConsumerWidget {
                 ref.read(jobSortOrderProvider.notifier).select(order),
           ),
         OkSectionHeader(
-          title: '구인공고 ${jobs.length}건',
+          title:
+              '구인공고 ${jobs.length}건'
+              '${isEmployer && archived.isNotEmpty ? ' · 마감 ${archived.length}건' : ''}',
           actionLabel:
               !readOnly && (filter.trade != null || filter.region != null)
               ? '필터 초기화'
@@ -159,64 +199,89 @@ class JobBoardPage extends ConsumerWidget {
               .update(const JobBoardFilter()),
         ),
         Expanded(
-          child: jobs.isEmpty
+          child: jobs.isEmpty && !(isEmployer && archived.isNotEmpty)
               ? _emptyJobs(
                   context,
                   ref,
                   isWorker: isWorker,
                   hasFilter: hasFilter,
                 )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(
+              : ListView(
+                  key: const ValueKey('job-board-list'),
+                  // 아래 FAB('구인공고 추가')가 카드의 버튼을 가리지 않게 여유를 둡니다.
+                  padding: EdgeInsets.fromLTRB(
                     AppSpacing.md,
                     0,
                     AppSpacing.md,
-                    AppSpacing.xxl,
+                    isEmployer ? 96 : AppSpacing.xxl,
                   ),
-                  itemCount: jobs.length,
-                  separatorBuilder: (_, _) =>
+                  children: [
+                    for (final job in jobs) ...[
+                      _jobCard(
+                        context,
+                        ref,
+                        job,
+                        isWorker: isWorker,
+                        isEmployer: isEmployer,
+                        canApply: canApply,
+                        expandedId: expandedId,
+                        applications: applications,
+                      ),
                       const SizedBox(height: AppSpacing.sm),
-                  itemBuilder: (context, index) {
-                    final job = jobs[index];
-                    final expanded = expandedId == job.id;
-                    final jobApplications = applications
-                        .where((a) => a.jobId == job.id)
-                        .toList();
-                    return JobCard(
-                      job: job,
-                      expanded: expanded,
-                      onToggle: () {
-                        ref.read(expandedJobIdProvider.notifier).state =
-                            expanded ? null : job.id;
-                      },
-                      onApply: canApply
-                          ? () => _apply(context, ref, job)
-                          : null,
-                      showApply: canApply,
-                      applied: canApply && jobApplications.isNotEmpty,
-                      // 카드의 '지원 N'도 실제 지원 건수로 — 지원하면 바로 늘어납니다.
-                      supportCountOverride: readOnly
-                          ? null
-                          : jobApplications.length,
-                      applicantCount: isEmployer
-                          ? jobApplications.length
-                          : null,
-                      onOpenApplicants: isEmployer
-                          ? () => context.push('/jobs/${job.id}/applicants')
-                          : null,
-                      onReport: readOnly
-                          ? null
-                          : (reason) =>
-                                _confirmReport(context, ref, job, reason),
-                      // 관리자 읽기 전용에서는 '현장 한마디' 입력도 숨긴다.
-                      afterApply: expanded && !readOnly
-                          ? SiteCommentSection(jobId: job.id)
-                          : null,
-                    );
-                  },
+                    ],
+                    if (isEmployer && archived.isNotEmpty)
+                      _ArchivedJobsSection(
+                        jobs: archived,
+                        onOpenApplicants: (job) =>
+                            context.push('/jobs/${job.id}/applicants'),
+                      ),
+                  ],
                 ),
         ),
       ],
+    );
+  }
+
+  /// 카드 한 장 — 지원자 수는 [JobApplicantCounts] 한 곳에서 세어
+  /// 목록·지원자 관리·홈 현장 카드가 같은 숫자를 씁니다 (검수 2).
+  Widget _jobCard(
+    BuildContext context,
+    WidgetRef ref,
+    JobPostingMock job, {
+    required bool isWorker,
+    required bool isEmployer,
+    required bool canApply,
+    required String? expandedId,
+    required List<JobApplication> applications,
+  }) {
+    final expanded = expandedId == job.id;
+    final counts = JobApplicantCounts.of(job.id, applications);
+    return JobCard(
+      job: job,
+      expanded: expanded,
+      onToggle: () {
+        ref.read(expandedJobIdProvider.notifier).state = expanded
+            ? null
+            : job.id;
+      },
+      onApply: canApply ? () => _apply(context, ref, job) : null,
+      showApply: canApply,
+      applied: canApply && counts.total > 0,
+      // 카드의 '지원 N'도 같은 계산값 — 지원하면 바로 늘어납니다.
+      supportCountOverride: readOnly ? null : counts.total,
+      applicantCount: isEmployer ? counts.total : null,
+      onOpenApplicants: isEmployer
+          ? () => context.push('/jobs/${job.id}/applicants')
+          : null,
+      onReport: readOnly
+          ? null
+          : (reason) => _confirmReport(context, ref, job, reason),
+      // 업체 — 자기 공고를 마감할 수 있습니다 (스펙 1.1 공고 마감).
+      onCloseJob: isEmployer ? () => _closeJob(context, ref, job) : null,
+      // 관리자 읽기 전용에서는 '현장 한마디' 입력도 숨긴다.
+      afterApply: expanded && !readOnly
+          ? SiteCommentSection(jobId: job.id)
+          : null,
     );
   }
 
@@ -467,6 +532,63 @@ class _WorkerWelcomeLine extends StatelessWidget {
               style: textTheme.labelSmall!.copyWith(
                 color: AppColors.textTertiary,
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 마감·지난 공고 — 업체 구인 탭 맨 아래. 접어 두었다가 펼쳐 봅니다.
+/// (날짜가 지난 공고가 활성 목록에 섞이지 않게 하되, 이력은 남깁니다 — 검수 10)
+class _ArchivedJobsSection extends StatelessWidget {
+  const _ArchivedJobsSection({required this.jobs, required this.onOpenApplicants});
+
+  final List<JobPostingMock> jobs;
+  final ValueChanged<JobPostingMock> onOpenApplicants;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              key: const ValueKey('archived-jobs-section'),
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: EdgeInsets.zero,
+              title: Text(
+                '마감·지난 공고 ${jobs.length}건',
+                style: textTheme.titleSmall,
+              ),
+              subtitle: Text(
+                '근무일이 지난 공고는 자동으로 마감됩니다. 누르면 지원자를 다시 봅니다.',
+                style: textTheme.labelSmall!.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+              ),
+              children: [
+                for (final job in jobs)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Opacity(
+                      opacity: 0.72,
+                      child: JobCard(
+                        job: job,
+                        expanded: false,
+                        onToggle: () => onOpenApplicants(job),
+                        showApply: false,
+                        applicantCount: null,
+                        onOpenApplicants: () => onOpenApplicants(job),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],

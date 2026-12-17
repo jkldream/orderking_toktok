@@ -4,7 +4,12 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/constants/app_font_sizes.dart';
+import 'package:order_king/core/persistence/ok_local_store.dart';
 import 'package:order_king/features/admin/application/operator_role_provider.dart';
+import 'package:order_king/features/common/applications/application/applications_notifier.dart';
+import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
+import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/employer/calendar/application/poom_ledger_notifier.dart';
 import 'package:order_king/features/settings/application/job_alert_provider.dart';
 import 'package:order_king/shared/providers/theme_mode_provider.dart';
 
@@ -105,7 +110,7 @@ class SettingsPage extends ConsumerWidget {
             icon: Icons.admin_panel_settings_outlined,
             label: '운영자 역할',
             hint: isOperator
-                ? '커졌음 · My에 [관리자] 행이 보입니다'
+                ? '켜졌음 · My에 [관리자] 행이 보입니다'
                 : '꺼짐 · 일반 사용자 화면(관리자 행 없음)',
             value: isOperator,
             onChanged: (v) => ref.read(operatorRoleProvider.notifier).state = v,
@@ -116,6 +121,26 @@ class SettingsPage extends ConsumerWidget {
             child: Text(
               '계정의 관리자 권한이 확인되면 자동으로 켜집니다. '
               '지금은 여기서 직접 켜고 끝니다. 진입은 숫자 네 자리 잠금으로 한 번 더 막힙니다.',
+              style: textTheme.bodySmall,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          _sectionLabel(textTheme, '이 기기 저장 데이터'),
+          // 새로고침해도 남는 현장·공고·지원·계약을 **처음 목업으로** 되돌립니다.
+          // (Supabase 5단계 전까지 쓰는 이 기기 저장소 — 추가 검수 8)
+          _PlainRow(
+            key: const Key('settings-reset-demo'),
+            icon: Icons.restart_alt_rounded,
+            label: '저장된 작업 초기화',
+            trailing: '처음 상태로',
+            onTap: () => _confirmReset(context, ref),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+            child: Text(
+              '웹에서 새로고침해도 등록한 현장·공고·지원·계약이 이 기기에 남습니다. '
+              '이 버튼은 그것을 지우고 처음 상태로 되돌립니다.',
               style: textTheme.bodySmall,
             ),
           ),
@@ -144,6 +169,44 @@ class SettingsPage extends ConsumerWidget {
           fontWeight: FontWeight.w700,
         ),
       ),
+    );
+  }
+
+  /// 데모 데이터 초기화 — 이 기기에 남긴 현장·공고·지원·계약을 지우고 목업으로 돌립니다.
+  Future<void> _confirmReset(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('저장된 작업을 초기화할까요?'),
+        content: const Text(
+          '이 기기에 남긴 현장·공고·지원·계약·품수 기록을 지우고 '
+          '처음 상태로 돌립니다.\n'
+          '(Supabase 를 연결하면 서버 데이터는 건드리지 않습니다)',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            key: const Key('settings-reset-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('초기화'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    await OkLocalStore.clearAll();
+    ref.invalidate(employerSitesProvider);
+    ref.invalidate(jobBoardJobsProvider);
+    ref.invalidate(applicationsProvider);
+    ref.invalidate(contractsProvider);
+    ref.invalidate(workLogsProvider);
+    ref.invalidate(poomLedgerProvider);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('저장된 작업을 처음 상태로 되돌렸습니다.')),
     );
   }
 }
@@ -297,18 +360,41 @@ class _SwitchRow extends StatelessWidget {
 
 class _PlainRow extends StatelessWidget {
   const _PlainRow({
+    super.key,
     required this.icon,
     required this.label,
     required this.trailing,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String trailing;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final row = SizedBox(
+      height: 58,
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: AppColors.textSecondary),
+          const SizedBox(width: AppSpacing.sm),
+          Text(label, style: textTheme.titleSmall),
+          const Spacer(),
+          Text(trailing, style: textTheme.bodySmall),
+          if (onTap != null) ...[
+            const SizedBox(width: AppSpacing.xxs),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: AppColors.textTertiary,
+            ),
+          ],
+        ],
+      ),
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
@@ -316,18 +402,9 @@ class _PlainRow extends StatelessWidget {
         borderRadius: AppRadii.borderMd,
         border: Border.all(color: AppColors.divider),
       ),
-      child: SizedBox(
-        height: 58,
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: AppColors.textSecondary),
-            const SizedBox(width: AppSpacing.sm),
-            Text(label, style: textTheme.titleSmall),
-            const Spacer(),
-            Text(trailing, style: textTheme.bodySmall),
-          ],
-        ),
-      ),
+      child: onTap == null
+          ? row
+          : InkWell(onTap: onTap, child: row),
     );
   }
 }

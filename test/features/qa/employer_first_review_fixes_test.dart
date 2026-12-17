@@ -585,7 +585,7 @@ void main() {
 
       final bars = tester
           .widgetList<Positioned>(find.byType(Positioned))
-          .where((p) => p.height == 4.0)
+          .where((p) => p.height == EmployerMonthCalendar.siteBarHeight)
           .toList();
       expect(bars, hasLength(1));
 
@@ -596,7 +596,8 @@ void main() {
       final cellW = weekBox.width / 7;
       final barBox = tester.getRect(
         find.byWidgetPredicate(
-          (w) => w is Positioned && w.height == 4.0,
+          (w) =>
+              w is Positioned && w.height == EmployerMonthCalendar.siteBarHeight,
         ).first,
       );
       expect(barBox.left, greaterThan(weekBox.left + cellW * 1.5));
@@ -630,7 +631,7 @@ void main() {
 
       int barCount() => tester
           .widgetList<Positioned>(find.byType(Positioned))
-          .where((p) => p.height == 4.0)
+          .where((p) => p.height == EmployerMonthCalendar.siteBarHeight)
           .length;
 
       expect(barCount(), greaterThan(0));

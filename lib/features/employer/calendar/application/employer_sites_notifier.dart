@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/core/persistence/ok_local_codec.dart';
+import 'package:order_king/core/persistence/ok_local_store.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
@@ -91,6 +93,27 @@ class ProcessScheduleSession {
     if (painted.isEmpty) return 0;
     final filled = painted.where((d) => d.totalHeadcount > 0).length;
     return ((filled / painted.length) * 100).round();
+  }
+
+  /// 필요 인원이 비어 있는(0명) 공종 — 저장·확정 전에 막는 필수값 검증.
+  /// (추가 검수 1: 상세 설정 필수값 누락 경로)
+  List<String> get unstaffedProcessNames => [
+    for (final draft in paintedDrafts)
+      if (draft.totalHeadcount <= 0) draft.name,
+  ];
+
+  /// 저장([완료]·[공종 스케줄 확정]·[구인공고])을 막는 항목 — 비어 있으면 저장 가능.
+  List<String> get blockingLabels {
+    final issues = <String>[];
+    if (paintedDrafts.isEmpty) {
+      issues.add('달력에 칠한 공종');
+    } else {
+      final unstaffed = unstaffedProcessNames;
+      if (unstaffed.isNotEmpty) {
+        issues.add('필요 인원(${unstaffed.join(', ')})');
+      }
+    }
+    return issues;
   }
 
   ProcessScheduleSession copyWith({
@@ -262,14 +285,64 @@ class EmployerSitesState {
 }
 
 class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
-  EmployerSitesNotifier({List<EmployerSiteMock>? initialSites})
-    : super(
-        EmployerSitesState(
-          sites: List<EmployerSiteMock>.from(initialSites ?? Mocks.sites),
-          focusedMonth: DateTime(DateTime.now().year, DateTime.now().month),
-          selectedDate: _dateOnly(DateTime.now()),
-        ),
-      );
+  EmployerSitesNotifier({
+    List<EmployerSiteMock>? initialSites,
+    bool persist = true,
+  }) : _persist = persist && initialSites == null,
+       super(
+         EmployerSitesState(
+           sites: List<EmployerSiteMock>.from(initialSites ?? Mocks.sites),
+           focusedMonth: DateTime(DateTime.now().year, DateTime.now().month),
+           selectedDate: _dateOnly(DateTime.now()),
+         ),
+       ) {
+    if (_persist) {
+      // 기기에 남긴 현장이 있으면 그것으로 시작합니다 (새로고침 유지, 추가 검수 8).
+      addListener((_) => _saveSoon());
+      _hydrate();
+    }
+  }
+
+  /// 이 기기에 남기는가 — 테스트·관리자 열람처럼 남길 필요 없을 때는 끕니다.
+  final bool _persist;
+
+  /// 저장된 값을 읽기 전에는 저장하지 않습니다(목업이 저장 값을 덮어쓰지 않게).
+  bool _hydrated = false;
+
+  /// 읽기 전에 화면이 바꾼 것이 있으면(빠른 첫 동작) 읽고 난 뒤 한 번 저장합니다.
+  bool _dirtyBeforeHydrate = false;
+
+  Future<void> _hydrate() async {
+    final raw = await OkLocalStore.read(OkLocalStore.sitesKey);
+    if (!mounted) return;
+    if (raw is List && raw.isNotEmpty) {
+      final restored = <EmployerSiteMock>[
+        for (final row in raw)
+          if (OkLocalCodec.siteFromJson(row) case final EmployerSiteMock site)
+            site,
+      ];
+      if (restored.isNotEmpty) {
+        state = state.copyWith(sites: restored);
+      }
+    }
+    _hydrated = true;
+    if (_dirtyBeforeHydrate) {
+      _dirtyBeforeHydrate = false;
+      _saveSoon();
+    }
+  }
+
+  void _saveSoon() {
+    if (!_persist) return;
+    if (!_hydrated) {
+      _dirtyBeforeHydrate = true;
+      return;
+    }
+    OkLocalStore.write(
+      OkLocalStore.sitesKey,
+      [for (final site in state.sites) OkLocalCodec.siteToJson(site)],
+    );
+  }
 
   void selectDate(DateTime day) {
     if (state.isProcessScheduleMode) {
@@ -313,6 +386,70 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     state = state.copyWith(
       sites: next,
       clearExpanded: state.expandedSiteId == siteId,
+    );
+  }
+
+  /// [현장 마감] — 공사를 끝낸 현장을 기록으로 내립니다 (추가 검수 7).
+  /// 마감한 현장은 달력에 남되 배지가 '진행 중'이 아니라 '마감'입니다.
+  void closeSite(String siteId) {
+    if (state.isProcessScheduleMode) return;
+    final now = DateTime.now();
+    state = state.copyWith(
+      sites: state.sites
+          .map(
+            (site) => site.id == siteId
+                ? site.copyWith(closedAt: now)
+                : site,
+          )
+          .toList(),
+    );
+  }
+
+  /// [마감 취소] — 잘못 눌렀을 때 되돌립니다.
+  void reopenSite(String siteId) {
+    if (state.isProcessScheduleMode) return;
+    state = state.copyWith(
+      sites: state.sites
+          .map(
+            (site) => site.id == siteId
+                ? site.copyWith(clearClosed: true)
+                : site,
+          )
+          .toList(),
+    );
+  }
+
+  /// 정산 현황(My > 정산 현황)으로 갈 때 펼 현장 —
+  /// 입금을 기다리는 현장이 먼저, 없으면 오늘 현장, 그것도 없으면 첫 현장.
+  EmployerSiteMock? siteToSettle(DateTime today) {
+    final day = _dateOnly(today);
+    for (final site in state.sites) {
+      if (site.awaitingPayment) return site;
+    }
+    for (final site in state.sites) {
+      if (site.coversDay(day) && !site.isClosed) return site;
+    }
+    for (final site in state.sites) {
+      if (!site.isClosed) return site;
+    }
+    return state.sites.isEmpty ? null : state.sites.first;
+  }
+
+  /// 그 현장을 오늘 기준으로 펼치고 그 날짜를 고릅니다 (정산 현황 딥링크).
+  void focusSite(String siteId, {DateTime? today}) {
+    if (state.isProcessScheduleMode) return;
+    final site = state.siteById(siteId);
+    if (site == null) return;
+    final day = _dateOnly(today ?? DateTime.now());
+    final selected = day.isBefore(_dateOnly(site.startDate))
+        ? _dateOnly(site.startDate)
+        : (day.isAfter(_dateOnly(site.endDate))
+              ? _dateOnly(site.endDate)
+              : day);
+    state = state.copyWith(
+      selectedDate: selected,
+      focusedMonth: DateTime(selected.year, selected.month),
+      expandedSiteId: site.id,
     );
   }
 
@@ -1093,7 +1230,39 @@ final tradePresetsProvider =
 
 /// 현장 일지 — 날짜별 메모 한 줄 (스펙 2.1.1, v1은 텍스트만)
 class WorkLogsNotifier extends StateNotifier<List<WorkLogMock>> {
-  WorkLogsNotifier() : super(const []);
+  WorkLogsNotifier({bool persist = true})
+    // ignore: prefer_initializing_formals
+    : _persist = persist,
+      super(const []) {
+    if (_persist) {
+      addListener((_) => _saveSoon());
+      _hydrate();
+    }
+  }
+
+  final bool _persist;
+  bool _hydrated = false;
+
+  Future<void> _hydrate() async {
+    final raw = await OkLocalStore.read(OkLocalStore.workLogsKey);
+    if (!mounted) return;
+    if (raw is List && raw.isNotEmpty) {
+      final restored = <WorkLogMock>[
+        for (final row in raw)
+          if (OkLocalCodec.workLogFromJson(row) case final WorkLogMock log) log,
+      ];
+      if (restored.isNotEmpty) state = restored;
+    }
+    _hydrated = true;
+  }
+
+  void _saveSoon() {
+    if (!_persist || !_hydrated) return;
+    OkLocalStore.write(
+      OkLocalStore.workLogsKey,
+      [for (final log in state) OkLocalCodec.workLogToJson(log)],
+    );
+  }
 
   void add({
     required String siteId,

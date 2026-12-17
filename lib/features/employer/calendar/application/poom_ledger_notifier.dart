@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:order_king/core/persistence/ok_local_codec.dart';
+import 'package:order_king/core/persistence/ok_local_store.dart';
 import 'package:order_king/features/common/applications/application/application_models.dart';
 
 /// 품수 조정 사유 5종 (스펙 1.4)
@@ -65,11 +67,37 @@ class PoomLedgerState {
 /// - 0.5품 단위, 최대 3.0품. 수정하면 사유와 함께 [logs]에 남습니다.
 /// - 0품(우천·결근)으로 내려도 공종 마감일은 밀리지 않습니다(스펙 1.4).
 class PoomLedgerNotifier extends StateNotifier<PoomLedgerState> {
-  PoomLedgerNotifier({DateTime Function()? clock})
+  PoomLedgerNotifier({DateTime Function()? clock, bool persist = true})
     : _clock = clock ?? DateTime.now,
-      super(const PoomLedgerState());
+      // ignore: prefer_initializing_formals
+      _persist = persist,
+      super(const PoomLedgerState()) {
+    if (_persist) {
+      addListener((_) => _saveSoon());
+      _hydrate();
+    }
+  }
 
   final DateTime Function() _clock;
+
+  /// 이 기기에 남기는가 (새로고침 유지 — 추가 검수 8)
+  final bool _persist;
+  bool _hydrated = false;
+
+  Future<void> _hydrate() async {
+    final raw = await OkLocalStore.read(OkLocalStore.poomKey);
+    if (!mounted) return;
+    final restored = OkLocalCodec.poomFromJson(raw);
+    if (restored.values.isNotEmpty || restored.logs.isNotEmpty) {
+      state = restored;
+    }
+    _hydrated = true;
+  }
+
+  void _saveSoon() {
+    if (!_persist || !_hydrated) return;
+    OkLocalStore.write(OkLocalStore.poomKey, OkLocalCodec.poomToJson(state));
+  }
 
   /// 그 계약의 그날 품수 (수정한 적 없으면 계약의 기본 품수 — 보통 1.0)
   double poomFor(ContractMock contract, DateTime day) =>

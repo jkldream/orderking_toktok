@@ -166,7 +166,9 @@ void main() {
       expect(find.text('이력 타임스탬프'), findsNothing);
       expect(find.textContaining('체결 · 봉담 단독주택 목공'), findsNothing);
       // 가용 달력은 그대로 — 일정 있는 날/빈 날만 보여 준다.
-      expect(find.text('이번 달 일정'), findsOneWidget);
+      // 달력 제목에 **연월**이 함께 찍힙니다 (구름이 추가 검수 11).
+      expect(find.textContaining('년 '), findsWidgets);
+      expect(find.textContaining('월 일정'), findsOneWidget);
     });
 
     testWidgets('안심 서류를 저장하면 프로필 요약에 이수·자격이 보인다', (tester) async {

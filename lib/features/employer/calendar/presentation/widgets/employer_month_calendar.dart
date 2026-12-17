@@ -59,14 +59,14 @@ class EmployerMonthCalendar extends StatelessWidget {
 
   static const _weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];
 
-  /// 현장 타임라인 막대 — 슬림 (기존 8px의 절반)
-  /// 기술자 출역 달력과 같은 치수를 [MonthCalendarMetrics]에서 가져옵니다.
-  static const siteBarHeight = MonthCalendarMetrics.barHeight;
+  /// 현장 타임라인 막대 — **현장 이름이 막대 위에 직접 보이는 높이**.
+  /// (구름이 추가 검수 13: 달력 아래 색 범례를 없애되 막대 식별은 유지)
+  static const siteBarHeight = 16.0;
   static const dayToBarGap = MonthCalendarMetrics.dayToBarGap;
   static const weekBottomGap = MonthCalendarMetrics.weekBottomGap;
 
   static const _barHeight = siteBarHeight;
-  static const _barGap = MonthCalendarMetrics.barGap;
+  static const _barGap = AppSpacing.hairline;
   static const _dayNumberHeight = AppSpacing.lg;
 
   @override
@@ -151,15 +151,22 @@ class EmployerMonthCalendar extends StatelessWidget {
                 processPaint: processPaint,
                 painting: painting,
                 exceptionDays: exceptionDays,
+                onSelectSite: onSelectSite,
               ),
             ),
-            // 막대만으로는 어느 현장인지 알 수 없습니다 —
-            // 이 달에 걸친 현장의 색과 이름을 달력 아래에 나란히 보여 줍니다.
-            // (구름이 2차 검수 1.2: 현장명 라벨·범례 없음)
-            if (!painting)
-              _SiteColorLegend(
-                sites: monthSites,
-                onSelectSite: onSelectSite,
+            // 이 달에 걸친 현장이 없으면 — 막대가 사라진 것처럼 보이지 않게 한 줄로 알립니다.
+            // (색 범례는 없앴습니다: 현장 이름은 막대 위에 직접 찍힙니다)
+            if (!painting && monthSites.isEmpty)
+              Padding(
+                key: const ValueKey('calendar-empty-month-note'),
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Text(
+                  '이 달에 걸친 현장이 없습니다.',
+                  textAlign: TextAlign.center,
+                  style: textTheme.labelSmall!.copyWith(
+                    color: AppColors.textTertiary,
+                  ),
+                ),
               ),
           ],
         ),
@@ -180,121 +187,6 @@ class EmployerMonthCalendar extends StatelessWidget {
   }
 }
 
-/// 달력 아래 현장 색 범례 — 막대 색 = 현장 색을 이름과 함께 보여 줍니다.
-///
-/// · 이 달에 걸친 현장만 (달을 옮기면 그 달 기준으로 바뀝니다)
-/// · 현장 이름을 누르면 그 현장의 날짜로 이동해 아래 현장 카드를 펼칩니다
-/// · 이 달에 현장이 없으면 빈 달임을 한 줄로 알려 줍니다
-///   (막대가 사라진 것처럼 보이지 않게)
-class _SiteColorLegend extends StatelessWidget {
-  const _SiteColorLegend({required this.sites, this.onSelectSite});
-
-  final List<EmployerSiteMock> sites;
-  final ValueChanged<String>? onSelectSite;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    if (sites.isEmpty) {
-      return Padding(
-        key: const ValueKey('site-legend-empty'),
-        padding: const EdgeInsets.only(top: AppSpacing.xs),
-        child: Text(
-          '이 달에 걸친 현장이 없습니다.',
-          textAlign: TextAlign.center,
-          style: textTheme.labelSmall!.copyWith(
-            color: AppColors.textTertiary,
-          ),
-        ),
-      );
-    }
-
-    final sorted = [...sites]..sort((a, b) => a.startDate.compareTo(b.startDate));
-
-    return Padding(
-      key: const ValueKey('site-color-legend'),
-      padding: const EdgeInsets.only(top: AppSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '현장 색',
-            style: textTheme.labelSmall!.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xxs),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xxs,
-            children: [
-              for (final site in sorted)
-                _LegendItem(
-                  key: ValueKey('site-legend-${site.id}'),
-                  site: site,
-                  onTap: onSelectSite == null
-                      ? null
-                      : () => onSelectSite!(site.id),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LegendItem extends StatelessWidget {
-  const _LegendItem({super.key, required this.site, this.onTap});
-
-  final EmployerSiteMock site;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final color = SiteColorPalette.at(site.colorIndex);
-    final dot = Container(
-      width: AppSpacing.sm,
-      height: AppSpacing.sm,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(AppSpacing.hairline),
-      ),
-    );
-    final label = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 132),
-      child: Text(
-        site.siteName,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: textTheme.labelSmall,
-      ),
-    );
-
-    return Tooltip(
-      message:
-          '${site.siteName}\n'
-          '${site.startDate.month}/${site.startDate.day}'
-          '~${site.endDate.month}/${site.endDate.day}',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadii.borderXs,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.hairline,
-            vertical: AppSpacing.hairline,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [dot, const SizedBox(width: AppSpacing.xxs), label],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _WeekRow extends StatelessWidget {
   const _WeekRow({
     required this.weekStart,
@@ -310,6 +202,7 @@ class _WeekRow extends StatelessWidget {
     required this.painting,
     this.onPaintDrag,
     this.onPaintErase,
+    this.onSelectSite,
     this.processPaint,
     this.exceptionDays = const {},
   });
@@ -326,6 +219,10 @@ class _WeekRow extends StatelessWidget {
   final ValueChanged<DateTime> onSelectDate;
   final ValueChanged<DateTime>? onPaintDrag;
   final ValueChanged<DateTime>? onPaintErase;
+
+  /// 막대를 누르면 그 현장의 날짜로 이동해 아래 현장 카드를 펼칩니다.
+  /// (현장 색 범례를 없앴으니 막대가 곧 이동 단추입니다 — 추가 검수 13)
+  final ValueChanged<String>? onSelectSite;
   final ProcessPaintOverlay? processPaint;
   final bool painting;
   final Set<int> exceptionDays;
@@ -364,6 +261,7 @@ class _WeekRow extends StatelessWidget {
               start: clipStart(site.startDate),
               end: clipEnd(site.endDate),
               color: SiteColorPalette.at(site.colorIndex),
+              label: site.siteName,
             ),
       ],
     );
@@ -416,11 +314,13 @@ class _WeekRow extends StatelessWidget {
                           AppSpacing.hairline * 2,
                       top: seg.lane * (barHeight + barGap),
                       height: barHeight,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: seg.color,
-                          borderRadius: BorderRadius.zero,
-                        ),
+                      child: _SiteBar(
+                        key: ValueKey('site-bar-${seg.id}-${seg.startCol}'),
+                        color: seg.color,
+                        label: seg.label,
+                        onTap: onSelectSite == null
+                            ? null
+                            : () => onSelectSite!(seg.id),
                       ),
                     ),
                 ],
@@ -431,6 +331,68 @@ class _WeekRow extends StatelessWidget {
         const SizedBox(height: EmployerMonthCalendar.weekBottomGap),
       ],
     );
+  }
+}
+
+/// 현장 막대 하나 — **현장 이름이 막대 위에 직접** 찍힙니다 (색 범례 대신).
+///
+/// · 막대가 좌우로 좁으면 글자를 숨기고 Tooltip 으로만 보여 줍니다(글자 잘림 방지).
+/// · 누르면 그 현장의 날짜로 이동해 아래 현장 카드를 펼립니다.
+class _SiteBar extends StatelessWidget {
+  const _SiteBar({
+    super.key,
+    required this.color,
+    required this.label,
+    this.onTap,
+  });
+
+  final Color color;
+  final String label;
+  final VoidCallback? onTap;
+
+  /// 이 폭보다 좁으면 막대 안에 글자를 넣지 않습니다.
+  static const minLabelWidth = 34.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final foreground = color.computeLuminance() > 0.45
+        ? AppColors.textOnGold
+        : AppColors.textPrimary;
+    final body = LayoutBuilder(
+      builder: (context, constraints) {
+        final showLabel =
+            label.isNotEmpty && constraints.maxWidth >= minLabelWidth;
+        return Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.hairline),
+          decoration: BoxDecoration(color: color, borderRadius: AppRadii.borderXs),
+          child: showLabel
+              ? Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  textAlign: TextAlign.center,
+                  style: textTheme.labelSmall!.copyWith(
+                    height: 1.1,
+                    fontWeight: FontWeight.w700,
+                    color: foreground,
+                  ),
+                )
+              : null,
+        );
+      },
+    );
+
+    final wrapped = onTap == null
+        ? body
+        : GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: body,
+          );
+
+    return Tooltip(message: label, child: wrapped);
   }
 }
 

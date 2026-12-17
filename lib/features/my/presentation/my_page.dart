@@ -9,6 +9,7 @@ import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/admin/application/operator_role_provider.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/common/notifications/presentation/notification_page.dart';
+import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
 import 'package:order_king/features/start/application/start_gate_provider.dart';
 import 'package:order_king/features/worker/dashboard/application/worker_schedule_notifier.dart';
@@ -51,6 +52,18 @@ class MyPage extends ConsumerWidget {
           isAvailable: !worked.contains(day),
         ),
     ];
+  }
+
+  /// My > 정산 현황 — 업체 스케줄 탭으로 가서 **그 현장 카드를 펼칩니다**.
+  ///
+  /// 정산은 새 목록을 만들지 않고 현장 카드(계약·품수·입금 확인)에서 본다는 것이
+  /// 팀장 결정입니다. 입금을 기다리는 현장이 있으면 그 카드가 바로 열립니다.
+  void _openSettlement(BuildContext context, WidgetRef ref) {
+    final sites = ref.read(employerSitesProvider.notifier);
+    final target = sites.siteToSettle(DateTime.now());
+    ref.read(navIndexProvider.notifier).select(0);
+    if (target == null) return;
+    sites.focusSite(target.id);
   }
 
   /// 로그아웃 — 시작 화면(둘러보기 처음)으로 돌아갑니다. 저장한 것은 지우지 않습니다.
@@ -418,6 +431,7 @@ class MyPage extends ConsumerWidget {
         ),
         // 정산 현황 — 새 목록을 만들지 않고 업체 스케줄 탭(현장 카드)으로 이동.
         // (2026-12-17 팀장 확정: 스케줄 현장 카드로 보낸다 · 업체 모드 전용)
+        // 입금을 기다리는 현장이 있으면 그 현장 카드를 **바로 펼쳐** 보여 줍니다.
         if (!isWorker)
           _menuRow(
             context,
@@ -425,7 +439,7 @@ class MyPage extends ConsumerWidget {
             icon: Icons.receipt_long_outlined,
             label: '정산 현황',
             detail: '스케줄 현장 카드로 이동',
-            onTap: () => ref.read(navIndexProvider.notifier).select(0),
+            onTap: () => _openSettlement(context, ref),
           ),
         // 세무 내보내기 — 정산 장부만 CSV·표 미리보기 (스펙 2.4.1·4.5)
         _menuRow(

@@ -117,14 +117,20 @@ class JobReportsNotifier extends StateNotifier<List<JobReport>> {
 /// [jobBoardJobsProvider]를 읽으므로, 관리자 읽기 전용 화면처럼 하위
 /// ProviderScope에서 공고 목록을 바꿔 끼울 때 이 화면의 필터도 함께 따라오도록
 /// dependencies에 적어 둡니다.
+///
+/// **지난 공고는 활성 목록에 넣지 않습니다** — 근무 시작일이 지난 공고는 자동
+/// 마감(스펙 1.1)으로 보고, 업체는 '마감·지난 공고'에서 다시 봅니다 (검수 10).
 final filteredJobsProvider = Provider<List<JobPostingMock>>(
   dependencies: [jobBoardJobsProvider, jobBoardFilterProvider],
   (ref) {
     final filter = ref.watch(jobBoardFilterProvider);
     final order = ref.watch(jobSortOrderProvider);
+    final today = DateTime.now();
     var list = List<JobPostingMock>.from(ref.watch(jobBoardJobsProvider))
       // 비공개 공고(인맥 바로 제안용)와 운영자가 내린 공고는 게시판에 보이지 않습니다.
-      ..removeWhere((j) => j.isPrivate || j.isHidden);
+      ..removeWhere((j) => j.isPrivate || j.isHidden)
+      // 마감·지난 공고는 활성 구인 목록에서 뺍니다.
+      ..removeWhere((j) => !j.isRecruitActiveOn(today));
 
     if (filter.trade != null) {
       list = list.where((j) => j.tradeName == filter.trade).toList();
@@ -145,6 +151,22 @@ final filteredJobsProvider = Provider<List<JobPostingMock>>(
     }
 
     return list;
+  },
+);
+
+/// 마감·지난 공고 — 업체가 자기 이력과 마감 상태를 보는 목록입니다.
+/// (활성 목록에서는 빠지지만 완전히 사라지지는 않습니다)
+final archivedJobsProvider = Provider<List<JobPostingMock>>(
+  dependencies: [jobBoardJobsProvider],
+  (ref) {
+    final today = DateTime.now();
+    return ref
+        .watch(jobBoardJobsProvider)
+        .where(
+          (j) => !j.isPrivate && !j.isHidden && !j.isRecruitActiveOn(today),
+        )
+        .toList()
+      ..sort((a, b) => b.workStartDate.compareTo(a.workStartDate));
   },
 );
 

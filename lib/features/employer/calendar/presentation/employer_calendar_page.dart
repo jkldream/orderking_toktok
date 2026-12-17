@@ -163,6 +163,8 @@ class EmployerCalendarPage extends ConsumerWidget {
               ? ''
               : '/worker/schedule?date=${_dayParam(day)}',
           actionLabel: contracts.isEmpty ? '스케줄 보기' : '입금 확인하러 가기',
+          // 요청을 받는 쪽은 **기술자** — 업체 알림함에는 쌓지 않습니다.
+          audience: AlertAudience.worker,
         );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -222,6 +224,17 @@ class EmployerCalendarPage extends ConsumerWidget {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('달력에서 날짜를 먼저 칠해 주세요.')));
+      return;
+    }
+
+    // 공고로 넘기기 전에도 같은 필수값을 봅니다 (인원이 비면 공고도 올릴 수 없습니다).
+    final blocking = session.blockingLabels;
+    if (blocking.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('상세 설정을 채워 주세요: ${blocking.join(' · ')}'),
+        ),
+      );
       return;
     }
 
@@ -500,6 +513,20 @@ class EmployerCalendarPage extends ConsumerWidget {
                       onColorChange: (index) =>
                           notifier.setSiteColor(site.id, index),
                       onDelete: () => _confirmDelete(context, ref, site),
+                      onCloseSite: () {
+                        notifier.closeSite(site.id);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('${site.siteName} 현장을 마감했습니다.'),
+                          ),
+                        );
+                      },
+                      onReopenSite: () {
+                        notifier.reopenSite(site.id);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('마감을 취소했습니다.')),
+                        );
+                      },
                     ),
                   ),
               ],
