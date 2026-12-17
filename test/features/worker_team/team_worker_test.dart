@@ -490,11 +490,16 @@ void main() {
         isTrue,
       );
 
-      // 배치 확정 후 업체 카드 — 이름·등급·날짜만, 연락처·내부 일당은 없다.
+      // 배치 확정 후 업체 카드 — **팀장 + 등급별 인원수만**, 이름·연락처·내부 일당은 없다.
+      // (스펙 3.3, 2026-12-18 개정: 팀원 이름 비공개)
       final card = find.byKey(const Key('team-employer-card'));
       expect(
-        find.descendant(of: card, matching: find.textContaining('김성호 · 기공')),
+        find.descendant(of: card, matching: find.textContaining('기공 1명')),
         findsWidgets,
+      );
+      expect(
+        find.descendant(of: card, matching: find.textContaining('김성호')),
+        findsNothing,
       );
       expect(
         find.descendant(of: card, matching: find.textContaining('010-')),
@@ -540,7 +545,8 @@ void main() {
       await openTeamTab(tester, 'jobs');
 
       expect(find.byKey(const Key('team-leave-blockers')), findsOneWidget);
-      expect(find.textContaining('진행 중인 팀 계약 1건'), findsOneWidget);
+      // 목업: 진행 중 팀 계약 2건(봉담 단독주택 · 영통 상가)
+      expect(find.textContaining('진행 중인 팀 계약 2건'), findsOneWidget);
       await tapAt(tester, find.byKey(const Key('team-leave-button')));
       expect(find.text('진행 중인 팀 계약이 있어요'), findsOneWidget);
       expect(

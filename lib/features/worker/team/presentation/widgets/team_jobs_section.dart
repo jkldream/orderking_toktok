@@ -302,16 +302,15 @@ class TeamJobsSection extends ConsumerWidget {
               style: textTheme.bodySmall!.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: AppSpacing.xxs),
+            // 스펙 3.3(2026-12-18 개정): 업체에게는 **등급별 인원수만** 보입니다.
+            // 팀원 이름·연락처·내부 일당은 배치 뒤에도 열리지 않습니다.
             Wrap(
               spacing: AppSpacing.xxs,
               runSpacing: AppSpacing.xxs,
               children: [
-                for (final entry in _memberDates(
-                  calendar,
-                  c.id,
-                  memberById,
-                ).entries)
+                for (final entry in _gradeCounts(calendar, c.id, memberById).entries)
                   Container(
+                    key: Key('team-preview-grade-${c.id}-${entry.key}'),
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.xs,
                       vertical: AppSpacing.n3,
@@ -321,7 +320,7 @@ class TeamJobsSection extends ConsumerWidget {
                       borderRadius: AppRadii.borderPill,
                     ),
                     child: Text(
-                      '${entry.key} · ${entry.value}',
+                      '${entry.key} ${entry.value}명',
                       style: textTheme.labelSmall,
                     ),
                   ),
@@ -330,8 +329,9 @@ class TeamJobsSection extends ConsumerWidget {
             const SizedBox(height: AppSpacing.xxs),
           ],
           Text(
-            '체결 직후에는 팀(팀장·인원수)만 보이고, 팀장 배치 확정 후에는 '
-            '이름·등급·투입 날짜만 보입니다. 연락처와 내부 일당은 업체에 보이지 않습니다.',
+            '체결 직후에는 팀(팀장·인원수)만, 배치 확정 뒤에는 '
+            '팀장과 등급별(기공·준공·초공) 인원수만 보입니다. '
+            '팀원 이름·연락처·받는 일당은 업체에 보이지 않습니다.',
             style: textTheme.labelSmall!.copyWith(
               color: AppColors.textTertiary,
             ),
@@ -341,29 +341,20 @@ class TeamJobsSection extends ConsumerWidget {
     );
   }
 
-  /// 배치된 팀원의 '이름 · 등급' → 'M/D, M/D' 요약 (연락처·일당 없음)
-  Map<String, String> _memberDates(
+  /// 배치된 팀원의 **등급별 인원수** — 업체 카드에 보이는 유일한 숫자 (스펙 3.3)
+  Map<String, int> _gradeCounts(
     TeamCalendarState calendar,
     String contractId,
     Map<String, TeamMember> memberById,
   ) {
-    final datesByMember = <String, Set<DateTime>>{};
+    final counts = <String, int>{'기공': 0, '준공': 0, '초공': 0};
     for (final a in calendar.assignments) {
-      if (a.jobId != contractId) continue;
-      final m = memberById[a.memberId];
-      if (m == null) continue;
-      datesByMember.putIfAbsent(a.memberId, () => <DateTime>{}).add(a.day);
+      if (a.jobId != contractId || a.memberId.isEmpty) continue;
+      final tier = memberById[a.memberId]?.techTier.trim() ?? '';
+      if (tier.isEmpty) continue;
+      counts[tier] = (counts[tier] ?? 0) + 1;
     }
-    final out = <String, String>{};
-    for (final entry in datesByMember.entries) {
-      final m = memberById[entry.key]!;
-      final days = entry.value.toList()..sort();
-      final label = days.map((d) => '${d.month}/${d.day}').take(3).join(', ');
-      final more = days.length > 3 ? ' 외 ${days.length - 3}일' : '';
-      out['${m.name} · ${m.techTier.isEmpty ? m.trade : m.techTier}'] =
-          '$label$more';
-    }
-    return out;
+    return counts;
   }
 }
 

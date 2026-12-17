@@ -257,6 +257,21 @@ TeamCalendarState initialTeamCalendar(DateTime now) {
       leaderName: Mocks.myProfile.nickname,
       gradeHeadcounts: const {'기공': 2, '준공': 1},
     ),
+    // 체결됐지만 아직 팀원 배치 전인 팀 계약 — 업체 카드에는 팀장·등급별 인원수만 보입니다(3.3).
+    TeamContract(
+      id: 'team-job-2',
+      siteName: '영통 상가 목공',
+      trade: '목공',
+      employerName: '영통종합인테리어',
+      startDate: today.subtract(const Duration(days: 2)),
+      endDate: today.add(const Duration(days: 4)),
+      headcount: 3,
+      dailyWage: 280000,
+      siteColorIndex: 16,
+      placementConfirmed: false,
+      leaderName: Mocks.myProfile.nickname,
+      gradeHeadcounts: const {'기공': 2, '준공': 1, '초공': 0},
+    ),
   ];
 
   final assignments = <TeamAssignment>[];
