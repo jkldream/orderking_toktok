@@ -464,6 +464,14 @@ void main() {
       container.read(applicationsProvider.notifier).sendOffers('job-3', ['app-3']);
       await tester.pumpAndSettle();
 
+      // '체결 요청'은 **기술자 알림**이라 기술자 모드 알림함에서 엽니다 (알림 분리).
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ModeSwitcher),
+          matching: find.text('기술자'),
+        ),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('공지&알림'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('체결 요청 · 분당 아파트 도배').first);

@@ -1663,6 +1663,7 @@ abstract final class Mocks {
         read: true,
         targetRoute: 'jobs',
         actionLabel: '구인 보기',
+        audience: AlertAudience.order,
       ),
       AppNotification(
         id: 'seed-application-rejected',
@@ -1673,6 +1674,7 @@ abstract final class Mocks {
         read: true,
         targetRoute: 'jobs',
         actionLabel: '일감 보기',
+        audience: AlertAudience.worker,
       ),
       AppNotification(
         id: 'seed-team-accepted',
@@ -1682,6 +1684,7 @@ abstract final class Mocks {
         createdAt: ago(minutes: 3),
         targetRoute: 'team',
         actionLabel: '팀 보기',
+        audience: AlertAudience.worker,
       ),
       AppNotification(
         id: 'seed-settlement-request',
@@ -1691,6 +1694,7 @@ abstract final class Mocks {
         createdAt: ago(minutes: 12),
         targetRoute: 'team',
         actionLabel: '확인하러 가기',
+        audience: AlertAudience.worker,
       ),
       AppNotification(
         id: 'seed-payment-request',
@@ -1701,6 +1705,7 @@ abstract final class Mocks {
         read: true,
         targetRoute: 'schedule',
         actionLabel: '스케줄 보기',
+        audience: AlertAudience.worker,
       ),
       AppNotification(
         id: 'seed-hire-offer',
@@ -1711,6 +1716,7 @@ abstract final class Mocks {
         read: true,
         targetRoute: 'jobs',
         actionLabel: '일감 보기',
+        audience: AlertAudience.worker,
       ),
       // 체결 요청 — 이틀 전에 보낸 제안이 아직 살아 있습니다(유효 시간 없음).
       // 읽음 상태로 두어 종 배지 수(2)는 그대로입니다.
@@ -1724,6 +1730,7 @@ abstract final class Mocks {
         targetRoute: 'jobs',
         targetPath: '/jobs/my-applications?jobId=job-3',
         actionLabel: '체결하기',
+        audience: AlertAudience.worker,
       ),
       AppNotification(
         id: 'seed-payment-done',
@@ -1733,6 +1740,7 @@ abstract final class Mocks {
         createdAt: ago(days: 1, hours: 3),
         read: true,
         targetRoute: 'schedule',
+        audience: AlertAudience.order,
       ),
       AppNotification(
         id: 'seed-system-maintenance',

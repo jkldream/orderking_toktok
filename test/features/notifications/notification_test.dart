@@ -67,6 +67,7 @@ void main() {
     String targetRoute = 'team',
     DateTime? createdAt,
     bool read = false,
+    AlertAudience audience = AlertAudience.both,
   }) =>
       AppNotification(
         id: id,
@@ -76,6 +77,7 @@ void main() {
         createdAt: createdAt ?? DateTime.now(),
         targetRoute: targetRoute,
         read: read,
+        audience: audience,
       );
 
   group('상대 시간', () {
@@ -226,6 +228,14 @@ void main() {
     final center = NotificationCenter(initial: Mocks.notifications);
     await pumpApp(tester, center: center, size: const Size(360, 740));
 
+    // 심어 둔 알림은 모드별로 나뉩니다 — 기술자 알림(정산·팀·채용)은 기술자 모드에서 봅니다.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ModeSwitcher),
+        matching: find.text('기술자'),
+      ),
+    );
+    await tester.pumpAndSettle();
     await openBell(tester);
     expect(find.text('안 읽음 2건'), findsOneWidget);
     expect(tester.takeException(), isNull);

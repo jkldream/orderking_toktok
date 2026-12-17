@@ -428,7 +428,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey<String>('operator-role-switch')));
       await tester.pumpAndSettle();
       expect(container.read(operatorRoleProvider), isTrue);
-      expect(find.text('커졌음 · My에 [관리자] 행이 보입니다'), findsOneWidget);
+      expect(find.text('켜졌음 · My에 [관리자] 행이 보입니다'), findsOneWidget);
     });
   });
 
