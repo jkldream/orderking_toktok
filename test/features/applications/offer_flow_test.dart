@@ -429,7 +429,7 @@ void main() {
         find.descendant(of: page, matching: find.text('체결확정')).first,
       );
       await tester.pumpAndSettle();
-      expect(find.text('체결 확정'), findsWidgets);
+      expect(find.text('체결확정'), findsWidgets); // 탭과 같은 말
       expect(
         container.read(contractsProvider).where((c) => c.jobId.isNotEmpty),
         hasLength(1),

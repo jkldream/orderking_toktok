@@ -120,12 +120,14 @@ class WorkerJobRow {
   bool get canCancelApplication => applicationStatus == ApplicationStatus.applied;
 
   /// 배지 글자 — 색과 글자를 함께 씁니다 (스펙 1.15).
+  /// 계약 줄은 위 탭과 **같은 말**(체결확정·입금대기·완료)을 써서 탭과 배지가
+  /// 어긋나지 않게 합니다.
   String get statusLabel {
     if (settlement != null) {
       if (settlement == ContractSettlement.paymentDue && overdueDays > 0) {
         return '미확인 $overdueDays일';
       }
-      return settlement!.label;
+      return WorkerJobStage.fromSettlement(settlement!).label;
     }
     return applicationStatus?.label ?? '';
   }
