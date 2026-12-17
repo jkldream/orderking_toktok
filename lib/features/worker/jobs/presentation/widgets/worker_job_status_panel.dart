@@ -75,6 +75,23 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
     final contractId = row.contractId;
     if (contractId == null) return;
     final left = row.totalDays - row.paidDays;
+
+    // 누르는 즉시 처리하지 않습니다 — 현장·남은 일수·금액을 보여 주고 한 번 더 받습니다.
+    // (2026-12-18 구름이 기술자 2차 검수 1: 입금 확인 확인 단계)
+    final ok = await showApplicationConfirmSheet(
+      context,
+      title: '입금 확인',
+      message:
+          '${row.siteName}\n'
+          '${row.employerName} · 일당 ${MoneyFormat.won(row.dailyWage)}\n'
+          '정산 ${row.totalDays}일 중 ${row.paidDays}일 확인됨 · 남은 $left일\n'
+          '남은 금액 ${MoneyFormat.won(row.pendingAmount)}\n\n'
+          '입금받은 것이 맞으면 확인을 눌러 주세요. 내 스케줄에도 바로 반영됩니다.',
+      confirmLabel: '입금 확인',
+      confirmColor: AppColors.success,
+    );
+    if (!ok || !mounted) return;
+
     final done = ref
         .read(contractsProvider.notifier)
         .confirmPaymentAll(contractId);
@@ -630,8 +647,13 @@ class _WorkerJobTile extends StatelessWidget {
           ),
           if (row.isContract) ...[
             Text(
-              '${MoneyFormat.poom(row.poom)}품 · ${MoneyFormat.won(row.amount)} · '
-              '입금 확인 ${row.paidDays}/${row.totalDays}일',
+              '출역 ${row.workDays}일 · ${MoneyFormat.poom(row.poom)}품 · '
+              '${MoneyFormat.won(row.amount)}',
+              style: textTheme.bodySmall,
+            ),
+            Text(
+              '입금 확인 ${row.paidDays}/${row.totalDays}일'
+              '${row.pendingAmount > 0 ? ' · 남은 금액 ${MoneyFormat.won(row.pendingAmount)}' : ''}',
               style: textTheme.bodySmall,
             ),
           ] else if (row.applicationStatus == ApplicationStatus.hired)

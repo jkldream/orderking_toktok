@@ -107,6 +107,11 @@ void main() {
       ).first,
     );
     await tester.pumpAndSettle();
+
+    // 누르면 바로 처리하지 않고 **현장·일수·금액 확인 시트**가 먼저 뜹니다 (검수 1).
+    expect(find.textContaining('남은 금액'), findsWidgets);
+    await tester.tap(find.text('입금 확인').last);
+    await tester.pumpAndSettle();
     expect(find.textContaining('입금 확인을 남겼습니다'), findsOneWidget);
 
     // 계약(w3, 12/15)이 확인되어 달력의 체크가 하루 늘어난다.
@@ -196,6 +201,12 @@ void main() {
     await tester.enterText(find.byType(TextField).last, '010-7777-6666');
     await tester.pumpAndSettle();
     await tester.tap(find.text('지원하기').last);
+    await tester.pumpAndSettle();
+
+    // 정보를 채운 뒤에도 **지원 전 확인 시트**를 한 번 거칩니다 (검수 1).
+    expect(find.byKey(const Key('worker-apply-confirm-title')), findsOneWidget);
+    expect(find.textContaining('송도 카페 샷시'), findsWidgets);
+    await tester.tap(find.byKey(const Key('worker-apply-confirm-submit')));
     await tester.pumpAndSettle();
 
     expect(find.text('지원했습니다 · 내 일감 현황에 바로 올라갑니다'), findsOneWidget);

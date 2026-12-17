@@ -317,7 +317,7 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
                 _filterChip(
                   key: Key('worker-contact-filter-${grade.code}'),
                   label:
-                      '${grade.label} ${grade.code} '
+                      '${grade.label} '
                       '${visibleAll.where((c) => c.grade == grade).length}',
                   selected: _gradeFilter == grade && !_showHidden,
                   color: _gradeColor(grade),
@@ -534,7 +534,7 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
                                 borderRadius: AppRadii.borderPill,
                               ),
                               child: Text(
-                                '${c.grade.label} ${c.grade.code}',
+                                c.grade.label,
                                 style: textTheme.labelSmall!.copyWith(
                                   color: color,
                                   fontWeight: FontWeight.w700,
@@ -751,7 +751,7 @@ class _WorkerContactDetailSheetState
                     borderRadius: AppRadii.borderPill,
                   ),
                   child: Text(
-                    '${contact.grade.label} ${contact.grade.code}',
+                    contact.grade.label,
                     style: textTheme.labelMedium!.copyWith(
                       color: _gradeColor(contact.grade),
                       fontWeight: FontWeight.w800,
@@ -777,7 +777,7 @@ class _WorkerContactDetailSheetState
                 for (final grade in DirectoryGrade.values)
                   ChoiceChip(
                     key: Key('worker-grade-option-${grade.code}'),
-                    label: Text('${grade.label} ${grade.code}'),
+                    label: Text(grade.label),
                     selected: contact.grade == grade,
                     visualDensity: VisualDensity.compact,
                     onSelected: (_) {

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/core/utils/self_identity.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
 
@@ -50,6 +51,10 @@ class TeamSettlementNotifier extends StateNotifier<List<TeamMember>> {
   /// **상대가 수락하는 것은 흉내내지 않습니다.** (수락은 상대 계정에서 일어나는 일)
   /// 이미 팀에 있는 이름이면 보내지 않고 false를 돌려줍니다.
   bool invite(TeamInviteCandidate candidate) {
+    // 나 자신은 팀원으로 초대할 수 없습니다 (검수 3).
+    if (isMySelfName(candidate.name) || isMySelfPhone(candidate.phone)) {
+      return false;
+    }
     final already = state.any(
       (m) =>
           m.name == candidate.name &&

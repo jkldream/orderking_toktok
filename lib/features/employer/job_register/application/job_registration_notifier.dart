@@ -84,7 +84,6 @@ class JobRegistrationState {
     this.parkingAvailable,
     // 2026-12-18 팀장 직접 검수 28: 식사 제공 선택 옵션을 없애고 **무조건 제공**.
     this.mealProvided = true,
-    this.isPrivate = false,
     this.latitude,
     this.longitude,
     this.siteId = '',
@@ -114,8 +113,9 @@ class JobRegistrationState {
   /// 식사 제공 — 선택 옵션 없이 **항상 제공**(검수 28).
   final bool mealProvided;
 
-  /// 공개 / 비공개 선택 (검수 34) — 비공개는 인맥에게 바로 보내는 공고입니다.
-  final bool isPrivate;
+  // 공개 / 비공개 선택(검수 34)은 **보류**입니다 — 등록 화면에는 두지 않고,
+  // 등록하는 공고는 언제나 공개로 올라갑니다 (2026-12-18 팀장 지시).
+  // 비공개 공고는 인맥의 [새 비공개 공고로 보내기]만 만듭니다.
 
   /// 주소와 함께 저장하는 좌표 (스펙 2.1.4)
   final double? latitude;
@@ -256,7 +256,6 @@ class JobRegistrationState {
     String? employerPhone,
     bool? parkingAvailable,
     bool? mealProvided,
-    bool? isPrivate,
     double? latitude,
     double? longitude,
     String? siteId,
@@ -282,7 +281,6 @@ class JobRegistrationState {
       employerPhone: employerPhone ?? this.employerPhone,
       parkingAvailable: parkingAvailable ?? this.parkingAvailable,
       mealProvided: mealProvided ?? this.mealProvided,
-      isPrivate: isPrivate ?? this.isPrivate,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       siteId: siteId ?? this.siteId,
@@ -343,9 +341,6 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
 
   /// 식사 제공은 항상 켜져 있습니다 (검수 28 — 끄는 옵션 없음).
   void setMeal(bool value) => state = state.copyWith(mealProvided: value);
-
-  /// 공개 / 비공개 (검수 34)
-  void setPrivate(bool value) => state = state.copyWith(isPrivate: value);
 
   void setTrade(String trade) => state = state.copyWith(tradeName: trade);
 
@@ -494,7 +489,8 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
       siteId: state.siteId,
       parkingAvailable: state.parkingAvailable,
       mealProvided: true,
-      isPrivate: state.isPrivate,
+      // 등록 화면은 늘 공개 공고를 만듭니다 (검수 34 보류).
+      isPrivate: false,
       latitude: state.latitude,
       longitude: state.longitude,
     );

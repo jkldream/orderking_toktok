@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:order_king/features/common/applications/application/application_models.dart';
+import 'package:order_king/features/worker/dashboard/application/worker_shift_builder.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
 /// 기술자 **내 일감 현황**의 네 단계 (스펙 3.1 확정).
@@ -55,6 +56,9 @@ class WorkerJobRow {
     this.amount = 0,
     this.paidDays = 0,
     this.totalDays = 0,
+    this.workDays = 0,
+    this.paidAmount = 0,
+    this.pendingAmount = 0,
     this.overdueDays = 0,
     this.employerPhone = '',
     this.jobClosed = false,
@@ -87,11 +91,20 @@ class WorkerJobRow {
   final ApplicationStatus? applicationStatus;
   final ContractSettlement? settlement;
 
-  /// 계약 전 기간 누적 품수·금액 (체결 줄만)
+  /// 계약 전 기간 누적 품수·금액 (체결 줄만) — 업체·팀장 조정 장부까지 반영한 값
   final double poom;
   final int amount;
+
+  /// 입금 확인이 끝난 날 / 정산 대상 날 (0품 휴무일은 분모에서 빠집니다)
   final int paidDays;
   final int totalDays;
+
+  /// 계약이 잡은 날 수 (0품 휴무일 포함) — '출역 N일'
+  final int workDays;
+
+  /// 입금 확인 완료 금액 / 아직 남은 금액
+  final int paidAmount;
+  final int pendingAmount;
 
   /// 지급 기한이 지난 날 수 (스펙 1.4 — 기한 다음 날부터)
   final int overdueDays;
@@ -125,7 +138,7 @@ class WorkerJobRow {
   String get statusLabel {
     if (settlement != null) {
       if (settlement == ContractSettlement.paymentDue && overdueDays > 0) {
-        return '미확인 $overdueDays일';
+        return '미지불 $overdueDays일';
       }
       return WorkerJobStage.fromSettlement(settlement!).label;
     }
@@ -171,8 +184,11 @@ WorkerJobBoard buildWorkerJobBoard({
   required List<ContractMock> contracts,
   required List<JobPostingMock> jobs,
   required DateTime today,
+  List<EmployerSiteMock> sites = const <EmployerSiteMock>[],
+  Map<String, Map<int, double>> poomValues = const <String, Map<int, double>>{},
 }) {
   final jobById = <String, JobPostingMock>{for (final j in jobs) j.id: j};
+  final siteById = <String, EmployerSiteMock>{for (final s in sites) s.id: s};
   final myContracts = contracts.where((c) => !c.isMockPlacement).toList();
   final usedContracts = <String>{};
   final rows = <WorkerJobRow>[];
@@ -199,16 +215,25 @@ WorkerJobBoard buildWorkerJobBoard({
   WorkerJobRow contractRow(ContractMock contract, ContractSettlement settlement) {
     final job = jobOf(contract.jobId);
     final snapshot = contract.snapshot;
+    // 숫자는 모두 한 곳([workerContractFacts])에서 계산합니다 —
+    // 내 스케줄 달력·월 요약과 **같은 값**이 나옵니다 (2026-12-18 검수 2).
+    final facts = workerContractFacts(contract, poomValues);
     return WorkerJobRow(
       stage: WorkerJobStage.fromSettlement(settlement),
       id: contract.id,
       jobId: contract.jobId,
       contractId: contract.id,
       snapshot: snapshot,
-      siteName: _siteName(snapshot, job, contract),
-      employerName: contract.employerName.isNotEmpty
-          ? contract.employerName
-          : (snapshot?.employerName ?? job?.employer.nickname ?? ''),
+      siteName: workerSiteName(
+        site: siteById[contract.siteId],
+        snapshot: snapshot,
+        job: job,
+      ),
+      employerName: workerEmployerName(
+        contract: contract,
+        snapshot: snapshot,
+        job: job,
+      ),
       trade: contract.trade.isNotEmpty
           ? contract.trade
           : (snapshot?.trade ?? job?.tradeName ?? ''),
@@ -219,10 +244,13 @@ WorkerJobBoard buildWorkerJobBoard({
       techTier: contract.techTier,
       settlement: settlement,
       applicationStatus: ApplicationStatus.hired,
-      poom: contract.totalPoom,
-      amount: contract.totalAmount,
-      paidDays: contract.confirmedPayDays.length,
-      totalDays: contract.payableDays.length,
+      poom: facts.totalPoom,
+      amount: facts.totalAmount,
+      paidDays: facts.paidDays,
+      totalDays: facts.payableDays,
+      workDays: facts.workDays,
+      paidAmount: facts.paidAmount,
+      pendingAmount: facts.pendingAmount,
       overdueDays: settlement == ContractSettlement.paymentDue
           ? contract.overdueDaysOn(today)
           : 0,
@@ -259,9 +287,12 @@ WorkerJobBoard buildWorkerJobBoard({
             applicationId: application.id,
             applicationStatus: application.status,
             snapshot: snapshot,
-            siteName: _siteName(snapshot, job, null),
-            employerName:
-                snapshot?.employerName ?? job?.employer.nickname ?? '',
+            siteName: workerSiteName(
+              site: siteById[job?.siteId ?? ''],
+              snapshot: snapshot,
+              job: job,
+            ),
+            employerName: workerEmployerName(snapshot: snapshot, job: job),
             trade: application.trade,
             region: snapshot?.region ?? job?.region ?? '',
             startDate: snapshot?.workStartDate ?? job?.workStartDate ?? today,
@@ -286,8 +317,12 @@ WorkerJobBoard buildWorkerJobBoard({
         applicationId: application.id,
         applicationStatus: application.status,
         snapshot: snapshot,
-        siteName: _siteName(snapshot, job, null),
-        employerName: snapshot?.employerName ?? job?.employer.nickname ?? '',
+        siteName: workerSiteName(
+          site: siteById[job?.siteId ?? ''],
+          snapshot: snapshot,
+          job: job,
+        ),
+        employerName: workerEmployerName(snapshot: snapshot, job: job),
         trade: application.trade.isNotEmpty
             ? application.trade
             : (snapshot?.trade ?? job?.tradeName ?? ''),
@@ -314,16 +349,6 @@ WorkerJobBoard buildWorkerJobBoard({
   return WorkerJobBoard(rows: rows, today: today);
 }
 
-String _siteName(
-  JobConditionSnapshot? snapshot,
-  JobPostingMock? job,
-  ContractMock? contract,
-) {
-  if (snapshot != null && snapshot.siteName.isNotEmpty) return snapshot.siteName;
-  if (job != null && job.siteName.isNotEmpty) return job.siteName;
-  return contract?.trade ?? '현장 미정';
-}
-
 int _rowOrder(WorkerJobRow a, WorkerJobRow b) {
   final byStage = a.stage.index.compareTo(b.stage.index);
   if (byStage != 0) return byStage;
@@ -342,7 +367,7 @@ int _rowOrder(WorkerJobRow a, WorkerJobRow b) {
     case WorkerJobStage.hired:
       return a.startDate.compareTo(b.startDate);
     case WorkerJobStage.paymentDue:
-      // 오래 묵은 미확인이 위로
+      // 오래 묵은 미지불이 위로
       if (a.overdueDays != b.overdueDays) {
         return b.overdueDays.compareTo(a.overdueDays);
       }

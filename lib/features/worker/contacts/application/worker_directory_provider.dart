@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/core/utils/self_identity.dart';
 import 'package:order_king/features/common/contacts/application/directory_providers.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
@@ -61,6 +62,12 @@ class WorkerDirectoryState {
   );
 }
 
+/// 이 인맥 카드가 **나 자신**인가 — 목록·후보에서 빼는 기준 (2026-12-18 검수 3).
+bool isSelfDirectoryContact(DirectoryContactMock contact) =>
+    isMySelfProfileId(contact.workerId) ||
+    isMySelfName(contact.nickname) ||
+    isMySelfPhone(contact.phone);
+
 final workerDirectoryProvider =
     StateNotifierProvider<WorkerDirectoryNotifier, WorkerDirectoryState>((ref) {
       return WorkerDirectoryNotifier();
@@ -75,8 +82,10 @@ class WorkerDirectoryNotifier extends StateNotifier<WorkerDirectoryState> {
   }) : _clock = clock ?? DateTime.now,
        super(
          WorkerDirectoryState(
+           // 내 계정은 인맥 장부에 들어가지 않습니다 (검수 3).
            contacts: List<DirectoryContactMock>.from(
-             initialContacts ?? Mocks.workerContacts,
+             (initialContacts ?? Mocks.workerContacts)
+                 .where((c) => !isSelfDirectoryContact(c)),
            ),
            events: List<DirectoryEvent>.from(initialEvents ?? const []),
            hiddenIds: Set<String>.from(initialHiddenIds ?? const <String>{}),
@@ -167,8 +176,10 @@ class WorkerDirectoryNotifier extends StateNotifier<WorkerDirectoryState> {
     return true;
   }
 
-  /// 함께 일한 기술자 등록 — 기록이 있는 후보만 받습니다
+  /// 함께 일한 기술자 등록 — 기록이 있는 후보만 받습니다.
+  /// 내 계정은 후보에 있어도 등록되지 않습니다 (검수 3).
   bool addWorkedContact(DirectoryContactMock contact) {
+    if (isSelfDirectoryContact(contact)) return false;
     if (state.byId(contact.workerId) != null) return false;
     state = state.copyWith(contacts: [...state.contacts, contact]);
     _addEvent(
@@ -200,7 +211,9 @@ List<DirectoryContactMock> workerWorkedCandidates({
   final existing = contacts.map((c) => c.nickname).toSet();
   return [
     for (final (index, candidate) in Mocks.teamInviteCandidates.indexed)
-      if (!existing.contains(candidate.name))
+      if (!existing.contains(candidate.name) &&
+          !isMySelfName(candidate.name) &&
+          !isMySelfPhone(candidate.phone))
         DirectoryContactMock(
           workerId: 'w-cand-${candidate.id}',
           nickname: candidate.name,

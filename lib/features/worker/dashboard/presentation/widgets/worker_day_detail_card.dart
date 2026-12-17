@@ -249,7 +249,7 @@ class _ShiftRow extends StatelessWidget {
             '품수 변경 * ${shift.changeReason.isEmpty ? '' : '· ${shift.changeReason}'}',
             style: textTheme.labelSmall!.copyWith(color: AppColors.warning),
           ),
-        // 입금 — 안 누르면 '미확인 · N일 지남'으로 남고, 누르면 그 날이 완료로 바뀝니다.
+        // 입금 — 안 누르면 '미지불 · N일 지남'으로 남고, 누르면 그 날이 완료로 바뀝니다.
         // (자동으로 끝나는 자리도, 이의·신고 자리도 없습니다)
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -292,7 +292,7 @@ class _ShiftRow extends StatelessWidget {
     );
   }
 
-  /// 그 날이 오늘보다 며칠 지났나 (미확인 날의 '경과일')
+  /// 그 날이 오늘보다 며칠 지났나 (미지불 날의 '경과일')
   int _overdueDays() {
     if (shift.paid) return 0;
     final now = DateTime.now();
@@ -301,19 +301,19 @@ class _ShiftRow extends StatelessWidget {
     return days > 0 ? days : 0;
   }
 
-  /// '입금 확인 완료 · 12/16 확인' / '미확인 · 2일 지남' / '입금 확인을 기다립니다'
+  /// '입금 확인 완료 · 12/16 확인' / '미지불 · 2일 지남' / '입금 확인을 기다립니다'
   String _payStatusLine(int overdue) {
     if (shift.paid) {
       final at = shift.paidConfirmedAt;
       return at == null ? '입금 확인 완료' : '입금 확인 완료 · ${at.month}/${at.day} 확인';
     }
-    final parts = <String>[overdue > 0 ? '미확인 · $overdue일 지남' : '입금 확인을 기다립니다'];
+    final parts = <String>[overdue > 0 ? '미지불 · $overdue일 지남' : '입금 확인을 기다립니다'];
     if (shift.paymentRequested) parts.add('업체가 확인을 요청했습니다');
     return parts.join(' · ');
   }
 }
 
-/// 입금 상태 — 체크(입금 확인 완료) / 점(아직 확인 전: 예정 또는 미확인)
+/// 입금 상태 — 체크(입금 확인 완료) / 점(아직 확인 전: 예정 또는 미지불)
 class _PayBadge extends StatelessWidget {
   const _PayBadge({
     required this.paid,
@@ -323,13 +323,13 @@ class _PayBadge extends StatelessWidget {
 
   final bool paid;
 
-  /// 그 날이 오늘보다 며칠 지났나 (지난 날인데 확인이 없으면 '미확인')
+  /// 그 날이 오늘보다 며칠 지났나 (지난 날인데 확인이 없으면 '미지불')
   final int overdueDays;
   final TextTheme textTheme;
 
   String get _label {
     if (paid) return '완료';
-    return overdueDays > 0 ? '미확인' : '예정';
+    return overdueDays > 0 ? '미지불' : '예정';
   }
 
   @override
@@ -338,7 +338,7 @@ class _PayBadge extends StatelessWidget {
     return Tooltip(
       message: paid
           ? '입금 확인 완료'
-          : (overdueDays > 0 ? '미확인 · 아직 입금 확인을 누르지 않았습니다' : '체결 예정'),
+          : (overdueDays > 0 ? '미지불 · 아직 입금 확인을 누르지 않았습니다' : '체결 예정'),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

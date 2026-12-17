@@ -6,6 +6,7 @@ import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/features/common/notifications/application/notification_time.dart';
 import 'package:order_king/core/constants/app_font_sizes.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/core/utils/self_identity.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/features/worker/team/application/team_tab_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
@@ -47,23 +48,35 @@ class TeamManagementPage extends ConsumerWidget {
     final invites = ref.watch(teamInvitesProvider);
     final inviteNotifier = ref.read(teamInvitesProvider.notifier);
     final info = ref.watch(teamInfoProvider);
+    final calendar = ref.watch(teamCalendarProvider);
     final textTheme = Theme.of(context).textTheme;
+    final now = DateTime.now();
 
     // 정산은 수락해서 팀원이 된 사람만 — 초대 대기·나감·내보냄은 빠집니다.
-    final members = team.where((m) => m.membership.isMember).toList();
+    // 내 계정이 섞여 들어와도 정산·목록에서 빼 둡니다 (검수 3).
+    final members = team
+        .where((m) => m.membership.isMember && !isMySelfName(m.name))
+        .toList();
+    // 일수·금액은 **팀 달력 배정**에서 셉니다 — 팀원별 'N일'과 같은 함수·같은 값.
+    final figures = <String, TeamMemberFigures>{
+      for (final m in team)
+        m.id: teamMemberFigures(m, calendar, today: now),
+    };
     final invitedCount = team
         .where((m) => m.membership == TeamMembership.invited)
         .length;
-    final total = members.fold<int>(0, (s, m) => s + m.amount);
+    final total = members.fold<int>(
+      0,
+      (s, m) => s + (figures[m.id]?.amount ?? 0),
+    );
     final doneCount = members.where((m) => m.stage == PayStage.memberOk).length;
     final doneSum = members
         .where((m) => m.stage == PayStage.memberOk)
-        .fold<int>(0, (s, m) => s + m.amount);
+        .fold<int>(0, (s, m) => s + (figures[m.id]?.amount ?? 0));
     final anyBefore = members.any((m) => m.stage == PayStage.before);
     final allDone = members.isNotEmpty && doneCount == members.length;
     // 팀원도 초대 대기도 없을 때 — 빈 상태 안내를 보여 줍니다.
     final isEmptyTeam = members.isEmpty && invitedCount == 0;
-    final now = DateTime.now();
 
     final tab = ref.watch(teamTabProvider);
     // 팀원이 아닌 사람(초대 대기·나감·내보냄) — [팀원] 하위 탭에 상태로만 보여 줍니다.
@@ -143,6 +156,7 @@ class TeamManagementPage extends ConsumerWidget {
                       _memberCard(
                         context,
                         member: m,
+                        figures: figures[m.id]!,
                         now: now,
                         onLeaderConfirm: () => notifier.confirmLeader(m.id),
                         onMemberConfirm: () => notifier.confirmMember(m.id),
@@ -450,14 +464,18 @@ class TeamManagementPage extends ConsumerWidget {
     TeamSettlementNotifier notifier,
     List<TeamMember> team,
   ) async {
+    // 초대 후보에서 **나 자신**은 빼고 보여 줍니다 (2026-12-18 검수 3).
     final candidates = Mocks.teamInviteCandidates
         .where(
-          (c) => !team.any(
-            (m) =>
-                m.name == c.name &&
-                (m.membership == TeamMembership.member ||
-                    m.membership == TeamMembership.invited),
-          ),
+          (c) =>
+              !isMySelfName(c.name) &&
+              !isMySelfPhone(c.phone) &&
+              !team.any(
+                (m) =>
+                    m.name == c.name &&
+                    (m.membership == TeamMembership.member ||
+                        m.membership == TeamMembership.invited),
+              ),
         )
         .toList();
 
@@ -911,6 +929,7 @@ class TeamManagementPage extends ConsumerWidget {
   Widget _memberCard(
     BuildContext context, {
     required TeamMember member,
+    required TeamMemberFigures figures,
     required DateTime now,
     required VoidCallback onLeaderConfirm,
     required VoidCallback onMemberConfirm,
@@ -988,7 +1007,8 @@ class TeamManagementPage extends ConsumerWidget {
                     // 곱셈으로 적으면 일당이 섞였을 때 숫자가 안 맞아 보이므로,
                     // 여기서는 일한 날수·품수·일당을 나란히 적습니다.
                     Text(
-                      '${member.days}일 · ${_poom(member.poom)}품 · 일당 ${_won(member.dailyWage)}',
+                      '${figures.days}일 · ${_poom(figures.poomPerDay)}품 · '
+                      '일당 ${_won(member.dailyWage)}',
                       style: textTheme.bodySmall,
                     ),
                   ],
@@ -1028,7 +1048,7 @@ class TeamManagementPage extends ConsumerWidget {
                 Text('합계', style: textTheme.bodySmall),
                 const SizedBox(width: AppSpacing.xs),
                 Text(
-                  _won(member.amount),
+                  _won(figures.amount),
                   style: textTheme.titleMedium!.copyWith(
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,

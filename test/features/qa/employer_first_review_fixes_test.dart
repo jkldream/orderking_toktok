@@ -899,10 +899,11 @@ void main() {
 
       await tester.tap(find.byKey(const Key('contact-detail-propose')));
       await tester.pumpAndSettle();
-      // 2026-12-18 팀장 직접 검수 35: 새 비공개 공고를 만들지 않고
-      // **공고를 골라** 보냅니다.
-      expect(find.text('공고 선택'), findsOneWidget);
-      expect(find.textContaining('새 비공개 공고로 일 보내기'), findsNothing);
+      // 2026-12-18 팀장 지시로 검수 35·36은 **보류** — 16efe67 동작 그대로
+      // 새 비공개 공고로 보내는 시트가 뜨고, 고른 공고 상세·'비공개' 칩은 없습니다.
+      expect(find.textContaining('새 비공개 공고로 일 보내기'), findsOneWidget);
+      expect(find.byKey(const Key('propose-selected-detail')), findsNothing);
+      expect(find.text('비공개'), findsNothing);
       expect(
         container.read(employerDirectoryProvider).byId(normal.workerId)!.grade,
         DirectoryGrade.ace,

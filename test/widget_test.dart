@@ -4,7 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:order_king/app.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/employer_month_calendar.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
+import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
 import 'package:order_king/shared/widgets/app_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -271,6 +274,22 @@ void main() {
     expect(prefs.getString('ok_theme_mode'), 'dark');
   });
 
+  /// 팀 정산 합계의 기대값 — **팀 달력 배정(오늘까지)** 에서 셉니다.
+  /// 화면과 같은 공식([teamMemberFigures])을 테스트에서 직접 불러 비교합니다.
+  int teamMonthTotal({bool withoutFirst = false}) {
+    final now = DateTime.now();
+    final calendar = initialTeamCalendar(now);
+    final members = Mocks.teamMembers
+        .where((m) => m.membership.isMember)
+        .toList();
+    var sum = 0;
+    for (var i = 0; i < members.length; i++) {
+      if (withoutFirst && i == 0) continue;
+      sum += teamMemberFigures(members[i], calendar, today: now).amount;
+    }
+    return sum;
+  }
+
   testWidgets('팀원이 된 사람만 정산 합계에 들어간다 (초대 대기·나감 제외)', (tester) async {
     await pumpApp(tester);
     await switchMode(tester, '기술자');
@@ -281,8 +300,9 @@ void main() {
     expect(find.text('정산 전'), findsNWidgets(4));
 
     // 팀원 4명 합계만 — 초대 대기(한지훈), 나감(오세영)은 빠진다.
-    expect(find.text('7,480,000원'), findsWidgets);
-    expect(find.text('960,000원'), findsNothing);
+    // 합계는 팀 달력의 배정일수로 계산합니다 (팀원별 'N일'과 같은 값 — 검수 2).
+    expect(find.text(MoneyFormat.won(teamMonthTotal())), findsWidgets);
+    expect(find.text(MoneyFormat.won(teamMonthTotal() + 960000)), findsNothing);
 
     // 소속 상태는 [팀원] 탭에서 — 초대 대기·나감이 함께 보인다.
     await tester.tap(find.byKey(const Key('team-tab-members')));
@@ -308,11 +328,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('내보냄'), findsOneWidget);
-    // 정산 탭으로 돌아오면 합계에서 빠져 있다: 7,480,000 - 3,120,000
+    // 정산 탭으로 돌아오면 합계에서 빠져 있다 — 첫 팀원(김성호) 금액만큼 줄어듭니다.
     await tester.tap(find.byKey(const Key('team-tab-settlement')));
     await tester.pumpAndSettle();
-    expect(find.text('4,360,000원'), findsWidgets);
-    expect(find.text('7,480,000원'), findsNothing);
+    expect(find.text(MoneyFormat.won(teamMonthTotal(withoutFirst: true))), findsWidgets);
+    expect(find.text(MoneyFormat.won(teamMonthTotal())), findsNothing);
   });
 
   testWidgets('팀 정산 상태는 앱을 다시 그려도 유지된다', (tester) async {

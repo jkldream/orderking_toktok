@@ -176,7 +176,7 @@ void main() {
       expect(codes.every((c) => ['A', 'B', 'C'].contains(c)), isTrue);
     });
 
-    testWidgets('인맥 화면 — 분류·공종 필터, 일 보내기는 고른 공고로 보낸다(비공개 표시)', (tester) async {
+    testWidgets('인맥 화면 — 분류·공종 필터, 일 보내기로 비공개 공고가 만들어지고 게시판엔 안 보인다', (tester) async {
       final container = await pumpPage(tester, const EmployerContactsPage());
 
       // 기본 정렬 A→B→C : 첫 카드가 최우선 인맥
@@ -196,12 +196,12 @@ void main() {
       await tester.tap(find.byKey(const Key('contact-filter-all')));
       await tester.pumpAndSettle();
 
-      // 이 공종에 보낼 수 있는 공고를 하나 준비합니다 — 비공개 공고는 '비공개'로 보입니다.
+      // 이 공종의 공고(공개)를 하나 준비합니다 — 인맥 장부의 '공고에서 고르기' 목록에 뜹니다.
       final notifier = container.read(jobBoardJobsProvider.notifier);
       final now = DateTime.now();
-      final privateJob = JobPostingMock(
-        id: 'job-private-test',
-        siteName: '인맥 전용 현장',
+      final openJob = JobPostingMock(
+        id: 'job-open-test',
+        siteName: '인맥 공개 현장',
         tradeName: aceContact.tradeCode,
         region: '경기 화성',
         skillLevel: SkillLevel.senior,
@@ -209,33 +209,29 @@ void main() {
         dailyWage: 250000,
         workStartDate: now.add(const Duration(days: 1)),
         workEndDate: now.add(const Duration(days: 3)),
-        description: '인맥에게만 보내는 공고',
+        description: '게시판에 올라간 공고',
         equipmentNeeded: const [],
         employer: Mocks.employers.first,
-        isPrivate: true,
       );
-      notifier.addJob(privateJob);
+      notifier.addJob(openJob);
       await tester.pumpAndSettle();
 
-      // 일 보내기 — 새 공고를 만들지 않고, 고른 공고로 보냅니다 (검수 35·36).
+      // 일 보내기 — 2026-12-18 팀장 지시로 35·36은 **보류**입니다.
+      // 비공개 공고 자동 생성(16efe67 동작)이 그대로 살아 있습니다 (스펙 1.2·1.8).
       final beforeJobs = container.read(jobBoardJobsProvider).length;
-      await tester.tap(find.byKey(Key('contact-propose-${aceContact.workerId}')));
+      await tester.tap(find.byKey(Key('contact-propose-${aceContact.workerId }')));
       await tester.pumpAndSettle();
-      expect(find.text('공고 선택'), findsOneWidget);
-      expect(find.textContaining('새 비공개 공고로 일 보내기'), findsNothing);
-
-      // 고르면 그 공고 상세가 보입니다.
-      await tester.tap(find.byKey(const Key('propose-job-job-private-test')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('propose-selected-detail')), findsOneWidget);
-      expect(find.text('비공개'), findsWidgets);
+      expect(find.textContaining('새 비공개 공고로 일 보내기'), findsOneWidget);
+      expect(find.textContaining('당일'), findsWidgets); // 지급 방식 기본값
+      // 고른 공고 상세와 '비공개' 칩은 두지 않습니다(보류).
+      expect(find.byKey(const Key('propose-selected-detail')), findsNothing);
+      expect(find.text('비공개'), findsNothing);
 
       await tester.tap(find.byKey(const Key('propose-submit')));
       await tester.pumpAndSettle();
 
-      // 공고는 늘지 않고(새로 만들지 않음), 인맥 제안만 남습니다.
       final jobs = container.read(jobBoardJobsProvider);
-      expect(jobs.length, beforeJobs);
+      expect(jobs.length, beforeJobs + 1);
       expect(jobs.first.isPrivate, isTrue);
       expect(
         container.read(applicationsProvider).any((a) => a.fromNetwork && a.workerName == aceContact.nickname),
@@ -243,7 +239,7 @@ void main() {
       );
       // 비공개 공고는 게시판 목록에 뜨지 않는다.
       expect(
-        container.read(filteredJobsProvider).any((j) => j.id == 'job-private-test'),
+        container.read(filteredJobsProvider).any((j) => j.id == jobs.first.id),
         isFalse,
       );
       // 인맥 활동 이력에 일 제안이 남는다.

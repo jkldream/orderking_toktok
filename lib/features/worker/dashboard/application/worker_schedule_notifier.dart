@@ -99,14 +99,20 @@ class WorkerScheduleState {
   int get monthAmount => monthShifts.fold<int>(0, (sum, s) => sum + s.amount);
 
   /// 입금 확인 완료 — 날짜 수와 금액
+  ///
+  /// **하루에 두 현장이면 그 날 전부 확인됐을 때만 1일**로 셀니다.
+  /// (한 곳만 확인한 날을 '완료'로 세면 일수와 금액이 서로 안 맞습니다 — 2026-12-18 검수 2)
   int get paidDayCount {
-    final keys = <int>{};
-    for (final shift in monthShifts.where((s) => s.paid && s.poom > 0)) {
-      keys.add(
-        shift.date.year * 10000 + shift.date.month * 100 + shift.date.day,
-      );
+    final byDay = <int, List<WorkerShiftMock>>{};
+    for (final shift in monthShifts.where((s) => s.poom > 0)) {
+      byDay
+          .putIfAbsent(
+            shift.date.year * 10000 + shift.date.month * 100 + shift.date.day,
+            () => <WorkerShiftMock>[],
+          )
+          .add(shift);
     }
-    return keys.length;
+    return byDay.values.where((list) => list.every((s) => s.paid)).length;
   }
 
   int get paidAmount =>

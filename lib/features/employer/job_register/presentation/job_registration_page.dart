@@ -450,42 +450,9 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // 공개 / 비공개 (검수 34) — 비공개는 인맥에게 바로 보내는 공고
-                            Consumer(
-                              builder: (context, ref, _) {
-                                final isPrivate = ref.watch(
-                                  jobRegistrationProvider.select(
-                                    (s) => s.isPrivate,
-                                  ),
-                                );
-                                return Wrap(
-                                  spacing: AppSpacing.xs,
-                                  children: [
-                                    RegisterSelectChip(
-                                      key: const Key('job-visibility-public'),
-                                      label: '공개 (게시판에 노출)',
-                                      selected: !isPrivate,
-                                      onSelected: (_) => ref
-                                          .read(
-                                            jobRegistrationProvider.notifier,
-                                          )
-                                          .setPrivate(false),
-                                    ),
-                                    RegisterSelectChip(
-                                      key: const Key('job-visibility-private'),
-                                      label: '비공개 (인맥에게만)',
-                                      selected: isPrivate,
-                                      onSelected: (_) => ref
-                                          .read(
-                                            jobRegistrationProvider.notifier,
-                                          )
-                                          .setPrivate(true),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
+                            // 공개 / 비공개 선택은 **보류**(2026-12-18 팀장 지시)입니다.
+                            // 등록하는 공고는 언제나 공개로 올라가고, 비공개 공고는
+                            // 인맥의 [새 비공개 공고로 보내기]에서만 만들어집니다.
                             DropdownButtonFormField<String>(
                               key: ValueKey(slice.$1),
                               initialValue: slice.$1,

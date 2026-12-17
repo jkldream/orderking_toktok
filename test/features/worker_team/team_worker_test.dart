@@ -437,6 +437,9 @@ void main() {
       await openTeamTab(tester, 'jobs');
 
       await tapAt(tester, find.byKey(const Key('team-job-apply-team-job-1')));
+      // 지원 전 확인 — 현장·기간·1인당 일당·총액을 보여 주고 한 번 더 받습니다 (검수 1).
+      expect(find.byKey(const Key('team-apply-confirm-terms')), findsOneWidget);
+      await tapAt(tester, find.byKey(const Key('team-apply-confirm-submit')));
       expect(
         container.read(teamJobsProvider).firstWhere((j) => j.id == 'team-job-1').stage,
         TeamJobStage.applied,

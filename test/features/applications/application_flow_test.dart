@@ -258,6 +258,20 @@ void main() {
       await tester.tap(find.text('지원하기'));
       await tester.pumpAndSettle();
 
+      // 지원 전 확인 — 현장·기간·일당·등급을 보여 주고 한 번 더 받습니다 (검수 1).
+      expect(find.byKey(const Key('worker-apply-confirm-title')), findsOneWidget);
+      expect(
+        find.textContaining('이 조건으로 지원하기'),
+        findsOneWidget,
+      );
+      // 확인하기 전에는 지원이 남지 않습니다 (확인 단계가 실제로 막습니다).
+      expect(
+        container.read(applicationsProvider.notifier).hasApplied('job-5'),
+        isFalse,
+      );
+      await tester.tap(find.byKey(const Key('worker-apply-confirm-submit')));
+      await tester.pumpAndSettle();
+
       expect(find.text('지원함'), findsOneWidget);
       expect(container.read(applicationsProvider.notifier).hasApplied('job-5'),
           isTrue);

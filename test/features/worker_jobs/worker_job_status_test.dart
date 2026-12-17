@@ -102,7 +102,7 @@ void main() {
       // 지급 기한(당일 = 종료일 12/14)이 지난 다음 날부터 셉니다 → 12/15,16,17 = 3일
       final dueRow = board.of(WorkerJobStage.paymentDue).first;
       expect(dueRow.overdueDays, 3);
-      expect(dueRow.statusLabel, '미확인 3일');
+      expect(dueRow.statusLabel, '미지불 3일');
       expect(dueRow.canConfirmPayment, isTrue);
 
       // 아직 종료 전이면 입금 확인을 누를 수 없습니다.

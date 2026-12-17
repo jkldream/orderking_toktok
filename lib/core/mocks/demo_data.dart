@@ -2720,6 +2720,7 @@ class WorkerIncomeMock {
 
     final days = <int>{};
     final paidDays = <int>{};
+    final unpaidDays = <int>{};
     final rates = <int>{};
     var poom = 0.0;
     var total = 0;
@@ -2738,8 +2739,17 @@ class WorkerIncomeMock {
       poom += shift.poom;
       total += shift.amount;
       if (shift.paid && shift.poom > 0) {
-        paidDays.add(key);
         paid += shift.amount;
+      }
+      // 확인 일수는 **그 날 전부 확인됐을 때만** 1일 — 한 곳만 확인한 날은
+      // '체결 예정'으로 남겨 일수와 금액이 어긋나지 않게 합니다 (검수 2).
+      if (shift.poom > 0) {
+        if (shift.paid) {
+          if (!unpaidDays.contains(key)) paidDays.add(key);
+        } else {
+          unpaidDays.add(key);
+          paidDays.remove(key);
+        }
       }
     }
 

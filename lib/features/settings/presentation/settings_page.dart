@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
@@ -17,16 +18,33 @@ import 'package:order_king/shared/providers/theme_mode_provider.dart';
 ///
 /// 화면 색(밝게 / 어둡게 / 시스템 따름)을 고르면 앱 전체에 바로 적용되고,
 /// 고른 값은 다음에 앱을 열어도 그대로 남습니다.
-class SettingsPage extends ConsumerWidget {
+///
+/// **운영자 역할 칸은 일반 사용자에게 보이지 않습니다**(2026-12-18 기술자 2차 검수 4).
+/// 개발·데모에서는 제목 '설정'을 길게 누르거나 `?operator=1`로 들어와 엽니다.
+class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends ConsumerState<SettingsPage> {
+  /// 숨은 제스처(제목 길게 누르기)로 이번 화면에서만 연다 — 저장하지 않습니다.
+  bool _operatorUnlocked = false;
+
+  @override
+  Widget build(BuildContext context) {
     final mode = ref.watch(themeModeProvider);
     final jobAlertOn = ref.watch(jobAlertProvider);
     // 운영자 역할 — My의 '관리자' 행을 보일지 (스펙 2.4.2).
-    // 로그인이 붙기 전까지는 여기서 직접 켜고 끝니다(데모).
+    // 켜는 칸 자체는 일반 사용자 화면에 그리지 않습니다(개발용).
     final isOperator = ref.watch(operatorRoleProvider);
+    final showOperator = operatorSwitchVisible(
+      debugMode: kDebugMode,
+      unlockedByGesture: _operatorUnlocked,
+      isOperator: isOperator,
+      fragment: Uri.base.fragment,
+    );
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -41,7 +59,13 @@ class SettingsPage extends ConsumerWidget {
           onPressed: () => Navigator.of(context).maybePop(),
           icon: const Icon(Icons.arrow_back_rounded),
         ),
-        title: const Text('설정'),
+        // 길게 누르면 이번 화면에서만 개발용 '운영자 역할' 칸을 엽니다.
+        title: GestureDetector(
+          key: const Key('settings-title-operator-gate'),
+          behavior: HitTestBehavior.opaque,
+          onLongPress: () => setState(() => _operatorUnlocked = true),
+          child: const Text('설정'),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -101,29 +125,41 @@ class SettingsPage extends ConsumerWidget {
             onChanged: (v) => ref.read(jobAlertProvider.notifier).setEnabled(v),
           ),
           const SizedBox(height: AppSpacing.lg),
-          _sectionLabel(textTheme, '운영자'),
-          // 관리자 화면 진입 — 운영자 역할일 때만 My에 '관리자' 행이 생깁니다.
-          // 진입 자체는 숫자 네 자리 잠금으로 한 번 더 막습니다(이중 잠금).
-          _SwitchRow(
-            key: const Key('settings-operator-role'),
-            switchKey: const ValueKey<String>('operator-role-switch'),
-            icon: Icons.admin_panel_settings_outlined,
-            label: '운영자 역할',
-            hint: isOperator
-                ? '켜졌음 · My에 [관리자] 행이 보입니다'
-                : '꺼짐 · 일반 사용자 화면(관리자 행 없음)',
-            value: isOperator,
-            onChanged: (v) => ref.read(operatorRoleProvider.notifier).state = v,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
-            child: Text(
-              '계정의 관리자 권한이 확인되면 자동으로 켜집니다. '
-              '지금은 여기서 직접 켜고 끝니다. 진입은 숫자 네 자리 잠금으로 한 번 더 막힙니다.',
-              style: textTheme.bodySmall,
+          if (showOperator) ...[
+            _sectionLabel(textTheme, '운영자 (개발용)'),
+            // 관리자 화면 진입 — 운영자 역할일 때만 My에 '관리자' 행이 생깁니다.
+            // 진입 자체는 숫자 네 자리 잠금으로 한 번 더 막습니다(이중 잠금).
+            _SwitchRow(
+              key: const Key('settings-operator-role'),
+              switchKey: const ValueKey<String>('operator-role-switch'),
+              icon: Icons.admin_panel_settings_outlined,
+              label: '운영자 역할',
+              hint: isOperator
+                  ? '켜졌음 · My에 [관리자] 행이 보입니다'
+                  : '꺼짐 · 일반 사용자 화면(관리자 행 없음)',
+              value: isOperator,
+              onChanged: (v) =>
+                  ref.read(operatorRoleProvider.notifier).state = v,
             ),
-          ),
+            const SizedBox(height: AppSpacing.xs),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+              child: Text(
+                '계정의 관리자 권한이 확인되면 자동으로 켜집니다. '
+                '이 칸은 일반 사용자 화면에 보이지 않는 개발용이며, '
+                '진입은 숫자 네 자리 잠금으로 한 번 더 막힙니다.',
+                style: textTheme.bodySmall,
+              ),
+            ),
+          ] else
+            // 일반 사용자·라이브 화면 — 운영자 전환 칸 없이 이 한 줄만 남깁니다.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+              child: Text(
+                '운영자에게는 계정 권한이 확인되면 [관리자] 메뉴가 자동으로 열립니다.',
+                style: textTheme.bodySmall,
+              ),
+            ),
           const SizedBox(height: AppSpacing.lg),
           _sectionLabel(textTheme, '이 기기 저장 데이터'),
           // 새로고침해도 남는 현장·공고·지원·계약을 **처음 목업으로** 되돌립니다.

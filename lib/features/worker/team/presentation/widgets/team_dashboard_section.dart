@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/utils/self_identity.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
@@ -70,8 +71,13 @@ class TeamDashboardSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     final team = ref.watch(teamSettlementProvider);
-    final members = team.where((m) => m.membership.isMember).toList();
+    final members = team
+        .where((m) => m.membership.isMember && !isMySelfName(m.name))
+        .toList();
     final activities = ref.watch(teamActivityProvider);
+    // 일수·금액은 팀 달력 배정에서 — 정산 탭과 같은 값 (2026-12-18 검수 2)
+    final calendar = ref.watch(teamCalendarProvider);
+    final today = DateTime.now();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -145,7 +151,8 @@ class TeamDashboardSection extends ConsumerWidget {
                         const SizedBox(height: AppSpacing.hairline),
                         Text(
                           '내부 일당 ${MoneyFormat.won(m.dailyWage)} · '
-                          '${m.days}일 · ${MoneyFormat.poom(m.poom)}품',
+                          '${teamMemberFigures(m, calendar, today: today).days}일 · '
+                          '${MoneyFormat.poom(m.poom)}품',
                           style: textTheme.bodySmall,
                         ),
                       ],

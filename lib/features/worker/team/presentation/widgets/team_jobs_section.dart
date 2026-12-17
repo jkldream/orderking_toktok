@@ -20,6 +20,79 @@ class TeamJobsSection extends ConsumerWidget {
 
   static String _md(DateTime d) => '${d.month}/${d.day}';
 
+  /// 팀 공고 지원 — **조건을 보여 주고 한 번 더 받은 뒤** 지원합니다.
+  /// (2026-12-18 구름이 기술자 2차 검수 1: 지원 확인 단계)
+  Future<void> _confirmApply(
+    BuildContext context,
+    WidgetRef ref,
+    TeamJob job,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final textTheme = Theme.of(dialogContext).textTheme;
+        return AlertDialog(
+          backgroundColor: AppColors.navySurface,
+          title: const Text('팀으로 지원할까요?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                job.siteName,
+                key: const Key('team-apply-confirm-site'),
+                style: textTheme.titleSmall,
+              ),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                '${job.employerName} · 공종 ${job.trade} · ${job.region}',
+                style: textTheme.bodySmall,
+              ),
+              Text(
+                '${_md(job.startDate)}~${_md(job.endDate)} · '
+                '1인당 ${MoneyFormat.won(job.dailyWage)} × ${job.headcount}명 = '
+                '총 ${MoneyFormat.won(job.totalAmount)}',
+                key: const Key('team-apply-confirm-terms'),
+                style: textTheme.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '지원할 때는 팀원 수가 업체에 보이지 않습니다. '
+                '체결되면 팀원 배치로 이어집니다.',
+                style: textTheme.bodySmall!.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('취소'),
+            ),
+            TextButton(
+              key: const Key('team-apply-confirm-submit'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('팀으로 지원'),
+            ),
+          ],
+        );
+      },
+    );
+    if (ok != true || !context.mounted) return;
+
+    final applied = ref.read(teamJobsProvider.notifier).apply(job.id);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          applied
+              ? '팀 공고에 지원했습니다 · 팀원 수는 업체에 보이지 않습니다'
+              : '이미 지원했거나 지원할 수 없는 공고입니다.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _openPlacement(
     BuildContext context,
     WidgetRef ref,
@@ -122,20 +195,7 @@ class TeamJobsSection extends ConsumerWidget {
                       height: AppSpacing.xxl - AppSpacing.xs,
                       child: ElevatedButton.icon(
                         key: Key('team-job-apply-${job.id}'),
-                        onPressed: () {
-                          final ok = ref
-                              .read(teamJobsProvider.notifier)
-                              .apply(job.id);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                ok
-                                    ? '팀 공고에 지원했습니다 · 팀원 수는 업체에 보이지 않습니다'
-                                    : '이미 지원했거나 지원할 수 없는 공고입니다.',
-                              ),
-                            ),
-                          );
-                        },
+                        onPressed: () => _confirmApply(context, ref, job),
                         icon: const Icon(Icons.send_rounded, size: 16),
                         label: const Text(
                           '팀으로 지원',

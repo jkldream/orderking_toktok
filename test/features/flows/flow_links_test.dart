@@ -200,6 +200,11 @@ void main() {
       await tester.tap(find.descendant(of: card, matching: find.text('입금 확인')));
       await tester.pumpAndSettle();
 
+      // 누르면 바로 바뀌지 않고 **업체·현장·품수·금액 확인 시트**가 먼저 뜹니다 (검수 1).
+      expect(find.textContaining('입금받은 것이 맞으면'), findsOneWidget);
+      await tester.tap(find.text('입금 확인').last);
+      await tester.pumpAndSettle();
+
       // 그 날짜의 점이 체크로 — 달력 체크가 하나 늘고, 카드도 완료로 바뀝니다.
       expect(
         find.descendant(

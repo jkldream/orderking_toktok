@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/worker/profile/application/worker_profile_provider.dart';
 import 'package:order_king/shared/models/ui_models.dart';
@@ -38,6 +39,132 @@ Future<WorkerApplyInfo?> showWorkerApplyInfoSheet(
     ),
     builder: (sheetContext) => _WorkerApplyInfoSheet(job: job, profile: profile),
   );
+}
+
+/// 지원 전 확인 시트 — **현장·기간·일당·등급·지급 방식을 그대로 보여 주고**
+/// `[지원하기]`를 한 번 더 눌러야 실제로 지원됩니다.
+/// (2026-12-18 구름이 기술자 2차 검수 1: 지원 확인 단계)
+///
+/// `true`면 그대로 지원합니다.
+Future<bool> showWorkerApplyConfirmSheet(
+  BuildContext context, {
+  required JobPostingMock job,
+  required String techTier,
+}) async {
+  final result = await showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    backgroundColor: AppColors.navySurface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.lg)),
+    ),
+    builder: (sheetContext) =>
+        _WorkerApplyConfirmSheet(job: job, techTier: techTier),
+  );
+  return result ?? false;
+}
+
+class _WorkerApplyConfirmSheet extends StatelessWidget {
+  const _WorkerApplyConfirmSheet({required this.job, required this.techTier});
+
+  final JobPostingMock job;
+  final String techTier;
+
+  static String _md(DateTime d) => '${d.month}/${d.day}';
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final days = job.workEndDate.difference(job.workStartDate).inDays + 1;
+    final payMethod = job.paymentMethods.isEmpty
+        ? '당일'
+        : job.paymentMethods.first;
+
+    Widget row(String label, String value, {Key? key}) => Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: AppSpacing.iconHero,
+            child: Text(label, style: textTheme.bodySmall),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              key: key,
+              style: textTheme.bodyMedium!.copyWith(
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '지원 전 확인',
+              key: const Key('worker-apply-confirm-title'),
+              style: textTheme.titleMedium!.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              '아래 조건으로 지원합니다. 지원하면 업체 지원자 목록에 올라가고, '
+              '체결은 업체 제안 뒤 내가 [체결하기]를 눌러 확정합니다.',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            row('현장', job.siteName, key: const Key('worker-apply-confirm-site')),
+            row(
+              '공종',
+              '${job.tradeName} · $techTier',
+              key: const Key('worker-apply-confirm-trade'),
+            ),
+            row('지역', job.region),
+            row(
+              '근무',
+              '${_md(job.workStartDate)}~${_md(job.workEndDate)} · $days일 '
+              '${job.workStartTime}~${job.workEndTime}',
+              key: const Key('worker-apply-confirm-period'),
+            ),
+            row(
+              '일당',
+              '${MoneyFormat.won(job.dailyWage)} · $payMethod 지급',
+              key: const Key('worker-apply-confirm-wage'),
+            ),
+            row('모집', '${job.headcount}명'),
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              height: AppSpacing.xxl,
+              child: ElevatedButton(
+                key: const Key('worker-apply-confirm-submit'),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text(
+                  '이 조건으로 지원하기',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _WorkerApplyInfoSheet extends StatefulWidget {

@@ -6,6 +6,7 @@ import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
+import 'package:order_king/features/common/applications/presentation/widgets/application_confirm_sheet.dart';
 import 'package:order_king/features/worker/dashboard/application/worker_schedule_notifier.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_day_diary.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_day_detail_card.dart';
@@ -29,12 +30,28 @@ class WorkerDashboardPage extends ConsumerWidget {
   static String poom(double p) => MoneyFormat.poom(p);
 
   /// 그 줄의 그 날 입금 확인 — 계약의 그 날짜가 채워지고, 달력 점이 체크로 바뀝니다.
-  void _confirmPaid(
+  /// 누르면 바로 처리하지 않고 **업체·현장·그날 품수·금액을 보여 주고** 한 번 더 받습니다.
+  /// (2026-12-18 구름이 기술자 2차 검수 1: 입금 확인 확인 단계)
+  Future<void> _confirmPaid(
     BuildContext context,
     WorkerScheduleNotifier notifier,
     WorkerShiftMock shift,
-  ) {
+  ) async {
+    final ok = await showApplicationConfirmSheet(
+      context,
+      title: '입금 확인',
+      message:
+          '${shift.companyName}\n'
+          '${shift.siteName} · ${shift.day.month}/${shift.day.day}\n'
+          '${MoneyFormat.poom(shift.poom)}품 · ${MoneyFormat.won(shift.amount)}\n\n'
+          '입금받은 것이 맞으면 확인을 눌러 주세요. 그 날이 ‘입금 확인 완료’로 바뀝니다.',
+      confirmLabel: '입금 확인',
+      confirmColor: AppColors.success,
+    );
+    if (!ok || !context.mounted) return;
+
     final done = notifier.confirmPaid(shift);
+    if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -435,7 +452,7 @@ class _Legend extends StatelessWidget {
           barItem(),
           overlapItem(),
           item(Icons.check_rounded, AppColors.success, '입금 확인 완료'),
-          item(Icons.circle, AppColors.warning, '체결 예정·미확인'),
+          item(Icons.circle, AppColors.warning, '체결 예정·미지불'),
           if (hasRest) item(Icons.water_drop_outlined, AppColors.info, '0품 휴무'),
           item(Icons.star, AppColors.warning, '* 품수 변경'),
         ],

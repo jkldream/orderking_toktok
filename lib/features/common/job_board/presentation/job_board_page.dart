@@ -38,7 +38,7 @@ class JobBoardPage extends ConsumerWidget {
     final profile = ref.read(workerProfileProvider);
 
     // 지원에는 전화번호·공종·등급만 있으면 됩니다 (스펙 0.3 — 이 순간에만 확인).
-    // 이미 있으면 시트 없이 바로 지원합니다.
+    // 이미 있으면 정보 시트는 건너뛰고, **확인 시트만** 거칩니다.
     var phone = profile.phone;
     var tier = '';
     if (!profile.isApplyReady) {
@@ -50,12 +50,23 @@ class JobBoardPage extends ConsumerWidget {
       if (info == null || !context.mounted) return;
       phone = info.phone;
       tier = info.techTier;
-      // 다음 지원부터는 묻게 하지 않도록 프로필에 남겨 둡니다.
+      // 다음 지원부터는 묻지 않도록 프로필에 남겨 둡니다.
       await ref
           .read(workerProfileProvider.notifier)
           .save(profile.copyWith(phone: info.phone, trade: info.trade));
       if (!context.mounted) return;
     }
+
+    // **지원 전 확인 단계** — 현장·기간·일당·등급을 보여 주고 한 번 더 받습니다.
+    // (2026-12-18 구름이 기술자 2차 검수 1: 확인 없이 바로 처리되던 경로)
+    final confirmed = await showWorkerApplyConfirmSheet(
+      context,
+      job: job,
+      techTier: tier.trim().isNotEmpty
+          ? tier.trim()
+          : (profile.isApplyReady ? job.skillLevel.label : tier),
+    );
+    if (!confirmed || !context.mounted) return;
 
     final outcome = ref
         .read(applicationsProvider.notifier)

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/utils/self_identity.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
@@ -280,7 +281,9 @@ class _TeamMonthCalendarSectionState
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final team = ref.watch(teamSettlementProvider);
-    final members = team.where((m) => m.membership.isMember).toList();
+    final members = team
+        .where((m) => m.membership.isMember && !isMySelfName(m.name))
+        .toList();
     final calendar = ref.watch(teamCalendarProvider);
     final firstDay = DateTime(_month.year, _month.month, 1);
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
@@ -398,7 +401,8 @@ class _TeamMonthCalendarSectionState
             _memberRow(
               context,
               m,
-              dayCount: calendar.daysForMember(m.id, _month),
+              // 정산 탭과 **같은 함수·같은 값** — 오늘까지 배정된 날만 셉니다.
+              dayCount: calendar.workedDaysForMember(m.id, _month, DateTime.now()),
               hidden: hiddenIds.contains(m.id),
             )
         else
@@ -720,7 +724,7 @@ class _TeamMonthCalendarSectionState
                   ),
                 ),
                 Text(
-                  hidden ? '숨김' : '이번 달 $dayCount일',
+                  hidden ? '숨김' : '출역 $dayCount일',
                   style: textTheme.labelSmall!.copyWith(
                     color: hidden
                         ? AppColors.textTertiary

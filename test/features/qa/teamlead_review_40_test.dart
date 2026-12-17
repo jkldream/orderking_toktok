@@ -575,18 +575,11 @@ void main() {
         s.id,
       );
 
-      // 공개 / 비공개
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('job-visibility-private')),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.byKey(const Key('job-visibility-private')));
-      await tester.pumpAndSettle();
-      expect(container.read(jobRegistrationProvider).isPrivate, isTrue);
-      await tester.tap(find.byKey(const Key('job-visibility-public')));
-      await tester.pumpAndSettle();
-      expect(container.read(jobRegistrationProvider).isPrivate, isFalse);
+      // 공개 / 비공개 선택은 **보류**입니다 (2026-12-18 팀장 지시) —
+      // 등록 화면에는 선택 칸이 없고, 등록하는 공고는 늘 공개입니다.
+      expect(find.byKey(const Key('job-visibility-private')), findsNothing);
+      expect(find.byKey(const Key('job-visibility-public')), findsNothing);
+      expect(find.textContaining('비공개'), findsNothing);
 
       // 식사 제공은 선택 옵션이 아니라 고정 표시
       await tester.scrollUntilVisible(
@@ -668,12 +661,31 @@ void main() {
       expect(ace + reserve + exclude, total);
     });
 
-    testWidgets('35·36 일 보내기는 고른 공고만 보내고, 비공개 공고에 표시가 붙는다', (tester) async {
+    testWidgets('35·36(보류) 일 보내기 — 새 비공개 공고로 보내기와 고른 공고 보내기가 함께 있다', (
+      tester,
+    ) async {
       final container = await pumpPage(tester, const EmployerContactsPage());
       final ace = Mocks.directory.firstWhere(
         (c) => c.grade == DirectoryGrade.ace,
       );
       final now = DateTime.now();
+      // 이 공종의 열린 공개 공고 하나 + 비공개 공고 하나
+      container.read(jobBoardJobsProvider.notifier).addJob(
+        JobPostingMock(
+          id: 'job-open-contact',
+          siteName: '인맥 공개 공고',
+          tradeName: ace.tradeCode,
+          region: '경기 화성',
+          skillLevel: SkillLevel.senior,
+          headcount: 1,
+          dailyWage: 250000,
+          workStartDate: now.add(const Duration(days: 1)),
+          workEndDate: now.add(const Duration(days: 2)),
+          description: '공개',
+          equipmentNeeded: const [],
+          employer: Mocks.employers.first,
+        ),
+      );
       container.read(jobBoardJobsProvider.notifier).addJob(
         JobPostingMock(
           id: 'job-private-contact',
@@ -696,9 +708,15 @@ void main() {
       await tester.tap(find.byKey(Key('contact-propose-${ace.workerId}')));
       await tester.pumpAndSettle();
 
-      expect(find.text('공고 선택'), findsOneWidget);
-      expect(find.text('비공개'), findsWidgets);
-      expect(find.textContaining('새 비공개 공고로 일 보내기'), findsNothing);
+      // 보류 취지대로 16efe67 동작 — 새 비공개 공고로 바로 보내기가 살아 있습니다.
+      expect(find.textContaining('새 비공개 공고로 일 보내기'), findsOneWidget);
+      expect(find.byKey(const Key('propose-wage')), findsOneWidget);
+      // 고른 공고 상세와 '비공개' 칩은 두지 않습니다(보류).
+      expect(find.byKey(const Key('propose-selected-detail')), findsNothing);
+      expect(find.text('비공개'), findsNothing);
+      // 비공개 공고는 고를 수 있는 목록에 올라오지 않습니다.
+      expect(find.byKey(const Key('propose-existing-job-private-contact')), findsNothing);
+      expect(find.byKey(const Key('propose-existing-job-open-contact')), findsOneWidget);
     });
   });
 

@@ -104,6 +104,47 @@ List<TeamContract> leaderLeaveBlockers(
 // 2. 팀장 월 달력 — [현장별 | 팀원별], 팀원 고유 색상, 배치·펑크 교체
 // ─────────────────────────────────────────────────────────────────────
 
+/// 팀원 정산 숫자 — **팀 달력의 배정이 유일한 출처** (2026-12-18 검수 2).
+///
+/// 전에는 `Mocks.teamMembers`의 고정 days·poom·금액을 그대로 보여 줘서
+/// 팀 달력의 '이번 달 N일'과 숫자가 달랐습니다. 이제 둘 다
+/// [TeamCalendarState.workedDaysForMember]로 셉니다.
+class TeamMemberFigures {
+  const TeamMemberFigures({
+    required this.days,
+    required this.poomPerDay,
+    required this.amount,
+  });
+
+  /// 그 달에 실제로 배정된(오늘까지) 날 수
+  final int days;
+
+  /// 하루 품수 (반나절 팀원이면 0.5)
+  final double poomPerDay;
+
+  /// 정산 합계 = 일수 × 하루 품수 × 내부 일당
+  final int amount;
+}
+
+/// 팀원 하나의 이번 달 정산 숫자.
+///
+/// [today]는 화면이 넘깁니다 — 같은 날 두 화면이 같은 값을 쓰도록 합니다.
+TeamMemberFigures teamMemberFigures(
+  TeamMember member,
+  TeamCalendarState calendar, {
+  DateTime? today,
+  DateTime? month,
+}) {
+  final t = today ?? DateTime.now();
+  final m = month ?? DateTime(t.year, t.month);
+  final days = calendar.workedDaysForMember(member.id, m, t);
+  return TeamMemberFigures(
+    days: days,
+    poomPerDay: member.poom,
+    amount: (days * member.poom * member.dailyWage).round(),
+  );
+}
+
 class TeamCalendarState {
   const TeamCalendarState({
     required this.contracts,
@@ -136,6 +177,26 @@ class TeamCalendarState {
       .map((a) => a.day)
       .toSet()
       .length;
+
+  /// 그 달에 **이미 지나간** 배정일 수 (오늘 포함) — 출역 일수의 유일한 기준.
+  ///
+  /// 팀 정산(금액)과 팀 달력(팀원별 'N일')이 **같은 함수**를 써서 서로 어긍나지
+  /// 않습니다 (2026-12-18 기술자 2차 검수 2: 일수·이름 불일치).
+  /// 아직 오지 않은 배정은 달력에 막대로 보이지만 출역·정산에는 안 들어갑니다.
+  int workedDaysForMember(String memberId, DateTime month, DateTime today) {
+    final t = _dateOnly(today);
+    return assignments
+        .where(
+          (a) =>
+              a.memberId == memberId &&
+              a.day.year == month.year &&
+              a.day.month == month.month &&
+              !a.day.isAfter(t),
+        )
+        .map((a) => a.day)
+        .toSet()
+        .length;
+  }
 
   TeamCalendarState copyWith({
     List<TeamContract>? contracts,
