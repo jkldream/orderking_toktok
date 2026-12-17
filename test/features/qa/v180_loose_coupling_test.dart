@@ -291,6 +291,24 @@ void main() {
       expect(later.rows.single.overdueDays, 4);
     });
 
+    test('지난 미확인 건은 내 일감 현황에 이의 제기 버튼(가능 표시)으로 뜬다', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final c = contract(start: d(12, 10), end: d(12, 11));
+      final board = buildWorkerJobBoard(
+        applications: const [],
+        contracts: [c],
+        jobs: const [],
+        today: d(12, 15),
+      );
+      final row = board.rows.single;
+      expect(row.stage, WorkerJobStage.paymentDue);
+      expect(row.statusLabel, '입금대기');
+      expect(row.canClaimUnpaid, isTrue);
+      expect(row.claimState, UnpaidClaimState.none);
+      expect(row.overdueDays, 0); // 이의 제기 전에는 미지불 경과일이 없습니다
+    });
+
     test('유예 안에 철회하면 표시가 남지 않는다', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);

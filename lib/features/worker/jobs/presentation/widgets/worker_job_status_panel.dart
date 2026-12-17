@@ -107,6 +107,52 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
     );
   }
 
+  /// 미입금 이의 제기 — 업체 알림 + 3일 유예 (스펙 1.4). 바로 미지불이 아닙니다.
+  Future<void> _claimUnpaid(WorkerJobRow row) async {
+    final contractId = row.contractId;
+    if (contractId == null) return;
+    final ok = await showApplicationConfirmSheet(
+      context,
+      title: '미입금 이의 제기',
+      message:
+          '${row.siteName}\n'
+          '${row.employerName} · 남은 금액 ${MoneyFormat.won(row.pendingAmount)}\n'
+          '지급 기한이 ${row.overdueDays > 0 ? '${row.overdueDays}일' : '조금'} 지났습니다.\n\n'
+          '누르면 업체에게만 알림이 가고 3일 유예를 줍니다. '
+          '유예 안에 해결하면 미지불 표시가 남지 않습니다.',
+      confirmLabel: '이의 제기',
+      confirmColor: AppColors.warning,
+    );
+    if (!ok || !mounted) return;
+    final outcome = ref
+        .read(contractsProvider.notifier)
+        .claimUnpaid(contractId);
+    if (!mounted) return;
+    _snack(switch (outcome) {
+      UnpaidClaimOutcome.claimed => '이의를 접수했습니다 · 업체 알림 · 3일 유예가 시작됩니다',
+      UnpaidClaimOutcome.notDue => '아직 지급 기한이 지나지 않았습니다.',
+      UnpaidClaimOutcome.alreadyClaimed => '이미 이의를 제기한 건입니다.',
+      UnpaidClaimOutcome.resolvedClaim => '이미 입금 확인이 끝난 건입니다.',
+      _ => '이의를 남길 수 없습니다.',
+    });
+  }
+
+  /// 유예 중 이의 철회
+  Future<void> _withdrawClaim(WorkerJobRow row) async {
+    final contractId = row.contractId;
+    if (contractId == null) return;
+    final outcome = ref
+        .read(contractsProvider.notifier)
+        .withdrawUnpaidClaim(contractId);
+    if (!mounted) return;
+    _snack(switch (outcome) {
+      UnpaidClaimOutcome.withdrawn => '이의를 철회했습니다 · 미지불 표시가 남지 않습니다',
+      UnpaidClaimOutcome.graceOver => '3일 유예가 지나 철회할 수 없습니다.',
+      UnpaidClaimOutcome.noClaim => '철회할 이의가 없습니다.',
+      _ => '이의를 철회할 수 없습니다.',
+    });
+  }
+
   Future<void> _dial(WorkerJobRow row) async {
     if (widget.onCall != null) {
       widget.onCall!(row.employerPhone);
@@ -446,6 +492,10 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
       onDecline: row.canDeclineOffer ? () => _decline(row) : null,
       onCancel: row.canCancelApplication ? () => _cancel(row) : null,
       onConfirmPayment: row.canConfirmPayment ? () => _confirmPayment(row) : null,
+      onClaimUnpaid: row.canClaimUnpaid ? () => _claimUnpaid(row) : null,
+      onWithdrawClaim: row.claimState == UnpaidClaimState.grace
+          ? () => _withdrawClaim(row)
+          : null,
       onCall: row.canCall ? () => _dial(row) : null,
       onSnapshot: () => _openSnapshot(row),
     );
@@ -556,6 +606,8 @@ class _WorkerJobTile extends StatelessWidget {
     this.onDecline,
     this.onCancel,
     this.onConfirmPayment,
+    this.onClaimUnpaid,
+    this.onWithdrawClaim,
     this.onCall,
   });
 
@@ -566,6 +618,8 @@ class _WorkerJobTile extends StatelessWidget {
   final VoidCallback? onDecline;
   final VoidCallback? onCancel;
   final VoidCallback? onConfirmPayment;
+  final VoidCallback? onClaimUnpaid;
+  final VoidCallback? onWithdrawClaim;
   final VoidCallback? onCall;
 
   static const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
@@ -677,13 +731,23 @@ class _WorkerJobTile extends StatelessWidget {
           if (row.settlement == ContractSettlement.paymentDue) ...[
             const SizedBox(height: AppSpacing.hairline),
             Text(
-              row.overdueDays > 0
-                  ? '지급 기한이 ${row.overdueDays}일 지났습니다 · 입금되면 [입금 확인]을 눌러 주세요'
-                  : '작업이 끝났습니다 · 입금되면 [입금 확인]을 눌러 주세요',
+              row.claimState == UnpaidClaimState.confirmed
+                  ? '미지불 · 3일 유예가 지났습니다 · 업체에 바로 연락해 주세요'
+                  : (row.claimState == UnpaidClaimState.grace
+                        ? '미입금 이의 제기함 · 업체 알림 · 3일 유예 중 (미지불 표시 아직 없음)'
+                        : (row.canClaimUnpaid
+                              ? '지급 기한이 ${row.overdueDays}일 지났습니다 · 돈을 못 받았으면 [미입금 이의 제기]'
+                              : (row.overdueDays > 0
+                                    ? '지급 기한이 ${row.overdueDays}일 지났습니다 · 입금되면 [입금 확인]을 눌러 주세요'
+                                    : '작업이 끝났습니다 · 입금되면 [입금 확인]을 눌러 주세요'))),
               style: textTheme.labelSmall!.copyWith(
-                color: row.overdueDays > 0
-                    ? AppColors.warning
-                    : AppColors.textSecondary,
+                color: row.claimState == UnpaidClaimState.none
+                    ? (row.overdueDays > 0
+                          ? AppColors.warning
+                          : AppColors.textSecondary)
+                    : (row.claimState == UnpaidClaimState.confirmed
+                          ? AppColors.error
+                          : AppColors.info),
               ),
             ),
           ],
@@ -715,6 +779,26 @@ class _WorkerJobTile extends StatelessWidget {
                     foregroundColor: AppColors.textSecondary,
                   ),
                   child: const Text('거절'),
+                ),
+              if (onClaimUnpaid != null)
+                OutlinedButton(
+                  key: ValueKey<String>('worker-job-claim-${row.id}'),
+                  onPressed: onClaimUnpaid,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, AppSpacing.xl),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                    ),
+                    foregroundColor: AppColors.warning,
+                    side: BorderSide(color: AppColors.warning),
+                  ),
+                  child: const Text('미입금 이의 제기'),
+                ),
+              if (onWithdrawClaim != null)
+                TextButton(
+                  key: ValueKey<String>('worker-job-withdraw-${row.id}'),
+                  onPressed: onWithdrawClaim,
+                  child: const Text('이의 철회'),
                 ),
               if (onConfirmPayment != null)
                 ElevatedButton(

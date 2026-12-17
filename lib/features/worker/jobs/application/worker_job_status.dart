@@ -61,6 +61,7 @@ class WorkerJobRow {
     this.pendingAmount = 0,
     this.overdueDays = 0,
     this.claimState = UnpaidClaimState.none,
+    this.canClaimUnpaid = false,
     this.employerPhone = '',
     this.jobClosed = false,
     this.jobStatusLabel = '',
@@ -112,6 +113,9 @@ class WorkerJobRow {
 
   /// 미입금 이의 제기 상태 — none / 3일 유예 / 미지불 (스펙 1.4, 2026-12-18)
   final UnpaidClaimState claimState;
+
+  /// 지금 미입금 이의를 제기할 수 있나 — 기한이 지났고 확인·이의가 없을 때
+  final bool canClaimUnpaid;
 
   /// 체결 뒤에만 채워집니다 (스펙 1.5)
   final String employerPhone;
@@ -264,6 +268,7 @@ WorkerJobBoard buildWorkerJobBoard({
           ? contract.overdueDaysOn(today)
           : 0,
       claimState: contract.unpaidClaimStateOn(today),
+      canClaimUnpaid: contract.canClaimUnpaidOn(today),
       employerPhone: contract.employerPhone.isNotEmpty
           ? contract.employerPhone
           : (job?.employerPhone ?? ''),
