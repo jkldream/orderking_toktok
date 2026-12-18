@@ -4,8 +4,18 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
+import 'package:order_king/features/worker/team/application/team_role_provider.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
+
+/// 팀 만들기 이름 입력 다이얼로그 — 팀장 해산 뒤 재생성과 팀 미소속 설정 화면이
+/// 같은 창을 씁니다 (2026-12-19 확정).
+Future<String?> showTeamCreateDialog(BuildContext context) {
+  return showDialog<String>(
+    context: context,
+    builder: (_) => const _TeamCreateDialog(),
+  );
+}
 
 /// 팀장 탈퇴·해산 — 진행 중인 팀 계약이 있으면 막고, 없으면 **위임 또는 해산** 선택.
 /// (스펙 3.3: 진행 중인 팀 계약이 있으면 팀장 탈퇴·팀 해산은 불가하고, 위임하거나
@@ -142,9 +152,9 @@ class TeamLeaveSection extends ConsumerWidget {
     List<TeamMember> members,
   ) async {
     if (members.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('팀장을 넘길 팀원이 없습니다.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('팀장을 넘길 팀원이 없습니다.')));
       return;
     }
     final picked = await showModalBottomSheet<TeamMember>(
@@ -196,9 +206,9 @@ class TeamLeaveSection extends ConsumerWidget {
     ref
         .read(teamActivityProvider.notifier)
         .log('팀장 위임 · ${picked.name}', kind: TeamActivityKind.note);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('팀장을 ${picked.name} 님에게 위임했습니다.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('팀장을 ${picked.name} 님에게 위임했습니다.')));
   }
 
   Future<void> _confirmDisband(
@@ -233,22 +243,24 @@ class TeamLeaveSection extends ConsumerWidget {
     ref
         .read(teamActivityProvider.notifier)
         .log('팀 해산 · 기록은 그대로 남습니다', kind: TeamActivityKind.note);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('팀을 해산했습니다 · 팀원에게 알렸습니다')),
-    );
+    // 팀을 해산하면 팀장 자리가 비어 팀 미소속 화면(팀 만들기/받은 초대)이 바로 열립니다.
+    ref.read(cachedTeamLeaderIdProvider.notifier).leaveTeam();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('팀을 해산했습니다 · 팀원에게 알렸습니다')));
   }
 
   Future<void> _createTeam(BuildContext context, WidgetRef ref) async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => const _TeamCreateDialog(),
-    );
+    final name = await showTeamCreateDialog(context);
     if (name == null || name.isEmpty || !context.mounted) return;
     final ok = ref.read(teamInfoProvider.notifier).createTeam(name);
     if (!ok) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$name 팀을 만들었습니다')),
-    );
+    // 팀을 만들면 내가 팀장 — user_id == team_leader_id (내 닉네임).
+    ref.read(cachedTeamLeaderIdProvider.notifier).becomeLeader();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('$name 팀을 만들었습니다')));
   }
 
   @override
@@ -272,7 +284,9 @@ class TeamLeaveSection extends ConsumerWidget {
           children: [
             Text(
               '팀이 해산되었습니다',
-              style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w800),
+              style: textTheme.titleSmall!.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
             const SizedBox(height: AppSpacing.xxs),
             Text(

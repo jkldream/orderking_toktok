@@ -11,8 +11,8 @@ import 'package:order_king/features/worker/profile/application/worker_profile_pr
 import 'package:order_king/shared/widgets/app_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 워커 **내 일감 현황 4단계** — 일감 게시판 정렬 줄 오른쪽 `내 일감 현황` 버튼으로 여는 별도 페이지.
-/// (2026-12-19 확정: 현황 박스는 개인·팀 페이지에서도 빼고 별도 전체 화면으로 통일)
+/// 워커 **개인 구인구직 4단계** — `개인` 탭 제목 줄 오른쪽 `구인구직` 버튼으로 여는 별도 페이지.
+/// (2026-12-19 확정: 일감 게시판 버튼은 빼고 개인·팀 탭의 `구인구직` 버튼으로 통일)
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -49,41 +49,43 @@ void main() {
 
   Future<void> goWorkerJobs(WidgetTester tester) async {
     await tester.tap(
-      find.descendant(
-        of: find.byType(ModeSwitcher),
-        matching: find.text('워커'),
-      ),
+      find.descendant(of: find.byType(ModeSwitcher), matching: find.text('워커')),
     );
     await tester.pumpAndSettle();
     await tester.tap(navLabel('일감'));
     await tester.pumpAndSettle();
   }
 
-  /// 일감 게시판 정렬 줄 오른쪽 `내 일감 현황` 버튼 → 별도 현황 전체 화면
+  /// `개인` 탭 제목 줄의 `구인구직` 버튼 → 개인 구인구직 전체 화면
   Future<void> openWorkerStatus(WidgetTester tester) async {
     await goWorkerJobs(tester);
-    await tester.tap(find.byKey(const Key('job-board-my-status')));
+    await tester.tap(navLabel('개인'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('personal-jobseeking-button')));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('일감 게시판에는 현황 박스가 없고, 정렬 줄 오른쪽 내 일감 현황 버튼으로 별도 페이지를 연다', (tester) async {
+  testWidgets('일감 게시판에는 현황 박스·버튼이 없고, 개인 탭 구인구직 버튼으로 개인 범위 페이지를 연다', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await goWorkerJobs(tester);
 
-    // 일감 게시판에 현황 박스가 없고, 정렬 줄 오른쪽에 `내 일감 현황` 진입 버튼이 있다.
+    // 일감 게시판에 현황 박스도, 현황 버튼도 없다 (2026-12-19 확정).
     expect(find.byType(WorkerJobStatusPanel), findsNothing);
-    expect(find.byKey(const Key('job-board-my-status')), findsOneWidget);
-    expect(find.text('내 일감 현황'), findsOneWidget);
-    // 정렬 칩(최신순·시작일순)보다 오른쪽에 버튼이 있다.
-    expect(
-      tester.getRect(find.byKey(const Key('job-board-my-status'))).left,
-      greaterThan(tester.getRect(find.text('시작일순')).right),
-    );
+    expect(find.byKey(const Key('job-board-my-status')), findsNothing);
+    expect(find.text('내 일감 현황'), findsNothing);
 
-    await tester.tap(find.byKey(const Key('job-board-my-status')));
+    await tester.tap(navLabel('개인'));
+    await tester.pumpAndSettle();
+    final button = find.byKey(const Key('personal-jobseeking-button'));
+    expect(button, findsOneWidget);
+    expect(find.text('구인구직'), findsWidgets);
+    await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.byType(JobSeekingHistoryPage), findsOneWidget);
     expect(find.byType(WorkerJobStatusPanel), findsOneWidget);
+    expect(find.text('개인 구인구직'), findsWidgets);
     for (final label in ['지원·제안', '체결확정', '입금대기', '완료']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
@@ -120,10 +122,7 @@ void main() {
     await tester.ensureVisible(find.text('입금 확인').first);
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(
-        of: row.first,
-        matching: find.text('입금 확인'),
-      ).first,
+      find.descendant(of: row.first, matching: find.text('입금 확인')).first,
     );
     await tester.pumpAndSettle();
 
@@ -186,7 +185,11 @@ void main() {
     expect(find.textContaining('지원·체결한 그때의 조건입니다'), findsOneWidget);
     expect(find.text('공종'), findsOneWidget);
     expect(find.text('샷시'), findsOneWidget);
-    expect(find.textContaining('010-9999-8888'), findsNothing, reason: '연락처는 찍히지 않는다');
+    expect(
+      find.textContaining('010-9999-8888'),
+      findsNothing,
+      reason: '연락처는 찍히지 않는다',
+    );
   });
 
   testWidgets('전화번호가 없으면 지원 전 확인 시트에서 받고 지원한다', (tester) async {
@@ -230,7 +233,7 @@ void main() {
     await tester.tap(find.byKey(const Key('worker-apply-confirm-submit')));
     await tester.pumpAndSettle();
 
-    expect(find.text('지원했습니다 · 내 일감 현황에 바로 올라갑니다'), findsOneWidget);
+    expect(find.text('지원했습니다 · 개인 구인구직에 바로 올라갑니다'), findsOneWidget);
     final application = container
         .read(applicationsProvider)
         .firstWhere((a) => a.jobId == 'job-5');
@@ -241,13 +244,14 @@ void main() {
   testWidgets('갤럭시 폭(360)에서 4단계 탭과 펼친 줄이 넘치지 않는다', (tester) async {
     await pumpApp(tester, size: const Size(360, 740));
     await goWorkerJobs(tester);
-    expect(tester.takeException(), isNull, reason: '일감 게시판(정렬 줄 + 현황 버튼)');
-    // 360dp에서도 현황 버튼 라벨이 두 줄로 꺾이지 않고 한 줄로 오른쪽 끝에 붙는다.
-    expect(
-      tester.getSize(find.byKey(const Key('job-board-my-status'))).height,
-      lessThan(44),
-    );
-    await tester.tap(find.byKey(const Key('job-board-my-status')));
+    expect(tester.takeException(), isNull, reason: '일감 게시판(현황 버튼 없음)');
+    await tester.tap(navLabel('개인'));
+    await tester.pumpAndSettle();
+    // 360dp에서도 개인 제목 줄의 `구인구직` 버튼이 넘치지 않는다.
+    final personal = find.byKey(const Key('personal-jobseeking-button'));
+    expect(personal, findsOneWidget);
+    expect(tester.getRect(personal).right, lessThanOrEqualTo(360));
+    await tester.tap(personal);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('입금대기'));

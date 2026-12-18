@@ -10,6 +10,7 @@ import 'package:order_king/features/common/applications/application/application_
 import 'package:order_king/core/constants/app_font_sizes.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/self_identity.dart';
+import 'package:order_king/features/worker/team/application/team_role_provider.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/features/worker/team/application/team_tab_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
@@ -46,14 +47,31 @@ class TeamManagementPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final team = ref.watch(teamSettlementProvider);
-    final notifier = ref.read(teamSettlementProvider.notifier);
-    final invites = ref.watch(teamInvitesProvider);
-    final inviteNotifier = ref.read(teamInvitesProvider.notifier);
-    final info = ref.watch(teamInfoProvider);
-    final calendar = ref.watch(teamCalendarProvider);
     final textTheme = Theme.of(context).textTheme;
     final now = DateTime.now();
+
+    // **팀 탭은 내 팀 상태에 따라 스스로 가릅니다** (2026-12-19 확정).
+    // 스펙 0.3: user_id == team_leader_id → 팀장, 비어 있음 → 미소속, 다르면 팀원.
+    // 팀장/팀원을 손으로 고르는 전환 토글은 없습니다.
+    final role = ref.watch(workerTeamRoleProvider);
+    final info = ref.watch(teamInfoProvider);
+    final invites = ref.watch(teamInvitesProvider);
+    final inviteNotifier = ref.read(teamInvitesProvider.notifier);
+    if (role == WorkerTeamRole.none) {
+      return _teamlessSetup(
+        context,
+        ref,
+        info: info,
+        invites: invites,
+        inviteNotifier: inviteNotifier,
+        textTheme: textTheme,
+      );
+    }
+    final memberView = role == WorkerTeamRole.member;
+
+    final team = ref.watch(teamSettlementProvider);
+    final notifier = ref.read(teamSettlementProvider.notifier);
+    final calendar = ref.watch(teamCalendarProvider);
 
     // 정산은 수락해서 팀원이 된 사람만 — 초대 대기·나감·내보냄은 빠집니다.
     // 내 계정이 섞여 들어와도 정산·목록에서 빼 둡니다 (검수 3).
@@ -62,8 +80,7 @@ class TeamManagementPage extends ConsumerWidget {
         .toList();
     // 일수·금액은 **팀 달력 배정**에서 셉니다 — 팀원별 'N일'과 같은 함수·같은 값.
     final figures = <String, TeamMemberFigures>{
-      for (final m in team)
-        m.id: teamMemberFigures(m, calendar, today: now),
+      for (final m in team) m.id: teamMemberFigures(m, calendar, today: now),
     };
     final invitedCount = team
         .where((m) => m.membership == TeamMembership.invited)
@@ -82,11 +99,8 @@ class TeamManagementPage extends ConsumerWidget {
     final isEmptyTeam = members.isEmpty && invitedCount == 0;
 
     final tab = ref.watch(teamTabProvider);
-    // 보기 주인 — 팀장 화면 / 팀원 화면 (공유 비대칭, 스펙 3.3 v1.10.0)
-    final memberView = ref.watch(teamMemberViewProvider);
     // 팀원이 아닌 사람(초대 대기·나감·내보냄) — [팀원] 하위 탭에 상태로만 보여 줍니다.
-    final nonMembers =
-        team.where((m) => !m.membership.isMember).toList();
+    final nonMembers = team.where((m) => !m.membership.isMember).toList();
 
     return Column(
       children: [
@@ -114,13 +128,15 @@ class TeamManagementPage extends ConsumerWidget {
                         ),
                       ),
                       const Spacer(),
-                      // 현황 별도 페이지 진입 — 일감·구인 게시판과 같은 패턴 (2026-12-19 확정)
-                      _statusEntryButton(context),
+                      // 구인구직 별도 페이지 진입 — 일감·구인 게시판과 같은 패턴 (2026-12-19 확정)
+                      _jobSeekingButton(context),
                       const SizedBox(width: AppSpacing.xs),
                       Flexible(
                         child: Text(
-                          '${now.month}월 · 팀원 ${members.length}명'
-                          '${invitedCount > 0 ? ' · 초대 $invitedCount' : ''}',
+                          memberView
+                              ? '${info.name} · 팀원'
+                              : '${now.month}월 · 팀원 ${members.length}명'
+                                    '${invitedCount > 0 ? ' · 초대 $invitedCount' : ''}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.end,
@@ -131,9 +147,8 @@ class TeamManagementPage extends ConsumerWidget {
                   ),
                 ),
 
-                // 팀장 화면 / 팀원 화면 전환 + 팀 이름 + 무료 이용 표기 — 어느 하위 탭에서나 위에 보입니다.
-                _viewModeBar(context, ref, memberView),
-                const SizedBox(height: AppSpacing.xs),
+                // 팀원 화면(공유 비대칭, 스펙 3.3)은 역할에 따라 자동으로 열립니다 —
+                // 수동 전환 토글 없음 (2026-12-19 확정).
                 if (memberView) ...[
                   Container(
                     key: const Key('team-member-view-banner'),
@@ -207,7 +222,8 @@ class TeamManagementPage extends ConsumerWidget {
                         onLeaderConfirm: () => notifier.confirmLeader(m.id),
                         onMemberConfirm: () => notifier.confirmMember(m.id),
                         onClaimUnpaid: () => notifier.claimUnpaid(m.id),
-                        onWithdrawClaim: () => notifier.withdrawUnpaidClaim(m.id),
+                        onWithdrawClaim: () =>
+                            notifier.withdrawUnpaidClaim(m.id),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                     ],
@@ -289,8 +305,7 @@ class TeamManagementPage extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xxs),
-                      for (final m in nonMembers)
-                        _nonMemberRow(context, m),
+                      for (final m in nonMembers) _nonMemberRow(context, m),
                     ],
                     const SizedBox(height: AppSpacing.sm),
                     Padding(
@@ -317,7 +332,7 @@ class TeamManagementPage extends ConsumerWidget {
                     if (invites.isNotEmpty) ...[
                       _inviteSectionHeader(context, invites),
                       for (final invite in invites) ...[
-                        _inviteCard(context, invite, inviteNotifier),
+                        _inviteCard(context, ref, invite, inviteNotifier),
                         const SizedBox(height: AppSpacing.sm),
                       ],
                     ],
@@ -360,10 +375,7 @@ class TeamManagementPage extends ConsumerWidget {
                     // 나가기·해산 — 팀장은 여기서 위임/해산, 팀원은 받은 초대 카드에서 나갑니다.
                     const TeamLeaveSection(),
                   ] else
-                    Text(
-                      '팀 초대·나가기·해산은 팀장 화면에서 할 수 있습니다.',
-                      style: textTheme.bodySmall,
-                    ),
+                    _memberTeamCard(context, ref, info),
                 ],
               ],
             ),
@@ -380,12 +392,12 @@ class TeamManagementPage extends ConsumerWidget {
     );
   }
 
-  /// 현황 별도 페이지 진입 버튼 — 일감 게시판의 `내 일감 현황`, 구인 게시판의
-  /// `내 구인 현황`과 같은 패턴의 아이콘·버튼 (2026-12-19 확정).
-  Widget _statusEntryButton(BuildContext context) {
+  /// 구인구직 별도 페이지 진입 버튼 — 팀 범위(`scope=team`)로 엽니다.
+  /// `개인` 탭의 `구인구직` 버튼과 같은 아이콘·버튼 패턴 (2026-12-19 확정).
+  Widget _jobSeekingButton(BuildContext context) {
     return TextButton.icon(
       key: const Key('team-status-button'),
-      onPressed: () => context.push('/jobs/my-applications'),
+      onPressed: () => context.push('/jobs/my-applications?scope=team'),
       style: TextButton.styleFrom(
         minimumSize: const Size(0, AppSpacing.xl),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
@@ -394,68 +406,225 @@ class TeamManagementPage extends ConsumerWidget {
       ),
       icon: const Icon(Icons.assignment_outlined, size: AppSpacing.iconSm),
       label: const Text(
-        '팀 현황',
+        '구인구직',
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(fontWeight: FontWeight.w700),
       ),
     );
   }
 
-  /// 팀장 화면 / 팀원 화면 전환 (공유 비대칭, 스펙 3.3 v1.10.0).
+  /// 팀장/팀원 수동 전환 토글(`team-view-mode-bar`)은 2026-12-19 확정으로 없앴습니다 —
+  /// 팀 탭은 `workerTeamRoleProvider`(user_id == team_leader_id)로 스스로 가릅니다.
+
+  /// **팀 미소속** — 팀 만들기 / 팀 합류(받은 초대 수락) 설정 화면 (2026-12-19 확정).
   ///
-  /// 팀원 화면에서는 팀장 오더 일정을 그대로 보되, 업체 단가·총액,
-  /// 다른 팀원 단가, 업체 담당자 연락처는 가립니다.
-  Widget _viewModeBar(BuildContext context, WidgetRef ref, bool memberView) {
-    final textTheme = Theme.of(context).textTheme;
-    Widget chip(String label, Key key, bool selected, VoidCallback onTap) =>
+  /// 내 팀 상태가 비어 있을 때(팀장도 팀원도 아님, 또는 팀 해산 뒤) 팀 탭에 바로 뜹니다.
+  Widget _teamlessSetup(
+    BuildContext context,
+    WidgetRef ref, {
+    required TeamInfo info,
+    required List<TeamInvite> invites,
+    required TeamInviteNotifier inviteNotifier,
+    required TextTheme textTheme,
+  }) {
+    final shown = invites.where((i) => !i.isMember).toList();
+    final waitingCount = shown.where((i) => i.isWaiting).length;
+    return Column(
+      children: [
         Expanded(
-          child: GestureDetector(
-            key: key,
-            onTap: onTap,
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              decoration: BoxDecoration(
-                color: selected ? AppColors.gold : Colors.transparent,
-                borderRadius: AppRadii.borderSm,
-              ),
-              child: Text(
-                label,
-                style: textTheme.labelMedium!.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: selected
-                      ? AppColors.textOnGold
-                      : AppColors.textSecondary,
+          child: SingleChildScrollView(
+            key: const Key('team-scroll'),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.md,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                  child: Text(
+                    '팀',
+                    style: textTheme.headlineSmall!.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-              ),
+                Container(
+                  key: const Key('team-setup-card'),
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: AppColors.navySurface,
+                    borderRadius: AppRadii.borderMd,
+                    border: Border.all(color: AppColors.divider),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        info.disbanded ? '팀이 해산되었습니다' : '아직 팀에 속해 있지 않습니다',
+                        style: textTheme.titleSmall!.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        info.disbanded
+                            ? '계약·정산 기록은 그대로 남아 있습니다. 새 팀을 만들어 다시 시작할 수 있습니다.'
+                            : '팀을 만들면 팀장이 됩니다. 받은 초대를 수락하면 그 팀의 팀원이 됩니다. '
+                                  '한 번에 1팀에만 소속할 수 있습니다.',
+                        style: textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      SizedBox(
+                        height: AppSpacing.xxl - AppSpacing.xs,
+                        child: ElevatedButton.icon(
+                          key: const Key('team-create-button'),
+                          onPressed: () => _createTeam(context, ref),
+                          icon: const Icon(Icons.group_add_outlined, size: 18),
+                          label: const Text(
+                            '팀 만들기',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                if (shown.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '받은 초대',
+                          style: textTheme.titleSmall!.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xxs),
+                        Text(
+                          waitingCount > 0
+                              ? '$waitingCount건 답을 기다립니다'
+                              : '답한 초대만 있습니다',
+                          style: textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (final invite in shown) ...[
+                    _inviteCard(context, ref, invite, inviteNotifier),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                ] else
+                  Text(
+                    '받은 팀 초대가 없습니다. 팀을 만들거나 팀장이 보낸 초대를 기다려 주세요.',
+                    style: textTheme.bodySmall,
+                  ),
+              ],
             ),
           ),
-        );
+        ),
+      ],
+    );
+  }
+
+  /// 팀 만들기 — 팀 이름을 받아 새 팀을 만들면 내가 팀장이 됩니다.
+  Future<void> _createTeam(BuildContext context, WidgetRef ref) async {
+    final name = await showTeamCreateDialog(context);
+    if (name == null || name.isEmpty || !context.mounted) return;
+    final ok = ref.read(teamInfoProvider.notifier).createTeam(name);
+    if (!ok) return;
+    // 팀을 만들면 내가 팀장 — user_id == team_leader_id (내 닉네임).
+    ref.read(cachedTeamLeaderIdProvider.notifier).becomeLeader();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('$name 팀을 만들었습니다')));
+  }
+
+  /// 팀원 화면 [공고·초대] — 내 팀 정보와 `팀 나가기`.
+  /// 팀원은 언제든 스스로 팀을 나갈 수 있고, 나가면 그 순간 팀 미소속이 됩니다.
+  Widget _memberTeamCard(BuildContext context, WidgetRef ref, TeamInfo info) {
+    final textTheme = Theme.of(context).textTheme;
     return Container(
-      key: const Key('team-view-mode-bar'),
-      padding: const EdgeInsets.all(AppSpacing.n3),
+      key: const Key('team-member-team-card'),
+      padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
         color: AppColors.navySurface,
         borderRadius: AppRadii.borderMd,
         border: Border.all(color: AppColors.divider),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          chip(
-            '팀장 화면',
-            const Key('team-view-leader'),
-            !memberView,
-            () => ref.read(teamMemberViewProvider.notifier).state = false,
+          Text(
+            '내 팀 · ${info.name}',
+            style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700),
           ),
-          chip(
-            '팀원 화면',
-            const Key('team-view-member'),
-            memberView,
-            () => ref.read(teamMemberViewProvider.notifier).state = true,
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            '팀장 ${info.currentLeader} · 팀원으로 소속되어 있습니다. '
+            '팀원은 언제든 스스로 팀을 나갈 수 있고, 나가면 이번 달 정산에서 빠집니다.',
+            style: textTheme.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          SizedBox(
+            height: AppSpacing.xxl - AppSpacing.xs,
+            child: OutlinedButton.icon(
+              key: const Key('team-member-leave-button'),
+              onPressed: () => _confirmMemberLeave(context, ref, info),
+              style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
+              icon: const Icon(Icons.exit_to_app_rounded, size: 18),
+              label: const Text(
+                '팀 나가기',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _confirmMemberLeave(
+    BuildContext context,
+    WidgetRef ref,
+    TeamInfo info,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('팀을 나갈까요?'),
+        content: Text('${info.name} 팀에서 나갑니다.\n이번 달 정산에서 빠집니다.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('나가기'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final inviteNotifier = ref.read(teamInvitesProvider.notifier);
+    final current = inviteNotifier.currentMembership;
+    if (current != null) inviteNotifier.leave(current.id);
+    // 팀원에서 빠지면 team_leader_id 캐시가 비어 팀 미소속 화면으로 돌아갑니다.
+    ref.read(cachedTeamLeaderIdProvider.notifier).leaveTeam();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('${info.name} 팀을 나갔습니다')));
   }
 
   /// 팀원 화면 정산 — **내 일당·내 출역·내 정산 합계만** (다른 팀원 단가·총액은 가림).
@@ -535,8 +704,7 @@ class TeamManagementPage extends ConsumerWidget {
             Expanded(
               child: GestureDetector(
                 key: Key('team-tab-${tab.name}'),
-                onTap: () =>
-                    ref.read(teamTabProvider.notifier).state = tab,
+                onTap: () => ref.read(teamTabProvider.notifier).state = tab,
                 behavior: HitTestBehavior.opaque,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -545,9 +713,7 @@ class TeamManagementPage extends ConsumerWidget {
                   ),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: tab == current
-                        ? AppColors.gold
-                        : Colors.transparent,
+                    color: tab == current ? AppColors.gold : Colors.transparent,
                     borderRadius: AppRadii.borderSm,
                   ),
                   child: Text(
@@ -830,6 +996,7 @@ class TeamManagementPage extends ConsumerWidget {
   /// 받은 초대 한 장 — [수락]이면 그 팀의 팀원, 팀원이면 [팀 나가기].
   Widget _inviteCard(
     BuildContext context,
+    WidgetRef ref,
     TeamInvite invite,
     TeamInviteNotifier notifier,
   ) {
@@ -922,7 +1089,10 @@ class TeamManagementPage extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(_inviteNote(invite, expired: expired), style: textTheme.bodySmall),
+          Text(
+            _inviteNote(invite, expired: expired),
+            style: textTheme.bodySmall,
+          ),
           if ((invite.isWaiting && !expired) || invite.isMember) ...[
             const SizedBox(height: AppSpacing.xs),
             Row(
@@ -983,7 +1153,8 @@ class TeamManagementPage extends ConsumerWidget {
                     height: 40,
                     child: FilledButton(
                       key: ValueKey<String>('invite-accept-${invite.id}'),
-                      onPressed: () => _acceptInvite(context, notifier, invite),
+                      onPressed: () =>
+                          _acceptInvite(context, ref, notifier, invite),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.gold,
                         foregroundColor: AppColors.textOnGold,
@@ -1025,6 +1196,7 @@ class TeamManagementPage extends ConsumerWidget {
 
   void _acceptInvite(
     BuildContext context,
+    WidgetRef ref,
     TeamInviteNotifier notifier,
     TeamInvite invite,
   ) {
@@ -1039,6 +1211,11 @@ class TeamManagementPage extends ConsumerWidget {
     }
     final done = notifier.accept(invite.id);
     if (!done || !context.mounted) return;
+    // 초대를 수락하면 그 팀의 팀원 — 팀장이 나와 다르므로 팀원 화면이 바로 열립니다
+    // (user_id != team_leader_id, 스펙 0.3).
+    ref
+        .read(cachedTeamLeaderIdProvider.notifier)
+        .becomeMember(invite.leaderName);
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text('${invite.teamName} 팀원이 되었습니다')));
@@ -1330,8 +1507,8 @@ class TeamManagementPage extends ConsumerWidget {
                 member.autoConfirmAt == null
                     ? '팀원 확인 대기'
                     : '3일 뒤 자동 확인 완료 · '
-                        '${member.autoConfirmAt!.month}/${member.autoConfirmAt!.day}까지 '
-                        '(${member.daysUntilAutoConfirm(now)}일 남음)',
+                          '${member.autoConfirmAt!.month}/${member.autoConfirmAt!.day}까지 '
+                          '(${member.daysUntilAutoConfirm(now)}일 남음)',
                 style: textTheme.labelSmall!.copyWith(
                   color: AppColors.info,
                   fontWeight: FontWeight.w700,
@@ -1349,7 +1526,8 @@ class TeamManagementPage extends ConsumerWidget {
               ),
             ],
             // 미입금 이의 제기 — 팀원이 팀장에게 (스펙 3.3·1.4)
-            if (claim == UnpaidClaimState.none && member.canClaimUnpaid(now)) ...[
+            if (claim == UnpaidClaimState.none &&
+                member.canClaimUnpaid(now)) ...[
               const SizedBox(height: AppSpacing.xxs),
               Row(
                 children: [

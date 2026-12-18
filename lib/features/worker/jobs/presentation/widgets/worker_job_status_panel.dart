@@ -11,24 +11,27 @@ import 'package:order_king/features/worker/jobs/application/worker_job_board_pro
 import 'package:order_king/features/worker/jobs/presentation/widgets/job_snapshot_sheet.dart';
 import 'package:order_king/core/utils/tel_launcher.dart';
 
-/// 기술자 **내 일감 현황** — `[지원·제안 | 체결확정 | 입금대기 | 완료]` (스펙 3.1).
+/// 기술자 **구인구직** — `[지원·제안 | 체결확정 | 입금대기 | 완료]` (스펙 3.1).
 ///
-/// 일감 탭 **맨 위에 그대로** 놓여서, 페이지를 옮기지 않고 네 단계를 넘겨 봅니다.
+/// 2026-12-19 확정으로 `개인` 탭과 `팀` 탭의 **`구인구직`** 버튼이 각각
+/// [JobSeekingScope.personal] · [JobSeekingScope.team] 범위로 이 화면을 가득 펍니다.
 /// (`fullPage`면 같은 위젯을 전체 화면으로 — 알림에서 깊이 들어올 때)
 ///
-/// - 각 줄에서 **전화**와 **[입금 확인]**을 바로 씁니다.
+/// - 각 줄에서 **전화**와 **[입금 확인]**을 바로 씁니다 (개인 범위).
 /// - 입금 확인은 내 스케줄 월 달력과 **같은 계약**을 바꿉니다 → 어느 쪽에서
 ///   눌러도 양쪽이 즉시 같이 바뀝니다.
 /// - 공고가 마감·종료돼도 줄은 남고, 「조건 보기」로 지원·체결 당시 스냅샷을 엽니다.
+/// - 팀 범위에서는 우리 팀으로 지원·체결한 공고와 팀 계약만 보입니다.
 class WorkerJobStatusPanel extends ConsumerStatefulWidget {
   const WorkerJobStatusPanel({
     super.key,
     this.fullPage = false,
     this.highlightJobId = '',
     this.onCall,
+    this.scope = JobSeekingScope.personal,
   });
 
-  /// 전체 화면(내 일감 현황 페이지)인가 — true면 '전체 보기' 대신 목록이 화면을 채웁니다.
+  /// 전체 화면(구인구직 페이지)인가 — true면 '전체 보기' 대신 목록이 화면을 채웁니다.
   final bool fullPage;
 
   /// 알림에서 들어온 공고 — 그 줄을 금색으로 표시하고 지원·제안 단계를 폅니다.
@@ -36,6 +39,9 @@ class WorkerJobStatusPanel extends ConsumerStatefulWidget {
 
   /// 전화 걸기 — 테스트에서 가로채기용. 비워 두면 `tel:` 링크를 엽니다.
   final ValueChanged<String>? onCall;
+
+  /// 화면 범위 — 개인 구인구직 / 팀 구인구직
+  final JobSeekingScope scope;
 
   @override
   ConsumerState<WorkerJobStatusPanel> createState() =>
@@ -158,11 +164,7 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
       widget.onCall!(row.employerPhone);
       return;
     }
-    await TelLauncher.call(
-      context,
-      row.employerPhone,
-      name: row.employerName,
-    );
+    await TelLauncher.call(context, row.employerPhone, name: row.employerName);
   }
 
   Future<void> _accept(WorkerJobRow row) async {
@@ -240,7 +242,9 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
       confirmColor: AppColors.error,
     );
     if (!ok || !mounted) return;
-    final canceled = ref.read(applicationsProvider.notifier).cancel(applicationId);
+    final canceled = ref
+        .read(applicationsProvider.notifier)
+        .cancel(applicationId);
     _snack(canceled ? '지원을 취소했습니다.' : '이미 확정된 지원은 취소할 수 없습니다.');
   }
 
@@ -307,7 +311,9 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final board = ref.watch(workerJobBoardProvider);
+    final board = widget.scope == JobSeekingScope.team
+        ? ref.watch(workerTeamJobBoardProvider)
+        : ref.watch(workerJobBoardProvider);
     final stage = _resolvedStage(board);
     final rows = board.of(stage);
     final showRows = widget.fullPage || _expanded;
@@ -391,7 +397,7 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
       child: Row(
         children: [
           Text(
-            '내 일감 현황',
+            widget.scope.title,
             style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w800),
           ),
           if (actionable > 0) ...[
@@ -413,7 +419,9 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
           const Spacer(),
           if (!widget.fullPage)
             TextButton(
-              onPressed: () => context.push('/jobs/my-applications'),
+              onPressed: () => context.push(
+                '/jobs/my-applications?scope=${widget.scope.name}',
+              ),
               style: TextButton.styleFrom(
                 minimumSize: const Size(0, AppSpacing.xl),
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
@@ -449,18 +457,33 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
 
   Widget _emptyStage(WorkerJobStage stage, {required bool expanded}) {
     final textTheme = Theme.of(context).textTheme;
-    final message = switch (stage) {
-      WorkerJobStage.applied => '아직 지원한 일감이 없습니다.',
-      WorkerJobStage.hired => '체결된 일감이 없습니다.',
-      WorkerJobStage.paymentDue => '입금을 기다리는 일감이 없습니다.',
-      WorkerJobStage.done => '끝난 일감이 아직 없습니다.',
-    };
-    final hint = switch (stage) {
-      WorkerJobStage.applied => '아래 공고를 열고 [지원하기]를 누르면 여기에 쌓입니다.',
-      WorkerJobStage.hired => '체결되면 내 스케줄 달력에 바로 올라갑니다.',
-      WorkerJobStage.paymentDue => '작업 종료일이 지나면 여기로 옮겨집니다.',
-      WorkerJobStage.done => '입금 확인을 마친 일감이 여기에 남습니다.',
-    };
+    final isTeam = widget.scope == JobSeekingScope.team;
+    final message = isTeam
+        ? switch (stage) {
+            WorkerJobStage.applied => '아직 팀으로 지원한 공고가 없습니다.',
+            WorkerJobStage.hired => '체결된 팀 계약이 없습니다.',
+            WorkerJobStage.paymentDue => '정산을 기다리는 팀 계약이 없습니다.',
+            WorkerJobStage.done => '끝난 팀 계약이 아직 없습니다.',
+          }
+        : switch (stage) {
+            WorkerJobStage.applied => '아직 지원한 일감이 없습니다.',
+            WorkerJobStage.hired => '체결된 일감이 없습니다.',
+            WorkerJobStage.paymentDue => '입금을 기다리는 일감이 없습니다.',
+            WorkerJobStage.done => '끝난 일감이 아직 없습니다.',
+          };
+    final hint = isTeam
+        ? switch (stage) {
+            WorkerJobStage.applied => '팀 탭의 [공고·초대]에서 팀 공고에 지원하면 여기에 쌓입니다.',
+            WorkerJobStage.hired => '팀 공고가 체결되거나 팀 계약이 잡히면 여기에 올라옵니다.',
+            WorkerJobStage.paymentDue => '팀 계약 기간이 끝나면 팀 정산이 여기로 옮겨집니다.',
+            WorkerJobStage.done => '팀원 확인까지 끝난 팀 계약이 여기에 남습니다.',
+          }
+        : switch (stage) {
+            WorkerJobStage.applied => '아래 공고를 열고 [지원하기]를 누르면 여기에 쌓입니다.',
+            WorkerJobStage.hired => '체결되면 내 스케줄 달력에 바로 올라갑니다.',
+            WorkerJobStage.paymentDue => '작업 종료일이 지나면 여기로 옮겨집니다.',
+            WorkerJobStage.done => '입금 확인을 마친 일감이 여기에 남습니다.',
+          };
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
@@ -491,7 +514,9 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
       onAccept: row.canAcceptOffer ? () => _accept(row) : null,
       onDecline: row.canDeclineOffer ? () => _decline(row) : null,
       onCancel: row.canCancelApplication ? () => _cancel(row) : null,
-      onConfirmPayment: row.canConfirmPayment ? () => _confirmPayment(row) : null,
+      onConfirmPayment: row.canConfirmPayment
+          ? () => _confirmPayment(row)
+          : null,
       onClaimUnpaid: row.canClaimUnpaid ? () => _claimUnpaid(row) : null,
       onWithdrawClaim: row.claimState == UnpaidClaimState.grace
           ? () => _withdrawClaim(row)
@@ -631,6 +656,14 @@ class _WorkerJobTile extends StatelessWidget {
       ' ~ ${_md(row.endDate)}';
 
   Color get _badgeColor {
+    if (row.isTeam) {
+      return switch (row.stage) {
+        WorkerJobStage.applied => AppColors.gold,
+        WorkerJobStage.hired => AppColors.info,
+        WorkerJobStage.paymentDue => AppColors.warning,
+        WorkerJobStage.done => AppColors.success,
+      };
+    }
     if (row.settlement != null) {
       return switch (row.settlement!) {
         ContractSettlement.scheduled => AppColors.gold,
@@ -709,177 +742,205 @@ class _WorkerJobTile extends StatelessWidget {
             style: textTheme.titleSmall,
           ),
           const SizedBox(height: AppSpacing.hairline),
-          Text(
-            '${row.employerName} · ${row.trade} · 일당 ${MoneyFormat.won(row.dailyWage)}',
-            style: textTheme.bodySmall,
-          ),
-          if (row.isContract) ...[
+          if (row.isTeam) ...[
             Text(
-              '출역 ${row.workDays}일 · ${MoneyFormat.poom(row.poom)}품 · '
-              '${MoneyFormat.won(row.amount)}',
+              '${row.employerName} · ${row.trade}${row.region.isEmpty ? '' : ' · ${row.region}'}',
               style: textTheme.bodySmall,
             ),
             Text(
-              '입금 확인 ${row.paidDays}/${row.totalDays}일'
-              '${row.pendingAmount > 0 ? ' · 남은 금액 ${MoneyFormat.won(row.pendingAmount)}' : ''}',
+              '팀 ${row.headcount}명${row.hideMoney ? ' · 단가·총액 비공개' : ' · 일당 ${MoneyFormat.won(row.dailyWage)}'}',
               style: textTheme.bodySmall,
             ),
-          ] else if (row.applicationStatus == ApplicationStatus.hired)
-            Text(
-              '체결 확정 · 계약과 일정은 업체 배정으로 채워집니다',
-              style: textTheme.bodySmall!.copyWith(color: AppColors.success),
-            )
-          else
-            Text(
-              row.canAcceptOffer
-                  ? '업체가 체결을 요청했습니다 · 자리가 남아 있는 동안 먼저 수락한 사람이 확정됩니다'
-                  : (row.applicationStatus?.isOpen == true
-                        ? '${_md(row.startDate)} 시작 일감 · 결과를 기다리는 중입니다'
-                        : '정리된 지원입니다 · 그때 조건만 남겨 두었습니다'),
-              style: textTheme.bodySmall!.copyWith(
-                color: row.canAcceptOffer
-                    ? AppColors.gold
-                    : AppColors.textSecondary,
+            if (row.teamNote.isNotEmpty)
+              Text(
+                row.teamNote,
+                style: textTheme.bodySmall!.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
-            ),
-          if (row.settlement == ContractSettlement.paymentDue) ...[
-            const SizedBox(height: AppSpacing.hairline),
+          ] else ...[
             Text(
-              row.claimState == UnpaidClaimState.confirmed
-                  ? '미지불 · 3일 유예가 지났습니다 · 업체에 바로 연락해 주세요'
-                  : (row.claimState == UnpaidClaimState.grace
-                        ? '미입금 이의 제기함 · 업체 알림 · 3일 유예 중 (미지불 표시 아직 없음)'
-                        : (row.canClaimUnpaid
-                              ? '지급 기한이 ${row.overdueDays}일 지났습니다 · 돈을 못 받았으면 [미입금 이의 제기]'
-                              : (row.overdueDays > 0
-                                    ? '지급 기한이 ${row.overdueDays}일 지났습니다 · 입금되면 [입금 확인]을 눌러 주세요'
-                                    : '작업이 끝났습니다 · 입금되면 [입금 확인]을 눌러 주세요'))),
-              style: textTheme.labelSmall!.copyWith(
-                color: row.claimState == UnpaidClaimState.none
-                    ? (row.overdueDays > 0
-                          ? AppColors.warning
-                          : AppColors.textSecondary)
-                    : (row.claimState == UnpaidClaimState.confirmed
-                          ? AppColors.error
-                          : AppColors.info),
-              ),
+              '${row.employerName} · ${row.trade} · 일당 ${MoneyFormat.won(row.dailyWage)}',
+              style: textTheme.bodySmall,
             ),
+            if (row.isContract) ...[
+              Text(
+                '출역 ${row.workDays}일 · ${MoneyFormat.poom(row.poom)}품 · '
+                '${MoneyFormat.won(row.amount)}',
+                style: textTheme.bodySmall,
+              ),
+              Text(
+                '입금 확인 ${row.paidDays}/${row.totalDays}일'
+                '${row.pendingAmount > 0 ? ' · 남은 금액 ${MoneyFormat.won(row.pendingAmount)}' : ''}',
+                style: textTheme.bodySmall,
+              ),
+            ] else if (row.applicationStatus == ApplicationStatus.hired)
+              Text(
+                '체결 확정 · 계약과 일정은 업체 배정으로 채워집니다',
+                style: textTheme.bodySmall!.copyWith(color: AppColors.success),
+              )
+            else
+              Text(
+                row.canAcceptOffer
+                    ? '업체가 체결을 요청했습니다 · 자리가 남아 있는 동안 먼저 수락한 사람이 확정됩니다'
+                    : (row.applicationStatus?.isOpen == true
+                          ? '${_md(row.startDate)} 시작 일감 · 결과를 기다리는 중입니다'
+                          : '정리된 지원입니다 · 그때 조건만 남겨 두었습니다'),
+                style: textTheme.bodySmall!.copyWith(
+                  color: row.canAcceptOffer
+                      ? AppColors.gold
+                      : AppColors.textSecondary,
+                ),
+              ),
+            if (row.settlement == ContractSettlement.paymentDue) ...[
+              const SizedBox(height: AppSpacing.hairline),
+              Text(
+                row.claimState == UnpaidClaimState.confirmed
+                    ? '미지불 · 3일 유예가 지났습니다 · 업체에 바로 연락해 주세요'
+                    : (row.claimState == UnpaidClaimState.grace
+                          ? '미입금 이의 제기함 · 업체 알림 · 3일 유예 중 (미지불 표시 아직 없음)'
+                          : (row.canClaimUnpaid
+                                ? '지급 기한이 ${row.overdueDays}일 지났습니다 · 돈을 못 받았으면 [미입금 이의 제기]'
+                                : (row.overdueDays > 0
+                                      ? '지급 기한이 ${row.overdueDays}일 지났습니다 · 입금되면 [입금 확인]을 눌러 주세요'
+                                      : '작업이 끝났습니다 · 입금되면 [입금 확인]을 눌러 주세요'))),
+                style: textTheme.labelSmall!.copyWith(
+                  color: row.claimState == UnpaidClaimState.none
+                      ? (row.overdueDays > 0
+                            ? AppColors.warning
+                            : AppColors.textSecondary)
+                      : (row.claimState == UnpaidClaimState.confirmed
+                            ? AppColors.error
+                            : AppColors.info),
+                ),
+              ),
+            ],
           ],
-          const SizedBox(height: AppSpacing.xs),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xxs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (onAccept != null)
-                ElevatedButton(
-                  onPressed: onAccept,
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(0, AppSpacing.xl),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
+          if (!row.isTeam) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xxs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (onAccept != null)
+                  ElevatedButton(
+                    onPressed: onAccept,
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(0, AppSpacing.xl),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                    ),
+                    child: const Text('체결하기'),
+                  ),
+                if (onDecline != null)
+                  OutlinedButton(
+                    onPressed: onDecline,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, AppSpacing.xl),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                      ),
+                      foregroundColor: AppColors.textSecondary,
+                    ),
+                    child: const Text('거절'),
+                  ),
+                if (onClaimUnpaid != null)
+                  OutlinedButton(
+                    key: ValueKey<String>('worker-job-claim-${row.id}'),
+                    onPressed: onClaimUnpaid,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, AppSpacing.xl),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                      ),
+                      foregroundColor: AppColors.warning,
+                      side: BorderSide(color: AppColors.warning),
+                    ),
+                    child: const Text('미입금 이의 제기'),
+                  ),
+                if (onWithdrawClaim != null)
+                  TextButton(
+                    key: ValueKey<String>('worker-job-withdraw-${row.id}'),
+                    onPressed: onWithdrawClaim,
+                    child: const Text('이의 철회'),
+                  ),
+                if (onConfirmPayment != null)
+                  ElevatedButton(
+                    key: ValueKey<String>('worker-job-confirm-${row.id}'),
+                    onPressed: onConfirmPayment,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.success,
+                      foregroundColor: AppColors.textOnGold,
+                      minimumSize: const Size(0, AppSpacing.xl),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                    ),
+                    child: const Text('입금 확인'),
+                  ),
+                if (onCall != null)
+                  OutlinedButton.icon(
+                    onPressed: onCall,
+                    icon: const Icon(
+                      Icons.call_outlined,
+                      size: AppSpacing.iconSm,
+                    ),
+                    label: Text(row.employerPhone),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, AppSpacing.xl),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                      ),
+                      foregroundColor: AppColors.gold,
                     ),
                   ),
-                  child: const Text('체결하기'),
-                ),
-              if (onDecline != null)
-                OutlinedButton(
-                  onPressed: onDecline,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, AppSpacing.xl),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
+                if (row.isContract)
+                  // 계약 확정 문서 한 장 — 일당/도급/견적 확정, 양쪽 확인·잠금 (스펙 1.2, v1.10.0)
+                  TextButton(
+                    key: ValueKey<String>('worker-job-contract-doc-${row.id}'),
+                    onPressed: () =>
+                        context.push('/contract/${row.contractId}'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, AppSpacing.xl),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      foregroundColor: AppColors.gold,
                     ),
-                    foregroundColor: AppColors.textSecondary,
+                    child: const Text('계약 문서'),
                   ),
-                  child: const Text('거절'),
-                ),
-              if (onClaimUnpaid != null)
-                OutlinedButton(
-                  key: ValueKey<String>('worker-job-claim-${row.id}'),
-                  onPressed: onClaimUnpaid,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, AppSpacing.xl),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                    ),
-                    foregroundColor: AppColors.warning,
-                    side: BorderSide(color: AppColors.warning),
-                  ),
-                  child: const Text('미입금 이의 제기'),
-                ),
-              if (onWithdrawClaim != null)
                 TextButton(
-                  key: ValueKey<String>('worker-job-withdraw-${row.id}'),
-                  onPressed: onWithdrawClaim,
-                  child: const Text('이의 철회'),
-                ),
-              if (onConfirmPayment != null)
-                ElevatedButton(
-                  key: ValueKey<String>('worker-job-confirm-${row.id}'),
-                  onPressed: onConfirmPayment,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.success,
-                    foregroundColor: AppColors.textOnGold,
-                    minimumSize: const Size(0, AppSpacing.xl),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                  ),
-                  child: const Text('입금 확인'),
-                ),
-              if (onCall != null)
-                OutlinedButton.icon(
-                  onPressed: onCall,
-                  icon: const Icon(Icons.call_outlined, size: AppSpacing.iconSm),
-                  label: Text(row.employerPhone),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, AppSpacing.xl),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                    ),
-                    foregroundColor: AppColors.gold,
-                  ),
-                ),
-              if (row.isContract)
-                // 계약 확정 문서 한 장 — 일당/도급/견적 확정, 양쪽 확인·잠금 (스펙 1.2, v1.10.0)
-                TextButton(
-                  key: ValueKey<String>('worker-job-contract-doc-${row.id}'),
-                  onPressed: () => context.push('/contract/${row.contractId}'),
+                  key: ValueKey<String>('worker-job-snapshot-${row.id}'),
+                  onPressed: onSnapshot,
                   style: TextButton.styleFrom(
                     minimumSize: const Size(0, AppSpacing.xl),
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.xs,
                     ),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    foregroundColor: AppColors.gold,
+                    foregroundColor: AppColors.textSecondary,
                   ),
-                  child: const Text('계약 문서'),
+                  child: const Text('조건 보기'),
                 ),
-              TextButton(
-                key: ValueKey<String>('worker-job-snapshot-${row.id}'),
-                onPressed: onSnapshot,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, AppSpacing.xl),
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  foregroundColor: AppColors.textSecondary,
-                ),
-                child: const Text('조건 보기'),
-              ),
-              if (onCancel != null)
-                TextButton(
-                  onPressed: onCancel,
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, AppSpacing.xl),
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    foregroundColor: AppColors.textTertiary,
+                if (onCancel != null)
+                  TextButton(
+                    onPressed: onCancel,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, AppSpacing.xl),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      foregroundColor: AppColors.textTertiary,
+                    ),
+                    child: const Text('지원 취소'),
                   ),
-                  child: const Text('지원 취소'),
-                ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );

@@ -1,9 +1,27 @@
 import 'package:flutter/foundation.dart';
 import 'package:order_king/features/common/applications/application/application_models.dart';
 import 'package:order_king/features/worker/dashboard/application/worker_shift_builder.dart';
+import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
-/// 기술자 **내 일감 현황**의 네 단계 (스펙 3.1 확정).
+/// **구인구직** 화면의 범위 — 개인 / 팀 (2026-12-19 확정).
+///
+/// - [personal]: **개인**으로 지원·체결·입금대기·완료한 건만 (`개인` 탭 → 구인구직)
+/// - [team]: **우리 팀**으로 지원·체결·입금대기·완료한 건과 팀 계약 현황
+///   (`팀` 탭 → 구인구직)
+///
+/// 버튼 라벨은 둘 다 `구인구직`, 페이지 제목만 범위가 드러나게 가릅니다.
+enum JobSeekingScope {
+  personal('개인 구인구직'),
+  team('팀 구인구직');
+
+  const JobSeekingScope(this.title);
+
+  /// 화면 제목 — `개인 구인구직` / `팀 구인구직`
+  final String title;
+}
+
+/// 기술자 **구인구직**(구 내 일감 현황)의 네 단계 (스펙 3.1 확정).
 ///
 /// `[지원·제안 | 체결확정 | 입금대기 | 완료]`
 /// — 원본은 `applications`·`contracts`·`contract_days` 그대로 두고, 화면이 보는
@@ -66,6 +84,11 @@ class WorkerJobRow {
     this.jobClosed = false,
     this.jobStatusLabel = '',
     this.contractRound = 1,
+    this.isTeam = false,
+    this.teamLabel = '',
+    this.teamNote = '',
+    this.headcount = 0,
+    this.hideMoney = false,
   });
 
   final WorkerJobStage stage;
@@ -130,6 +153,21 @@ class WorkerJobRow {
   /// 계약 차수 — 원 계약은 1, 추가 계약(2차·3차…)은 2 이상
   final int contractRound;
 
+  /// **팀 구인구직**의 줄인가 — `팀` 범위에서만 보입니다 (팀 계약·팀 공고).
+  final bool isTeam;
+
+  /// 팀 줄의 상태 배지 글자 — `체결확정 · 배치 전`·`입금대기`·`완료` 등
+  final String teamLabel;
+
+  /// 팀 줄의 한 줄 설명 — 계약 등급 구성·정산 확인 인원 등
+  final String teamNote;
+
+  /// 팀 공고·팀 계약의 인원 (팀 계약이면 등급별 인원 합)
+  final int headcount;
+
+  /// 팀원 화면 — 업체에서 받는 단가·총액은 가립니다 (스펙 3.3 공유 비대칭)
+  final bool hideMoney;
+
   bool get isAdditionalContract => contractRound > 1;
 
   bool get isContract => contractId != null && contractId!.isNotEmpty;
@@ -144,12 +182,14 @@ class WorkerJobRow {
 
   bool get canDeclineOffer => applicationStatus == ApplicationStatus.offered;
 
-  bool get canCancelApplication => applicationStatus == ApplicationStatus.applied;
+  bool get canCancelApplication =>
+      applicationStatus == ApplicationStatus.applied;
 
   /// 배지 글자 — 색과 글자를 함께 씁니다 (스펙 1.15).
   /// 계약 줄은 위 탭과 **같은 말**(체결확정·입금대기·완료)을 써서 탭과 배지가
   /// 어긋나지 않게 합니다.
   String get statusLabel {
+    if (teamLabel.isNotEmpty) return teamLabel;
     if (settlement != null) {
       // '미지불'은 이의 제기 + 3일 유예가 지난 건만 표시합니다 (스펙 1.4).
       if (settlement == ContractSettlement.paymentDue) {
@@ -182,7 +222,8 @@ class WorkerJobBoard {
 
   /// 열었을 때 먼저 볼 단계 — 손이 필요한 순서(입금대기 → 체결확정 → 지원·제안 → 완료)
   WorkerJobStage get suggestedStage {
-    if (countOf(WorkerJobStage.paymentDue) > 0) return WorkerJobStage.paymentDue;
+    if (countOf(WorkerJobStage.paymentDue) > 0)
+      return WorkerJobStage.paymentDue;
     if (countOf(WorkerJobStage.hired) > 0) return WorkerJobStage.hired;
     if (countOf(WorkerJobStage.applied) > 0) return WorkerJobStage.applied;
     return WorkerJobStage.done;
@@ -204,15 +245,35 @@ WorkerJobBoard buildWorkerJobBoard({
   required DateTime today,
   List<EmployerSiteMock> sites = const <EmployerSiteMock>[],
   Map<String, Map<int, double>> poomValues = const <String, Map<int, double>>{},
+  JobSeekingScope scope = JobSeekingScope.personal,
 }) {
   final jobById = <String, JobPostingMock>{for (final j in jobs) j.id: j};
   final siteById = <String, EmployerSiteMock>{for (final s in sites) s.id: s};
-  final myContracts = contracts.where((c) => !c.isMockPlacement).toList();
   final usedContracts = <String>{};
   final rows = <WorkerJobRow>[];
 
-  JobPostingMock? jobOf(String jobId) =>
-      jobId.isEmpty ? null : jobById[jobId];
+  JobPostingMock? jobOf(String jobId) => jobId.isEmpty ? null : jobById[jobId];
+
+  // **개인 / 팀 분리** — 팀으로 구하는 공고(recruitAsTeam)에서 생긴 지원·계약은
+  // `팀 구인구직`에만, 개인 공고에서 생긴 지원·계약은 `개인 구인구직`에만 둡니다.
+  bool applicationInScope(JobApplication a) {
+    final team =
+        (jobOf(a.jobId)?.recruitAsTeam ?? false) ||
+        (a.snapshot?.isTeam ?? false);
+    return scope == JobSeekingScope.team ? team : !team;
+  }
+
+  bool contractInScope(ContractMock c) {
+    final team =
+        c.contractType != ContractType.personal ||
+        (jobOf(c.jobId)?.recruitAsTeam ?? false) ||
+        (c.snapshot?.isTeam ?? false);
+    return scope == JobSeekingScope.team ? team : !team;
+  }
+
+  final myContracts = contracts
+      .where((c) => !c.isMockPlacement && contractInScope(c))
+      .toList();
 
   ContractMock? contractFor(JobApplication application) {
     final byId = myContracts
@@ -230,7 +291,10 @@ WorkerJobBoard buildWorkerJobBoard({
     return byJob.isEmpty ? null : byJob.first;
   }
 
-  WorkerJobRow contractRow(ContractMock contract, ContractSettlement settlement) {
+  WorkerJobRow contractRow(
+    ContractMock contract,
+    ContractSettlement settlement,
+  ) {
     final job = jobOf(contract.jobId);
     final snapshot = contract.snapshot;
     // 숫자는 모두 한 곳([workerContractFacts])에서 계산합니다 —
@@ -269,7 +333,8 @@ WorkerJobBoard buildWorkerJobBoard({
       workDays: facts.workDays,
       paidAmount: facts.paidAmount,
       pendingAmount: facts.pendingAmount,
-      overdueDays: settlement == ContractSettlement.paymentDue &&
+      overdueDays:
+          settlement == ContractSettlement.paymentDue &&
               contract.unpaidClaimStateOn(today) == UnpaidClaimState.confirmed
           ? contract.overdueDaysOn(today)
           : 0,
@@ -290,13 +355,12 @@ WorkerJobBoard buildWorkerJobBoard({
   }
 
   for (final application in applications) {
+    if (!applicationInScope(application)) continue;
     if (application.status.isHired) {
       final contract = contractFor(application);
       if (contract != null) {
         usedContracts.add(contract.id);
-        rows.add(
-          contractRow(contract, contract.settlementOn(today)),
-        );
+        rows.add(contractRow(contract, contract.settlementOn(today)));
       } else {
         // 계약 행이 없는 확정 — 지원 시점 조건으로만 보여 줍니다.
         final job = jobOf(application.jobId);
@@ -370,6 +434,143 @@ WorkerJobBoard buildWorkerJobBoard({
   rows.sort(_rowOrder);
   return WorkerJobBoard(rows: rows, today: today);
 }
+
+/// **팀 구인구직** 전체 — 우리 팀으로 지원·체결한 공고([teamJobs])와
+/// 팀 계약([teamContracts])을 개인과 같은 4단계로 묶습니다.
+///
+/// - 지원·제안: 팀 공고에 지원하고 체결을 기다리는 건 (`TeamJobStage.applied`)
+/// - 체결확정: 팀 계약이 진행 중이거나 시작 전인 건 (배치 전 포함)
+/// - 입금대기: 기간이 끝난 팀 계약 중 팀 정산 확인이 아직 끝나지 않은 건
+/// - 완료: 기간이 끝나고 팀원 확인까지 끝난 건
+///
+/// 같은 팀 공고가 이미 팀 계약으로 있으면 계약 줄 하나만 둡니다.
+/// 팀원 화면([hideAmounts])에서는 단가·총액을 가립니다 (스펙 3.3).
+WorkerJobBoard buildWorkerTeamJobBoard({
+  required List<JobApplication> applications,
+  required List<ContractMock> contracts,
+  required List<JobPostingMock> jobs,
+  required List<TeamJob> teamJobs,
+  required List<TeamContract> teamContracts,
+  required List<TeamMember> teamMembers,
+  required DateTime today,
+  List<EmployerSiteMock> sites = const <EmployerSiteMock>[],
+  Map<String, Map<int, double>> poomValues = const <String, Map<int, double>>{},
+  bool hideAmounts = false,
+}) {
+  final base = buildWorkerJobBoard(
+    applications: applications,
+    contracts: contracts,
+    jobs: jobs,
+    today: today,
+    sites: sites,
+    poomValues: poomValues,
+    scope: JobSeekingScope.team,
+  );
+
+  final day = DateTime(today.year, today.month, today.day);
+  DateTime dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+  final rows = <WorkerJobRow>[...base.rows];
+  final contractIds = {for (final c in teamContracts) c.id};
+
+  final settledMembers = teamMembers
+      .where((m) => m.membership.isMember)
+      .toList();
+  final settledCount = settledMembers
+      .where((m) => m.stage == PayStage.memberOk)
+      .length;
+  final allSettled =
+      settledMembers.isNotEmpty && settledCount == settledMembers.length;
+
+  for (final c in teamContracts) {
+    final ended = day.isAfter(dayOnly(c.endDate));
+    final WorkerJobStage stage;
+    final String label;
+    final String note;
+    if (ended) {
+      stage = allSettled ? WorkerJobStage.done : WorkerJobStage.paymentDue;
+      label = allSettled ? '완료' : '입금대기';
+      note = allSettled
+          ? '팀 정산 확인 완료 · 팀원 $settledCount/${settledMembers.length}명'
+          : '팀 정산 확인 $settledCount/${settledMembers.length}명 · '
+                '팀원 확인을 마치면 완료로 옮겨집니다';
+    } else {
+      stage = WorkerJobStage.hired;
+      label = c.placementConfirmed ? '체결확정' : '체결확정 · 배치 전';
+      final mix = _teamGradeText(c.gradeHeadcounts);
+      note = c.placementConfirmed
+          ? '팀 계약 · 팀원 ${c.headcount}명${mix.isEmpty ? '' : ' · $mix'}'
+          : '팀 계약 · 팀원 ${c.headcount}명 · 달력 배치 전'
+                '${mix.isEmpty ? '' : ' · $mix'}';
+    }
+    rows.add(
+      WorkerJobRow(
+        stage: stage,
+        id: 'team-contract:${c.id}',
+        jobId: c.id,
+        siteName: c.siteName,
+        employerName: c.employerName,
+        trade: c.trade,
+        region: '',
+        startDate: dayOnly(c.startDate),
+        endDate: dayOnly(c.endDate),
+        dailyWage: hideAmounts ? 0 : c.dailyWage,
+        techTier: '팀',
+        isTeam: true,
+        teamLabel: label,
+        teamNote: note,
+        headcount: c.headcount,
+        hideMoney: hideAmounts,
+      ),
+    );
+  }
+
+  for (final job in teamJobs) {
+    // 같은 팀 공고가 이미 팀 계약 줄로 그려졌으면 계약 줄 하나만 둡니다.
+    if (contractIds.contains(job.id)) continue;
+    // 아직 지원하지 않은 팀 공고는 팀 [공고·초대] 탭에서 봅니다.
+    if (job.stage == TeamJobStage.open) continue;
+    final WorkerJobStage stage = switch (job.stage) {
+      TeamJobStage.applied => WorkerJobStage.applied,
+      TeamJobStage.hired => WorkerJobStage.hired,
+      TeamJobStage.placed => WorkerJobStage.done,
+      TeamJobStage.open => WorkerJobStage.applied,
+    };
+    final note = switch (job.stage) {
+      TeamJobStage.applied => '팀 공고에 지원했습니다 · 업체가 체결을 확정하면 달력 배치로 이어집니다',
+      TeamJobStage.hired => '팀 계약 체결 · 달력 배치 전',
+      TeamJobStage.placed => '달력 배치 완료 · 팀 정산에 반영됩니다',
+      TeamJobStage.open => '',
+    };
+    rows.add(
+      WorkerJobRow(
+        stage: stage,
+        id: 'team-job:${job.id}',
+        jobId: job.id,
+        siteName: job.siteName,
+        employerName: job.employerName,
+        trade: job.trade,
+        region: job.region,
+        startDate: dayOnly(job.startDate),
+        endDate: dayOnly(job.endDate),
+        dailyWage: hideAmounts ? 0 : job.dailyWage,
+        techTier: '팀',
+        isTeam: true,
+        teamLabel: job.stage.label,
+        teamNote: note,
+        headcount: job.headcount,
+        hideMoney: hideAmounts,
+      ),
+    );
+  }
+
+  rows.sort(_rowOrder);
+  return WorkerJobBoard(rows: rows, today: today);
+}
+
+String _teamGradeText(Map<String, int> mix) => [
+  for (final grade in const ['기공', '준공', '초공'])
+    if ((mix[grade] ?? 0) > 0) '$grade ${mix[grade]}',
+].join(' · ');
 
 int _rowOrder(WorkerJobRow a, WorkerJobRow b) {
   final byStage = a.stage.index.compareTo(b.stage.index);

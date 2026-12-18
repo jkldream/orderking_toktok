@@ -90,12 +90,18 @@ void main() {
 
       // 8일 — 반나절 두 곳 (한빛건설 · 영통종합인테리어)
       final day8 = find
-          .descendant(of: find.byType(WorkerMonthCalendar), matching: find.text('8'))
+          .descendant(
+            of: find.byType(WorkerMonthCalendar),
+            matching: find.text('8'),
+          )
           .first;
       await tester.tap(day8);
       await tester.pumpAndSettle();
       final card = find.byType(WorkerDayDetailCard);
-      expect(find.descendant(of: card, matching: find.text('한빛건설')), findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('한빛건설')),
+        findsOneWidget,
+      );
       expect(
         find.descendant(of: card, matching: find.text('영통종합인테리어')),
         findsOneWidget,
@@ -103,12 +109,21 @@ void main() {
 
       // 1일 — 대성인테리어로 바로 바뀐다 (스크롤하지 않아도 보이는 자리)
       final day1 = find
-          .descendant(of: find.byType(WorkerMonthCalendar), matching: find.text('1'))
+          .descendant(
+            of: find.byType(WorkerMonthCalendar),
+            matching: find.text('1'),
+          )
           .first;
       await tester.tap(day1);
       await tester.pumpAndSettle();
-      expect(find.descendant(of: card, matching: find.text('대성인테리어')), findsOneWidget);
-      expect(find.descendant(of: card, matching: find.text('한빛건설')), findsNothing);
+      expect(
+        find.descendant(of: card, matching: find.text('대성인테리어')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('한빛건설')),
+        findsNothing,
+      );
     });
 
     testWidgets('팀 — 달력 아래 바로 하위 탭, 현황 박스는 별도 페이지 버튼으로', (tester) async {
@@ -138,25 +153,35 @@ void main() {
   // 2. 현황 별도 페이지 + 통일된 진입 버튼
   // ─────────────────────────────────────────────────────────────────
   group('2. 현황 별도 페이지 · 통일된 진입 버튼', () {
-    testWidgets('워커 일감 게시판 — 정렬 줄 오른쪽 내 일감 현황 버튼 → 전체 화면', (tester) async {
+    testWidgets('워커 일감 게시판 — 현황 버튼 없음, 개인 탭 제목 줄의 구인구직 버튼 → 개인 구인구직 화면', (
+      tester,
+    ) async {
       await pumpApp(tester, mode: AppMode.worker);
       expect(find.byType(JobBoardPage), findsWidgets);
 
-      final button = find.byKey(const Key('job-board-my-status'));
+      // 2026-12-19 확정: 일감 게시판의 `내 일감 현황` 버튼은 뺐습니다.
+      expect(find.byKey(const Key('job-board-my-status')), findsNothing);
+      expect(find.text('내 일감 현황'), findsNothing);
+
+      // 개인 탭 제목 줄 오른쪽 끝 — `구인구직` 버튼.
+      await tester.tap(navLabel('개인'));
+      await tester.pumpAndSettle();
+      final button = find.byKey(const Key('personal-jobseeking-button'));
       expect(button, findsOneWidget);
-      expect(find.text('내 일감 현황'), findsOneWidget);
-      // 정렬 칩 줄 오른쪽 끝.
       expect(
-        tester.getRect(button).left,
-        greaterThan(tester.getRect(find.text('시작일순')).right),
+        find.descendant(of: button, matching: find.text('구인구직')),
+        findsOneWidget,
       );
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(find.byType(JobSeekingHistoryPage), findsOneWidget);
       expect(find.byType(WorkerJobStatusPanel), findsOneWidget);
+      expect(find.text('개인 구인구직'), findsWidgets);
     });
 
-    testWidgets('업체 구인 게시판 — 내 구인글만 보기 체크박스 제거, 내 구인 현황 → 단계별 페이지', (tester) async {
+    testWidgets('업체 구인 게시판 — 내 구인글만 보기 체크박스 제거, 내 구인 현황 → 단계별 페이지', (
+      tester,
+    ) async {
       final container = await pumpApp(tester);
 
       expect(find.byType(JobBoardPage), findsWidgets);
@@ -183,8 +208,13 @@ void main() {
       }
 
       // 모집중·지원 — 공고 줄과 [지원자 관리] → 지원자 관리 화면.
-      expect(find.byKey(const Key('employer-status-job-job-1')), findsOneWidget);
-      final applicants = find.byKey(const Key('employer-status-applicants-job-1'));
+      expect(
+        find.byKey(const Key('employer-status-job-job-1')),
+        findsOneWidget,
+      );
+      final applicants = find.byKey(
+        const Key('employer-status-applicants-job-1'),
+      );
       await tester.ensureVisible(applicants);
       await tester.pumpAndSettle();
       await tester.tap(applicants);
@@ -208,7 +238,9 @@ void main() {
         find.byKey(Key('employer-status-contract-${hired.first.id}')),
         findsOneWidget,
       );
-      final docButton = find.byKey(Key('employer-status-doc-${hired.first.id}'));
+      final docButton = find.byKey(
+        Key('employer-status-doc-${hired.first.id}'),
+      );
       await tester.ensureVisible(docButton);
       await tester.pumpAndSettle();
       await tester.tap(docButton);
@@ -226,8 +258,9 @@ void main() {
         find.byKey(const ValueKey<String>('employer-stage-paymentDue')),
       );
       await tester.pumpAndSettle();
-      final siteButton = find
-          .byKey(Key('employer-status-site-${due.first.id}'));
+      final siteButton = find.byKey(
+        Key('employer-status-site-${due.first.id}'),
+      );
       expect(siteButton, findsOneWidget);
       await tester.ensureVisible(siteButton);
       await tester.pumpAndSettle();
@@ -280,14 +313,22 @@ void main() {
       }
       // 드롭다운과 전체/개인/팀 세그먼트가 같은 줄.
       final dropRect = tester.getRect(dropdown);
-      final kindRect = tester.getRect(find.byKey(const Key('contact-kind-all')));
+      final kindRect = tester.getRect(
+        find.byKey(const Key('contact-kind-all')),
+      );
       expect((dropRect.center.dy - kindRect.center.dy).abs(), lessThan(14));
 
       // 파일 책갈피 탭 — 전체 · 최우선 · 예비 · 제외 (건수 포함), 한 줄에 오른쪽으로 붙는다.
       final total = Mocks.directory.length;
-      final ace = Mocks.directory.where((c) => c.grade == DirectoryGrade.ace).length;
-      final reserve = Mocks.directory.where((c) => c.grade == DirectoryGrade.reserve).length;
-      final normal = Mocks.directory.where((c) => c.grade == DirectoryGrade.normal).length;
+      final ace = Mocks.directory
+          .where((c) => c.grade == DirectoryGrade.ace)
+          .length;
+      final reserve = Mocks.directory
+          .where((c) => c.grade == DirectoryGrade.reserve)
+          .length;
+      final normal = Mocks.directory
+          .where((c) => c.grade == DirectoryGrade.normal)
+          .length;
       expect(find.text('전체 $total'), findsOneWidget);
       expect(find.text('최우선 $ace'), findsOneWidget);
       expect(find.text('예비 $reserve'), findsOneWidget);
@@ -311,10 +352,20 @@ void main() {
       // 책갈피 탭 C — 제외 인맥만 남는다.
       await tester.tap(find.byKey(const Key('contact-filter-C')));
       await tester.pumpAndSettle();
-      final normalContact = Mocks.directory.firstWhere((c) => c.grade == DirectoryGrade.normal);
-      final aceContact = Mocks.directory.firstWhere((c) => c.grade == DirectoryGrade.ace);
-      expect(find.byKey(Key('contact-card-${normalContact.workerId}')), findsOneWidget);
-      expect(find.byKey(Key('contact-card-${aceContact.workerId}')), findsNothing);
+      final normalContact = Mocks.directory.firstWhere(
+        (c) => c.grade == DirectoryGrade.normal,
+      );
+      final aceContact = Mocks.directory.firstWhere(
+        (c) => c.grade == DirectoryGrade.ace,
+      );
+      expect(
+        find.byKey(Key('contact-card-${normalContact.workerId}')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(Key('contact-card-${aceContact.workerId}')),
+        findsNothing,
+      );
 
       // 드롭다운을 열면 실제 저장된 공종만 나온다.
       await tester.tap(dropdown);
@@ -334,7 +385,10 @@ void main() {
       final team = Mocks.directory.firstWhere((c) => c.isTeam);
       final personal = Mocks.directory.firstWhere((c) => !c.isTeam);
       expect(find.byKey(Key('contact-card-${team.workerId}')), findsOneWidget);
-      expect(find.byKey(Key('contact-card-${personal.workerId}')), findsNothing);
+      expect(
+        find.byKey(Key('contact-card-${personal.workerId}')),
+        findsNothing,
+      );
     });
 
     testWidgets('워커 인맥 — 같은 압축 구조로 통일', (tester) async {
@@ -348,7 +402,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      expect(find.byKey(const Key('worker-contact-trade-dropdown')), findsOneWidget);
+      expect(
+        find.byKey(const Key('worker-contact-trade-dropdown')),
+        findsOneWidget,
+      );
       for (final key in [
         const Key('worker-contact-filter-all'),
         const Key('worker-contact-filter-A'),
@@ -362,7 +419,12 @@ void main() {
         expect(rect.right, lessThanOrEqualTo(360));
       }
       expect(find.text('숨긴 0'), findsOneWidget);
-      expect(find.text('최우선 ${Mocks.workerContacts.where((c) => c.grade == DirectoryGrade.ace).length}'), findsOneWidget);
+      expect(
+        find.text(
+          '최우선 ${Mocks.workerContacts.where((c) => c.grade == DirectoryGrade.ace).length}',
+        ),
+        findsOneWidget,
+      );
     });
   });
 
@@ -377,10 +439,7 @@ void main() {
       expect(base.isAdditionalContract, isFalse);
       expect(base.roundBadge, '');
 
-      final next = base.copyWith(
-        parentContractId: base.id,
-        contractRound: 2,
-      );
+      final next = base.copyWith(parentContractId: base.id, contractRound: 2);
       expect(next.isAdditionalContract, isTrue);
       expect(next.roundBadge, '2차');
 
@@ -493,12 +552,11 @@ void main() {
         sites: Mocks.sites,
         jobs: Mocks.jobPostings,
       );
-      final addedShifts = shifts.where((s) => s.contractId == created.id).toList();
+      final addedShifts = shifts
+          .where((s) => s.contractId == created.id)
+          .toList();
       expect(addedShifts, hasLength(3));
-      expect(
-        addedShifts.map((s) => s.date.day).toList(),
-        [20, 21, 22],
-      );
+      expect(addedShifts.map((s) => s.date.day).toList(), [20, 21, 22]);
       expect(addedShifts.first.siteName, root.snapshot!.siteName);
     });
 
@@ -561,7 +619,10 @@ void main() {
       expect(find.text('2차 계약 확정 문서'), findsOneWidget);
       // 같은 현장 계약 한 줄기 — 1차·2차 차수 배지로 구분
       expect(find.byKey(const Key('contract-doc-family')), findsOneWidget);
-      expect(find.byKey(const Key('contract-doc-family-contract-w1')), findsOneWidget);
+      expect(
+        find.byKey(const Key('contract-doc-family-contract-w1')),
+        findsOneWidget,
+      );
 
       // 새 계약도 양쪽 확인 → 잠긴다. 그리고 다음 버튼은 3차.
       final employer = find.byKey(const Key('contract-doc-employer-confirm'));
@@ -575,7 +636,10 @@ void main() {
       await tester.tap(worker);
       await tester.pumpAndSettle();
       expect(
-        container.read(contractsProvider).firstWhere((c) => c.id == second.id).isDocumentLocked,
+        container
+            .read(contractsProvider)
+            .firstWhere((c) => c.id == second.id)
+            .isDocumentLocked,
         isTrue,
       );
       final nextButton = find.byKey(const Key('contract-doc-add-round'));

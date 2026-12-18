@@ -18,6 +18,7 @@ import 'package:order_king/features/employer/job_manage/presentation/applicant_m
 import 'package:order_king/features/employer/job_register/application/job_registration_notifier.dart';
 import 'package:order_king/features/employer/job_register/presentation/job_registration_page.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
+import 'package:order_king/features/worker/team/application/team_role_provider.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
 import 'package:order_king/shared/models/ui_models.dart';
@@ -61,10 +62,7 @@ void main() {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: scope,
-        child: const OrderKingApp(),
-      ),
+      UncontrolledProviderScope(container: scope, child: const OrderKingApp()),
     );
     await tester.pumpAndSettle();
     return scope;
@@ -203,12 +201,16 @@ void main() {
       await tester.pumpAndSettle();
 
       final aceContact = Mocks.directory.firstWhere(
-        (c) => c.grade == DirectoryGrade.ace && c.kind == DirectoryKind.personal,
+        (c) =>
+            c.grade == DirectoryGrade.ace && c.kind == DirectoryKind.personal,
       );
       final beforeSites = container.read(employerSitesProvider).sites.length;
       final beforeJobs = container.read(jobBoardJobsProvider).length;
 
-      await tapAt(tester, find.byKey(Key('contact-propose-${aceContact.workerId}')));
+      await tapAt(
+        tester,
+        find.byKey(Key('contact-propose-${aceContact.workerId}')),
+      );
       expect(find.textContaining('새 비공개 공고로 일 보내기'), findsOneWidget);
       await tapAt(tester, find.byKey(const Key('propose-submit')));
 
@@ -223,7 +225,10 @@ void main() {
       final site = sites.firstWhere((s) => s.id == job.siteId);
       expect(site.siteName, job.siteName);
       expect(site.processes.any((p) => p.name == aceContact.tradeCode), isTrue);
-      expect(container.read(applicationsProvider).any((a) => a.fromNetwork), isTrue);
+      expect(
+        container.read(applicationsProvider).any((a) => a.fromNetwork),
+        isTrue,
+      );
     });
   });
 
@@ -247,7 +252,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(container.read(employerDirectoryProvider).contacts.any((c) => c.isTeam), isTrue);
+      expect(
+        container.read(employerDirectoryProvider).contacts.any((c) => c.isTeam),
+        isTrue,
+      );
       // 팀/개인 필터 칩
       expect(find.byKey(const Key('contact-kind-all')), findsOneWidget);
       expect(find.byKey(const Key('contact-kind-personal')), findsOneWidget);
@@ -263,12 +271,21 @@ void main() {
       final team = Mocks.directory.firstWhere((c) => c.isTeam);
       final personal = Mocks.directory.firstWhere((c) => !c.isTeam);
       expect(find.byKey(Key('contact-card-${team.workerId}')), findsOneWidget);
-      expect(find.byKey(Key('contact-card-${personal.workerId}')), findsNothing);
-      expect(find.byKey(Key('contact-kind-badge-${team.workerId}')), findsOneWidget);
+      expect(
+        find.byKey(Key('contact-card-${personal.workerId}')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(Key('contact-kind-badge-${team.workerId}')),
+        findsOneWidget,
+      );
       expect(find.textContaining(team.teamMixLabel), findsWidgets);
 
       await tapAt(tester, find.byKey(const Key('contact-kind-personal')));
-      expect(find.byKey(Key('contact-card-${personal.workerId}')), findsOneWidget);
+      expect(
+        find.byKey(Key('contact-card-${personal.workerId}')),
+        findsOneWidget,
+      );
       expect(find.byKey(Key('contact-card-${team.workerId}')), findsNothing);
 
       // 분류별 합 = 전체 (팀/개인 필터 안에서)
@@ -349,7 +366,10 @@ void main() {
 
       // 확인 시트 — 희망 구성 + 제안 등급 구성 편집 + 메모
       // (프로필에 전화번호가 이미 있어 지원 정보 시트는 건너뜁니다)
-      expect(find.byKey(const Key('worker-apply-confirm-title')), findsOneWidget);
+      expect(
+        find.byKey(const Key('worker-apply-confirm-title')),
+        findsOneWidget,
+      );
       expect(find.text('제안 등급 구성 (선택)'), findsOneWidget);
       expect(find.byKey(const Key('worker-apply-desired-mix')), findsOneWidget);
       expect(find.textContaining('금액 차이 표시는 두지 않습니다'), findsOneWidget);
@@ -415,13 +435,22 @@ void main() {
       await tester.pumpAndSettle();
 
       // 상단에 '희망 구성' 표기
-      expect(find.byKey(const Key('applicant-desired-mix-label')), findsOneWidget);
+      expect(
+        find.byKey(const Key('applicant-desired-mix-label')),
+        findsOneWidget,
+      );
       // 제안 상자 — 제안 구성과 메모
-      expect(find.byKey(const Key('application-proposal-app-prop')), findsOneWidget);
+      expect(
+        find.byKey(const Key('application-proposal-app-prop')),
+        findsOneWidget,
+      );
       expect(find.textContaining('제안 등급 구성 · 기공 1 · 준공 2'), findsOneWidget);
       expect(find.textContaining('메모 · 준공이 둘 있습니다'), findsOneWidget);
 
-      await tapAt(tester, find.byKey(const Key('application-confirm-proposal-app-prop')));
+      await tapAt(
+        tester,
+        find.byKey(const Key('application-confirm-proposal-app-prop')),
+      );
       final confirmed = container
           .read(applicationsProvider)
           .firstWhere((a) => a.id == 'app-prop');
@@ -517,8 +546,10 @@ void main() {
 
       // 도급(총 품수) 선택 → 총 품수·총 금액·메모 저장
       await tapAt(tester, find.byKey(const Key('contract-method-lumpPoom')));
-      expect(container.read(contractsProvider).first.contractMethod,
-          ContractMethod.lumpPoom);
+      expect(
+        container.read(contractsProvider).first.contractMethod,
+        ContractMethod.lumpPoom,
+      );
 
       await tester.enterText(
         find.byKey(const Key('contract-doc-poom-field')),
@@ -541,7 +572,10 @@ void main() {
       expect(c.contractMemo, '자재비 별도 · 별도 사인 계약서 있음');
 
       // 업체 확인 → 시각 기록, 아직 잠금 아님
-      await tapAt(tester, find.byKey(const Key('contract-doc-employer-confirm')));
+      await tapAt(
+        tester,
+        find.byKey(const Key('contract-doc-employer-confirm')),
+      );
       c = container.read(contractsProvider).first;
       expect(c.employerConfirmedAt, isNotNull);
       expect(c.workerConfirmedAt, isNull);
@@ -559,10 +593,15 @@ void main() {
       // 잠긴 뒤에는 방식·금액·품수를 고칠 수 없다 (DB contracts_guard_lock)
       final outcome = container
           .read(contractsProvider.notifier)
-          .updateContractDocument('contract-doc-1', method: ContractMethod.lumpAmount);
+          .updateContractDocument(
+            'contract-doc-1',
+            method: ContractMethod.lumpAmount,
+          );
       expect(outcome, ContractDocumentOutcome.locked);
-      expect(container.read(contractsProvider).first.contractMethod,
-          ContractMethod.lumpPoom);
+      expect(
+        container.read(contractsProvider).first.contractMethod,
+        ContractMethod.lumpPoom,
+      );
       // 저장 버튼이 사라집니다
       expect(find.byKey(const Key('contract-doc-save')), findsNothing);
     });
@@ -648,7 +687,10 @@ void main() {
 
       // 용병 투입 — 구분 표시
       await tapAt(tester, find.byKey(const Key('team-dispatch-add-mercenary')));
-      expect(find.byKey(const Key('team-dispatch-mercenary-0')), findsOneWidget);
+      expect(
+        find.byKey(const Key('team-dispatch-mercenary-0')),
+        findsOneWidget,
+      );
       expect(find.textContaining('용병 1'), findsWidgets);
 
       // 임시 저장 — 알림 없음, 초안(isDraft), TEAM_MEMBER 계약 isTempSaved
@@ -710,7 +752,10 @@ void main() {
         isTrue,
       );
       expect(
-        container.read(teamJobsProvider).firstWhere((j) => j.id == 'team-job-2').stage,
+        container
+            .read(teamJobsProvider)
+            .firstWhere((j) => j.id == 'team-job-2')
+            .stage,
         TeamJobStage.placed,
       );
     });
@@ -734,17 +779,18 @@ void main() {
       expect(form.entryPath, JobEntryPath.schedule);
     });
 
-    testWidgets('팀원 화면 — 오더 일정은 보이고 업체 단가·총액·다른 팀원 단가는 가려진다', (
-      tester,
-    ) async {
-      await pumpWorkerTeam(tester);
+    testWidgets('팀원 화면 — 오더 일정은 보이고 업체 단가·총액·다른 팀원 단가는 가려진다', (tester) async {
+      final container = await pumpWorkerTeam(tester);
 
-      // 팀장 화면에서는 금액이 보인다
+      // 팀장 화면(기본)에서는 금액이 보인다
       await tapAt(tester, find.byKey(const Key('team-tab-jobs')));
       expect(find.textContaining('270,000원'), findsWidgets);
+      // 팀 탭에는 팀장/팀원 수동 전환 토글이 없다 (2026-12-19 확정).
+      expect(find.byKey(const Key('team-view-mode-bar')), findsNothing);
 
-      // 팀원 화면으로 전환
-      await tapAt(tester, find.byKey(const Key('team-view-member')));
+      // 내 팀 상태가 팀원이다 — user_id != team_leader_id (스펙 0.3) — 팀원 화면이 바로 뜬다.
+      container.read(cachedTeamLeaderIdProvider.notifier).becomeMember('한빛소장');
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('team-member-view-banner')), findsOneWidget);
       expect(find.textContaining('팀원 화면 — 팀장 오더 일정과 내 일정'), findsOneWidget);
       // 공고·초대 탭 — 단가·총액 비공개, 지원·초대 버튼 숨김
@@ -752,10 +798,15 @@ void main() {
       expect(find.textContaining('270,000원'), findsNothing);
       expect(find.byKey(const Key('team-job-apply-team-job-1')), findsNothing);
       expect(find.byKey(const Key('team-invite-button')), findsNothing);
+      // 팀원도 스스로 팀을 나갈 수 있다.
+      expect(find.byKey(const Key('team-member-leave-button')), findsOneWidget);
 
       // 정산 탭 — 내 정산만 (전체 합계 바·다른 팀원 금액 없음)
       await tapAt(tester, find.byKey(const Key('team-tab-settlement')));
-      expect(find.byKey(const Key('team-member-self-settlement')), findsOneWidget);
+      expect(
+        find.byKey(const Key('team-member-self-settlement')),
+        findsOneWidget,
+      );
       expect(find.text('내 정산 — 김성호 · 기공'), findsOneWidget);
       expect(find.byKey(const Key('team-member-self-amount')), findsOneWidget);
       expect(find.text('전체 정산 확인'), findsNothing);
@@ -769,17 +820,27 @@ void main() {
       // 팀 월 달력은 하위 탭과 상관없이 맨 위에 있고 — 팀장 오더 일정은 그대로 보되 배치 편집 버튼은 없음
       expect(find.text('팀장 월 달력'), findsOneWidget);
       expect(find.text('보기 전용'), findsOneWidget);
-      await tapAt(tester, find.byKey(Key('team-cal-day-${DateTime.now().day}')));
-      expect(find.byKey(const Key('team-cal-site-box-team-contract-1')), findsOneWidget);
+      await tapAt(
+        tester,
+        find.byKey(Key('team-cal-day-${DateTime.now().day}')),
+      );
+      expect(
+        find.byKey(const Key('team-cal-site-box-team-contract-1')),
+        findsOneWidget,
+      );
       await tapAt(
         tester,
         find.byKey(const Key('team-cal-site-box-toggle-team-contract-1')),
       );
-      expect(find.byKey(const Key('team-cal-dispatch-team-contract-1')), findsNothing);
+      expect(
+        find.byKey(const Key('team-cal-dispatch-team-contract-1')),
+        findsNothing,
+      );
       expect(find.textContaining('오더 일정만 보입니다'), findsOneWidget);
 
-      // 팀장 화면으로 되돌리기
-      await tapAt(tester, find.byKey(const Key('team-view-leader')));
+      // 팀장으로 되돌리기 — user_id == team_leader_id
+      container.read(cachedTeamLeaderIdProvider.notifier).becomeLeader();
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('team-member-view-banner')), findsNothing);
     });
   });

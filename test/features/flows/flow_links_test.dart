@@ -245,7 +245,9 @@ void main() {
 
       // 봉담 단독주택 목공(site-w2)은 이번 달 7~18일 현장입니다 — 오늘(19일 이후)이면
       // 그날 현장 카드가 비어 보이므로, 그 현장이 있는 날(첫 미확인 날)을 골라 엽니다.
-      final w2Contract = Mocks.contracts.firstWhere((c) => c.siteId == 'site-w2');
+      final w2Contract = Mocks.contracts.firstWhere(
+        (c) => c.siteId == 'site-w2',
+      );
       final w2Day = w2Contract.unpaidDays.isNotEmpty
           ? w2Contract.unpaidDays.first
           : w2Contract.endDate;
@@ -253,7 +255,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // 업체 스케줄 — 입금대기 현장(봉담)을 펼쳐 [입금 확인 요청]
-      await tester.tap(find.descendant(of: find.byType(EmployerSiteCard), matching: find.text('봉담 단독주택 목공')));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(EmployerSiteCard),
+          matching: find.text('봉담 단독주택 목공'),
+        ),
+      );
       await tester.pumpAndSettle();
       final requestButton = find.text('입금 확인 요청');
       await tester.ensureVisible(requestButton);
@@ -321,7 +328,10 @@ void main() {
       // 한 번에 1팀에만 소속 (스펙 3.4) — 이미 팀원인 팀이 있으면 수락이 막힙니다.
       expect(notifier.accept(waiting.id), isFalse);
       expect(
-        container.read(teamInvitesProvider).firstWhere((i) => i.id == waiting.id).status,
+        container
+            .read(teamInvitesProvider)
+            .firstWhere((i) => i.id == waiting.id)
+            .status,
         TeamInviteStatus.waiting,
       );
       expect(notifier.acceptBlockReason(waiting.id), contains('한 번에 1팀'));
@@ -454,23 +464,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('한빛소장 · 한빛건설'), findsOneWidget);
 
-      // 수락 → 그 팀의 팀원이 됩니다.
+      // 수락 → 그 팀의 팀원이 됩니다. (팀장이 나와 다르므로 팀원 화면이 바로 열립니다)
       await tester.tap(acceptButton);
       await tester.pumpAndSettle();
       expect(find.text('한빛건설 팀원이 되었습니다'), findsOneWidget);
-      expect(find.text('팀 나가기'), findsWidgets);
+      expect(find.byKey(const Key('team-member-view-banner')), findsOneWidget);
+      // 스냅바가 사라진 뒤에 팀 나가기 버튼을 누릅니다.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
 
-      // 팀 나가기 → 확인 창 → 나가기 (까닭 '본인 탈퇴')
-      final leaveButton = find.byKey(
-        const ValueKey<String>('invite-leave-invite-1'),
-      );
-      await tester.scrollUntilVisible(leaveButton, 200, scrollable: scrollable);
+      // 팀 나가기 → 확인 창 → 나가기 (까닭 '본인 탈퇴') → 팀 미소속 설정 화면으로
+      final leaveButton = find.byKey(const Key('team-member-leave-button'));
+      await tester.ensureVisible(leaveButton);
       await tester.pumpAndSettle();
       await tester.tap(leaveButton);
       await tester.pumpAndSettle();
       expect(find.text('팀을 나갈까요?'), findsOneWidget);
       await tester.tap(find.text('나가기'));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('team-setup-card')), findsOneWidget);
       expect(find.text('나감 · 본인 탈퇴'), findsWidgets);
       expect(find.textContaining('본인 탈퇴로 나갔습니다'), findsWidgets);
     });

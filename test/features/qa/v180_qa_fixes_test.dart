@@ -94,11 +94,15 @@ void main() {
         page: true,
       );
 
-      expect(find.byKey(const Key('employer-team-row-team-contract-1')),
-          findsOneWidget);
+      expect(
+        find.byKey(const Key('employer-team-row-team-contract-1')),
+        findsOneWidget,
+      );
       expect(find.text('팀 계약 · 팀장 봉담 목수'), findsOneWidget);
-      expect(find.byKey(const Key('employer-team-grade-team-contract-1-기공')),
-          findsOneWidget);
+      expect(
+        find.byKey(const Key('employer-team-grade-team-contract-1-기공')),
+        findsOneWidget,
+      );
       expect(find.text('기공 2'), findsOneWidget);
       expect(find.text('준공 1'), findsOneWidget);
       expect(find.text('초공 1'), findsOneWidget);
@@ -191,8 +195,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // 내 일감 현황은 일감 게시판 정렬 줄 오른쪽 버튼 → 별도 전체 화면이다 (2026-12-19 확정).
-      await tester.tap(find.byKey(const Key('job-board-my-status')));
+      // 개인 구인구직은 `개인` 탭 제목 줄 오른쪽 `구인구직` 버튼 → 별도 전체 화면이다 (2026-12-19 확정).
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('개인'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('personal-jobseeking-button')));
       await tester.pumpAndSettle();
       // 완료 단계(입금 확인이 끝나 잠긴 계약)로 이동
       await tester.ensureVisible(
@@ -213,13 +224,9 @@ void main() {
       );
 
       expect(find.text('최종 확정 · 수정 잠금'), findsWidgets);
-      expect(
-        find.text('최종 확정됨 · 수정 잠금 — 품수·기간을 고칠 수 없습니다'),
-        findsOneWidget,
-      );
+      expect(find.text('최종 확정됨 · 수정 잠금 — 품수·기간을 고칠 수 없습니다'), findsOneWidget);
       expect(find.byKey(const Key('input-check-locked')), findsOneWidget);
-      expect(find.text('기록 단계 — 예정 → 당일 기록 → 최종 확정(잠금)'),
-          findsOneWidget);
+      expect(find.text('기록 단계 — 예정 → 당일 기록 → 최종 확정(잠금)'), findsOneWidget);
     });
   });
 
@@ -234,14 +241,14 @@ void main() {
       );
 
       final now = DateTime.now();
-      final day = DateTime(now.year, now.month, now.day).subtract(
-        const Duration(days: 1),
-      );
+      final day = DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).subtract(const Duration(days: 1));
       final label = '${day.month}/${day.day}';
 
-      await tester.tap(
-        find.byKey(Key('input-check-cell-tap-$label-준공')),
-      );
+      await tester.tap(find.byKey(Key('input-check-cell-tap-$label-준공')));
       await tester.pumpAndSettle();
 
       expect(find.text('품수 조정 · 이현우'), findsWidgets);
@@ -258,19 +265,25 @@ void main() {
       );
 
       final now = DateTime.now();
-      final day = DateTime(now.year, now.month, now.day).subtract(
-        const Duration(days: 1),
-      );
+      final day = DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).subtract(const Duration(days: 1));
       final label = '${day.month}/${day.day}';
 
       await tester.tap(find.byKey(Key('input-check-cell-tap-$label-기공')));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('누구 품수를 고칠까요?'), findsOneWidget);
-      expect(find.byKey(const Key('input-check-pick-contract-place-1a')),
-          findsOneWidget);
-      expect(find.byKey(const Key('input-check-pick-contract-place-1b')),
-          findsOneWidget);
+      expect(
+        find.byKey(const Key('input-check-pick-contract-place-1a')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('input-check-pick-contract-place-1b')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('팀 계약 칸은 팀장 몫이라 안내만 한다', (tester) async {
@@ -297,11 +310,20 @@ void main() {
         page: true,
       );
 
-      expect(find.byKey(const Key('contract-phone-contract-w2')), findsOneWidget);
+      expect(
+        find.byKey(const Key('contract-phone-contract-w2')),
+        findsOneWidget,
+      );
       expect(find.text('010-1234-5678'), findsWidgets);
       expect(find.text('일당 260,000원'), findsWidgets);
-      expect(find.byKey(const Key('contract-call-contract-w2')), findsOneWidget);
-      expect(find.byKey(const Key('contract-copy-contract-w2')), findsOneWidget);
+      expect(
+        find.byKey(const Key('contract-call-contract-w2')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('contract-copy-contract-w2')),
+        findsOneWidget,
+      );
     });
   });
 
@@ -333,7 +355,10 @@ void main() {
       reopened.read(contractChangeProvider);
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(reopened.read(contractChangeProvider), hasLength(1));
-      expect(reopened.read(contractChangeProvider).single.contractId, 'contract-w2');
+      expect(
+        reopened.read(contractChangeProvider).single.contractId,
+        'contract-w2',
+      );
     });
 
     test('기기에 남은 현장에 새 목업 현장이 빠져 있으면 함께 보인다', () async {

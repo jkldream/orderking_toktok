@@ -51,9 +51,9 @@ void main() {
   }
 
   Finder navLabel(String label) => find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text(label),
-      );
+    of: find.byType(NavigationBar),
+    matching: find.text(label),
+  );
 
   Future<void> switchMode(WidgetTester tester, String label) async {
     await tester.tap(
@@ -98,7 +98,10 @@ void main() {
       final notifier = container.read(applicationsProvider.notifier);
       notifier.apply(job);
       final count = container.read(applicationsProvider).length;
-      final notifications = container.read(notificationCenterProvider).items.length;
+      final notifications = container
+          .read(notificationCenterProvider)
+          .items
+          .length;
 
       expect(notifier.apply(job), ApplyOutcome.alreadyApplied);
       expect(container.read(applicationsProvider).length, count);
@@ -197,8 +200,10 @@ void main() {
       // 늦게 누르면 그 순간 만료(이미 체결된 건)로 답합니다.
       expect(notifier.acceptOffer('app-2'), OfferAcceptOutcome.alreadyFilled);
       expect(notifier.byId('app-2')!.status, ApplicationStatus.expired);
-      expect(notifier.byId('app-2')!.expireReason,
-          ApplicationExpireReason.alreadyFilled);
+      expect(
+        notifier.byId('app-2')!.expireReason,
+        ApplicationExpireReason.alreadyFilled,
+      );
     });
 
     test('거절하면 상태와 알림이 남는다', () {
@@ -259,11 +264,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // 지원 전 확인 — 현장·기간·일당·등급을 보여 주고 한 번 더 받습니다 (검수 1).
-      expect(find.byKey(const Key('worker-apply-confirm-title')), findsOneWidget);
       expect(
-        find.textContaining('이 조건으로 지원하기'),
+        find.byKey(const Key('worker-apply-confirm-title')),
         findsOneWidget,
       );
+      expect(find.textContaining('이 조건으로 지원하기'), findsOneWidget);
       // 확인하기 전에는 지원이 남지 않습니다 (확인 단계가 실제로 막습니다).
       expect(
         container.read(applicationsProvider.notifier).hasApplied('job-5'),
@@ -273,25 +278,28 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('지원함'), findsOneWidget);
-      expect(container.read(applicationsProvider.notifier).hasApplied('job-5'),
-          isTrue);
-      expect(find.text('지원했습니다 · 내 일감 현황에 바로 올라갑니다'),
-          findsOneWidget);
+      expect(
+        container.read(applicationsProvider.notifier).hasApplied('job-5'),
+        isTrue,
+      );
+      expect(find.text('지원했습니다 · 개인 구인구직에 바로 올라갑니다'), findsOneWidget);
 
-      // 내 일감 현황은 일감 게시판 정렬 줄 오른쪽 `내 일감 현황` 버튼으로 여는
+      // 개인 구인구직은 `개인` 탭 제목 줄 오른쪽 `구인구직` 버튼으로 여는
       // 별도 전체 화면이다 (2026-12-19 확정).
-      await tester.tap(find.byKey(const Key('job-board-my-status')));
+      await tester.tap(navLabel('개인'));
       await tester.pumpAndSettle();
-      expect(find.text('내 일감 현황'), findsWidgets);
+      await tester.tap(find.byKey(const Key('personal-jobseeking-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('개인 구인구직'), findsWidgets);
       expect(find.text('송도 카페 샷시'), findsOneWidget);
     });
 
-    testWidgets('내 일감 현황 — 4단계 탭과 상태 배지·입금 확인 한 줄', (tester) async {
+    testWidgets('개인 구인구직 — 4단계 탭과 상태 배지·입금 확인 한 줄', (tester) async {
       await pumpApp(tester);
       await switchMode(tester, '워커');
-      await tester.tap(navLabel('일감'));
+      await tester.tap(navLabel('개인'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('job-board-my-status')));
+      await tester.tap(find.byKey(const Key('personal-jobseeking-button')));
       await tester.pumpAndSettle();
 
       // 지원·제안 단계가 먼저 — 제안 받은 건에는 두 버튼이 있다.
@@ -371,10 +379,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: '일감');
 
-      await tester.tap(find.byKey(const Key('job-board-my-status')));
+      await tester.tap(navLabel('개인'));
       await tester.pumpAndSettle();
-      expect(find.text('내 일감 현황'), findsWidgets);
-      expect(tester.takeException(), isNull, reason: '내 일감 현황');
+      await tester.tap(find.byKey(const Key('personal-jobseeking-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('개인 구인구직'), findsWidgets);
+      expect(tester.takeException(), isNull, reason: '개인 구인구직');
 
       await tester.tap(find.byTooltip('뒤로'));
       await tester.pumpAndSettle();

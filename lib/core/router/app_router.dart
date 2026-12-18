@@ -17,6 +17,7 @@ import 'package:order_king/features/my/presentation/terms_page.dart';
 import 'package:order_king/features/my/presentation/withdraw_page.dart';
 import 'package:order_king/features/settings/presentation/settings_page.dart';
 import 'package:order_king/features/start/presentation/start_gate.dart';
+import 'package:order_king/features/worker/jobs/application/worker_job_status.dart';
 import 'package:order_king/features/worker/jobs/presentation/job_seeking_history_page.dart';
 import 'package:order_king/features/worker/profile/presentation/worker_profile_page.dart';
 import 'package:order_king/features/worker/team/presentation/team_dispatch_page.dart';
@@ -96,21 +97,27 @@ final routerProvider = Provider<GoRouter>((ref) {
       // 팀원 배치 — 공사 기간 날짜 막대 아래 팀원 1탭=투입, 재탭=제거 토글 (스펙 3.3, v1.10.0)
       GoRoute(
         path: '/team/dispatch/:contractId',
-        builder: (context, state) => TeamDispatchPage(
-          contractId: state.pathParameters['contractId']!,
-        ),
+        builder: (context, state) =>
+            TeamDispatchPage(contractId: state.pathParameters['contractId']!),
       ),
       GoRoute(
         path: '/jobs/register',
         builder: (context, state) => const JobRegistrationPage(),
       ),
-      // 기술자 — 내 지원 현황 (일감 탭 맨 위 줄에서 들어갑니다)
-      // '체결 요청' 알림에서 들어오면 ?jobId=… 로 그 카드를 강조합니다.
+      // 기술자 — **구인구직** 전체 화면. `개인`·`팀` 탭의 `구인구직` 버튼이
+      // `?scope=personal|team`으로 열고, '체결 요청' 알림은 `?jobId=…`로 그 카드를 강조합니다.
       GoRoute(
         path: '/jobs/my-applications',
-        builder: (context, state) => JobSeekingHistoryPage(
-          highlightJobId: state.uri.queryParameters['jobId'] ?? '',
-        ),
+        builder: (context, state) {
+          final raw = state.uri.queryParameters['scope'] ?? '';
+          final scope = raw == JobSeekingScope.team.name
+              ? JobSeekingScope.team
+              : JobSeekingScope.personal;
+          return JobSeekingHistoryPage(
+            highlightJobId: state.uri.queryParameters['jobId'] ?? '',
+            scope: scope,
+          );
+        },
       ),
       // 업체 — 내 구인 현황 (구인 게시판 정렬 줄 오른쪽 `내 구인 현황`에서 들어갑니다)
       // 모집중·지원 | 체결확정 | 입금대기 | 완료 — 각 항목에서 지원자 관리·계약 문서·현장으로.

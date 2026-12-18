@@ -61,7 +61,12 @@ void main() {
   }
 
   test('메뉴 이름·아이콘 — 현장 / 일감·개인(안전모)·팀·인맥·My(명함형)', () {
-    expect(employerMenus.map((m) => m.label).toList(), ['현장', '구인', '인맥', 'My']);
+    expect(employerMenus.map((m) => m.label).toList(), [
+      '현장',
+      '구인',
+      '인맥',
+      'My',
+    ]);
     expect(workerMenus.map((m) => m.label).toList(), [
       '일감',
       '개인',
@@ -92,10 +97,7 @@ void main() {
     expect(tester.takeException(), isNull);
 
     expect(
-      find.descendant(
-        of: find.byType(AppHeader),
-        matching: find.text('오더킹'),
-      ),
+      find.descendant(of: find.byType(AppHeader), matching: find.text('오더킹')),
       findsOneWidget,
       reason: '좁은 폰에서도 앱 아이콘 옆에 오더킹 이름이 보인다',
     );
@@ -111,10 +113,7 @@ void main() {
 
     // 모드 탭도 '워커' — '기술자' 글자는 앱 어디에도 없다.
     expect(
-      find.descendant(
-        of: find.byType(ModeSwitcher),
-        matching: find.text('워커'),
-      ),
+      find.descendant(of: find.byType(ModeSwitcher), matching: find.text('워커')),
       findsOneWidget,
     );
     expect(find.textContaining('기술자'), findsNothing);
@@ -141,53 +140,71 @@ void main() {
     expect(navLabel('스케줄'), findsNothing);
   });
 
-  testWidgets('워커 — 일감 게시판엔 현황 박스 없이 진입 버튼, 개인은 달력 바로 아래 날짜 상세, 팀은 달력 아래 하위 탭', (tester) async {
-    await pumpApp(tester);
-    await switchMode(tester, '워커');
+  testWidgets(
+    '워커 — 일감 게시판엔 현황 박스·버튼 없음, 개인은 달력 바로 아래 날짜 상세와 구인구직, 팀은 달력 아래 하위 탭',
+    (tester) async {
+      await pumpApp(tester);
+      await switchMode(tester, '워커');
 
-    // 첫 화면은 일감 게시판 그대로
-    expect(find.byType(JobBoardPage), findsWidgets);
-    // 게시판에 현황 박스는 없고, 정렬 줄 오른쪽에 별도 페이지 진입 버튼만 있다.
-    expect(find.byType(WorkerJobStatusPanel), findsNothing);
-    expect(find.byKey(const Key('job-board-my-status')), findsOneWidget);
+      // 첫 화면은 일감 게시판 그대로
+      expect(find.byType(JobBoardPage), findsWidgets);
+      // 게시판에 현황 박스도, 현황 진입 버튼도 없다 — 개인·팀 현황은 각 탭의 `구인구직`에서 봅니다 (2026-12-19 확정).
+      expect(find.byType(WorkerJobStatusPanel), findsNothing);
+      expect(find.byKey(const Key('job-board-my-status')), findsNothing);
+      expect(find.text('내 일감 현황'), findsNothing);
 
-    // 개인 — 월 달력 → 범례 → 선택한 날짜 상세가 바로 아래(수입 카드보다 위)
-    await tester.tap(navLabel('개인'));
-    await tester.pumpAndSettle();
-    expect(find.byType(WorkerMonthCalendar), findsOneWidget);
-    expect(find.byType(WorkerJobStatusPanel), findsNothing);
-    expect(find.byType(WorkerDayDetailCard), findsOneWidget);
-    expect(
-      tester.getRect(find.byType(WorkerMonthCalendar)).bottom,
-      lessThan(tester.getRect(find.byType(WorkerDayDetailCard)).top),
-      reason: '개인 페이지: 달력 바로 아래 날짜 상세',
-    );
-    expect(
-      tester.getRect(find.byType(WorkerDayDetailCard)).top,
-      lessThan(tester.getRect(find.text('이번 달 수입')).top),
-      reason: '월별 수입 요약은 날짜 상세 아래',
-    );
-    // 타이틀은 '개인'
-    expect(find.text('개인'), findsWidgets);
-    expect(find.text('내 스케줄'), findsNothing);
+      // 개인 — 월 달력 → 범례 → 선택한 날짜 상세가 바로 아래(수입 카드보다 위)
+      await tester.tap(navLabel('개인'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerMonthCalendar), findsOneWidget);
+      expect(find.byType(WorkerJobStatusPanel), findsNothing);
+      expect(find.byType(WorkerDayDetailCard), findsOneWidget);
+      expect(
+        find.byKey(const Key('personal-jobseeking-button')),
+        findsOneWidget,
+      );
+      expect(
+        tester.getRect(find.byType(WorkerMonthCalendar)).bottom,
+        lessThan(tester.getRect(find.byType(WorkerDayDetailCard)).top),
+        reason: '개인 페이지: 달력 바로 아래 날짜 상세',
+      );
+      expect(
+        tester.getRect(find.byType(WorkerDayDetailCard)).top,
+        lessThan(tester.getRect(find.text('이번 달 수입')).top),
+        reason: '월별 수입 요약은 날짜 상세 아래',
+      );
+      // 타이틀은 '개인'
+      expect(find.text('개인'), findsWidgets);
+      expect(find.text('내 스케줄'), findsNothing);
 
-    // 팀 — 월 달력이 맨 위, 바로 아래 하위 탭(현황 박스는 별도 페이지로 이동)
-    await tester.tap(navLabel('팀'));
-    await tester.pumpAndSettle();
-    expect(find.byType(TeamMonthCalendarSection), findsOneWidget);
-    expect(find.byType(WorkerJobStatusPanel), findsNothing);
-    expect(find.byKey(const Key('team-status-button')), findsOneWidget);
-    expect(find.byKey(const Key('team-tab-schedule')), findsNothing);
-    expect(
-      tester.getRect(find.byType(TeamMonthCalendarSection)).bottom,
-      lessThan(tester.getRect(find.byKey(const Key('team-sub-tabs'))).top),
-      reason: '팀 페이지: 달력 아래 하위 탭이 바로 이어진다',
-    );
-    // 팀 현황 버튼 → 별도 현황 전체 화면
-    await tester.tap(find.byKey(const Key('team-status-button')));
-    await tester.pumpAndSettle();
-    expect(find.byType(WorkerJobStatusPanel), findsOneWidget);
-  });
+      // 팀 — 월 달력이 맨 위, 바로 아래 하위 탭(현황 박스는 별도 페이지로 이동)
+      await tester.tap(navLabel('팀'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TeamMonthCalendarSection), findsOneWidget);
+      expect(find.byType(WorkerJobStatusPanel), findsNothing);
+      final teamButton = find.byKey(const Key('team-status-button'));
+      expect(teamButton, findsOneWidget);
+      expect(
+        find.descendant(of: teamButton, matching: find.text('구인구직')),
+        findsOneWidget,
+      );
+      // 팀 탭에는 팀장/팀원 수동 전환 토글이 없다 — 내 팀 상태로 자동 분기.
+      expect(find.byKey(const Key('team-view-mode-bar')), findsNothing);
+      expect(find.byKey(const Key('team-view-leader')), findsNothing);
+      expect(find.byKey(const Key('team-view-member')), findsNothing);
+      expect(find.byKey(const Key('team-tab-schedule')), findsNothing);
+      expect(
+        tester.getRect(find.byType(TeamMonthCalendarSection)).bottom,
+        lessThan(tester.getRect(find.byKey(const Key('team-sub-tabs'))).top),
+        reason: '팀 페이지: 달력 아래 하위 탭이 바로 이어진다',
+      );
+      // 팀 구인구직 버튼 → 팀 범위 구인구직 전체 화면
+      await tester.tap(teamButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerJobStatusPanel), findsOneWidget);
+      expect(find.text('팀 구인구직'), findsWidgets);
+    },
+  );
 
   testWidgets('설정은 업체·워커 모두 My 페이지 안으로', (tester) async {
     await pumpApp(tester);
@@ -221,7 +238,9 @@ void main() {
     expect(find.byKey(const Key('my-settings')), findsOneWidget);
   });
 
-  testWidgets('내부 평가 점수 — 입금 확인 완료 3건 이상만 표시, 미만은 집계 중 (v1.12.0)', (tester) async {
+  testWidgets('내부 평가 점수 — 입금 확인 완료 3건 이상만 표시, 미만은 집계 중 (v1.12.0)', (
+    tester,
+  ) async {
     Widget host(int count) => MaterialApp(
       theme: AppTheme.dark,
       home: Scaffold(
@@ -254,7 +273,10 @@ void main() {
     expect(SiteColorPalette.inks, hasLength(15));
     expect(SiteColorPalette.pastelCount, 15);
     // 기존 20색에서 제외된 색(살구·인디고·퍼플·웜스톤·바이올렛 계열)이 섞이지 않는다.
-    expect(SiteColorPalette.colors.map((c) => c.toARGB32()).toSet(), hasLength(15));
+    expect(
+      SiteColorPalette.colors.map((c) => c.toARGB32()).toSet(),
+      hasLength(15),
+    );
     expect(
       SiteColorPalette.inks.map((c) => c.toARGB32()).toSet(),
       hasLength(15),
@@ -274,8 +296,14 @@ void main() {
     // 0~14 모듈로 순환
     expect(SiteColorPalette.normalizeIndex(15), 0);
     expect(SiteColorPalette.normalizeIndex(16), 1);
-    expect(SiteColorPalette.at(15).toARGB32(), SiteColorPalette.at(0).toARGB32());
-    expect(SiteColorPalette.inkAt(15).toARGB32(), SiteColorPalette.inkAt(0).toARGB32());
+    expect(
+      SiteColorPalette.at(15).toARGB32(),
+      SiteColorPalette.at(0).toARGB32(),
+    );
+    expect(
+      SiteColorPalette.inkAt(15).toARGB32(),
+      SiteColorPalette.inkAt(0).toARGB32(),
+    );
     expect(SiteColorPalette.nextSiteColorIndex(15), 0);
     expect(SiteColorPalette.nextSiteColorIndex(14), 14);
 

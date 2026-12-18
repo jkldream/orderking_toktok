@@ -21,9 +21,11 @@ import 'package:order_king/shared/widgets/ok_section_header.dart';
 /// 공통 모드 — 구인공고 (목업 + 필터/아코디언 상호작용)
 ///
 /// - 기술자 모드(일감): 카드의 '지원하기'가 **실제 지원을 남기고**,
-///   맨 위 '내 지원 현황' 줄에서 내가 낸 지원을 봅니다.
+///   내 지원 현황은 `개인`·`팀` 탭의 **구인구직**에서 봅니다 (2026-12-19 확정 —
+///   일감 게시판에서는 현황 버튼을 빼 개인·팀장·팀원 혼선을 없앴습니다).
 /// - 업체 모드(구인): 카드에 '지원자 N명'이 붙어 지원자 관리로 들어갑니다.
 ///   (업체는 자기 공고에 지원하지 않으므로 '지원하기'는 없습니다)
+///   정렬 줄 오른쪽 `내 구인 현황` 버튼은 그대로 유지합니다.
 class JobBoardPage extends ConsumerWidget {
   const JobBoardPage({super.key, this.readOnly = false});
 
@@ -80,12 +82,11 @@ class JobBoardPage extends ConsumerWidget {
       ApplyOutcome.applied =>
         proposal.hasProposal
             ? '지원했습니다 · 제안 등급 구성으로 지원했습니다'
-            : '지원했습니다 · 내 일감 현황에 바로 올라갑니다',
+            : '지원했습니다 · 개인 구인구직에 바로 올라갑니다',
       ApplyOutcome.alreadyApplied => '이미 지원한 공고입니다',
       ApplyOutcome.full => '정원이 차서 지원할 수 없습니다',
       ApplyOutcome.closed => '근무일이 지나 모집이 끝난 공고입니다',
-      ApplyOutcome.gradeNotRecruited =>
-        '이 공고는 $tier 등급을 모집하지 않습니다',
+      ApplyOutcome.gradeNotRecruited => '이 공고는 $tier 등급을 모집하지 않습니다',
     };
     ScaffoldMessenger.of(
       context,
@@ -136,10 +137,8 @@ class JobBoardPage extends ConsumerWidget {
   ) async {
     final result = await showDialog<({String reason, String detail})>(
       context: context,
-      builder: (_) => _ReportDialog(
-        jobTitle: job.siteName,
-        initialReason: reason,
-      ),
+      builder: (_) =>
+          _ReportDialog(jobTitle: job.siteName, initialReason: reason),
     );
     if (result == null || !context.mounted) return;
     final now = DateTime.now();
@@ -155,9 +154,9 @@ class JobBoardPage extends ConsumerWidget {
             reportedAt: now,
           ),
         );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('신고가 접수되었습니다 · ${result.reason}')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('신고가 접수되었습니다 · ${result.reason}')));
   }
 
   @override
@@ -205,8 +204,10 @@ class JobBoardPage extends ConsumerWidget {
             order: ref.watch(jobSortOrderProvider),
             onChanged: (order) =>
                 ref.read(jobSortOrderProvider.notifier).select(order),
-            // 정렬 줄 오른쪽 끝 — 같은 패턴의 현황 진입 버튼 (2026-12-19 확정)
-            trailing: _statusEntryButton(context, isWorker: isWorker),
+            // 정렬 줄 오른쪽 끝 — 업체만 `내 구인 현황` 버튼을 둡니다.
+            // 워커(일감)는 2026-12-19 확정으로 버튼을 뺐습니다 — 개인·팀 현황은
+            // `개인`·`팀` 탭 안의 `구인구직` 버튼에서 봅니다.
+            trailing: isWorker ? null : _employerStatusButton(context),
           ),
         OkSectionHeader(
           title:
@@ -221,10 +222,9 @@ class JobBoardPage extends ConsumerWidget {
                       filter.teamOnly)
               ? '필터 초기화'
               : null,
-          onAction: () =>
-              ref
-                  .read(jobBoardFilterProvider.notifier)
-                  .update(const JobBoardFilter()),
+          onAction: () => ref
+              .read(jobBoardFilterProvider.notifier)
+              .update(const JobBoardFilter()),
         ),
         Expanded(
           child: jobs.isEmpty && !(isEmployer && archived.isNotEmpty)
@@ -313,17 +313,14 @@ class JobBoardPage extends ConsumerWidget {
     );
   }
 
-  /// 정렬 줄 오른쪽 끝의 현황 진입 버튼 — 워커는 `내 일감 현황`(JobSeekingHistoryPage),
-  /// 업체는 `내 구인 현황`(EmployerJobStatusPage) 별도 전체 화면으로 이동합니다.
-  /// 팀 화면의 `팀 현황` 버튼과 같은 아이콘·버튼 패턴입니다 (2026-12-19 확정).
-  Widget _statusEntryButton(BuildContext context, {required bool isWorker}) {
+  /// 정렬 줄 오른쪽 끝의 **업체** 현황 진입 버튼 — `내 구인 현황` 별도 전체 화면.
+  ///
+  /// 워커(일감) 게시판에는 이 버튼을 두지 않습니다 (2026-12-19 확정) —
+  /// 워커의 개인·팀 현황은 `개인`·`팀` 탭 안의 `구인구직` 버튼에서 봅니다.
+  Widget _employerStatusButton(BuildContext context) {
     return TextButton.icon(
-      key: Key(
-        isWorker ? 'job-board-my-status' : 'job-board-employer-status',
-      ),
-      onPressed: () => context.push(
-        isWorker ? '/jobs/my-applications' : '/employer/job-status',
-      ),
+      key: const Key('job-board-employer-status'),
+      onPressed: () => context.push('/employer/job-status'),
       style: TextButton.styleFrom(
         minimumSize: const Size(0, AppSpacing.xl),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
@@ -331,12 +328,12 @@ class JobBoardPage extends ConsumerWidget {
         foregroundColor: AppColors.gold,
       ),
       icon: const Icon(Icons.assignment_outlined, size: AppSpacing.iconSm),
-      label: Text(
-        isWorker ? '내 일감 현황' : '내 구인 현황',
+      label: const Text(
+        '내 구인 현황',
         maxLines: 1,
         softWrap: false,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.w700),
+        style: TextStyle(fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -352,8 +349,9 @@ class JobBoardPage extends ConsumerWidget {
     required bool isWorker,
     required bool hasFilter,
   }) {
-    void resetFilter() =>
-        ref.read(jobBoardFilterProvider.notifier).update(const JobBoardFilter());
+    void resetFilter() => ref
+        .read(jobBoardFilterProvider.notifier)
+        .update(const JobBoardFilter());
 
     if (hasFilter) {
       return OkEmptyState(
@@ -370,7 +368,7 @@ class JobBoardPage extends ConsumerWidget {
         message: '지금은 올라온 일감이 없습니다.',
         hint:
             '업체가 구인글을 올리면 여기에 보입니다.\n'
-            '내 지원 현황은 상단 줄에서 언제든 볼 수 있습니다.',
+            '내 지원 현황은 [개인] 탭의 구인구직에서 언제든 볼 수 있습니다.',
         icon: Icons.work_outline_rounded,
       );
     }
@@ -458,10 +456,9 @@ class _ReportDialogState extends State<_ReportDialog> {
           child: const Text('취소'),
         ),
         TextButton(
-          onPressed: () => Navigator.of(context).pop((
-            reason: _reason,
-            detail: _detailController.text.trim(),
-          )),
+          onPressed: () => Navigator.of(
+            context,
+          ).pop((reason: _reason, detail: _detailController.text.trim())),
           child: const Text('신고 접수'),
         ),
       ],
@@ -472,11 +469,7 @@ class _ReportDialogState extends State<_ReportDialog> {
 /// 정렬 — 기본은 최신순, 근무 시작일 가까운 순은 옵션 (스펙 1.1, v1.12.0)
 /// 오른쪽 끝에는 현황 별도 페이지로 가는 진입 버튼([trailing])이 붙습니다.
 class _SortBar extends StatelessWidget {
-  const _SortBar({
-    required this.order,
-    required this.onChanged,
-    this.trailing,
-  });
+  const _SortBar({required this.order, required this.onChanged, this.trailing});
 
   final JobSortOrder order;
   final ValueChanged<JobSortOrder> onChanged;
@@ -572,7 +565,10 @@ class _WelcomeLine extends StatelessWidget {
 /// 마감·지난 공고 — 업체 구인 탭 맨 아래. 접어 두었다가 펼쳐 봅니다.
 /// (날짜가 지난 공고가 활성 목록에 섞이지 않게 하되, 이력은 남깁니다 — 검수 10)
 class _ArchivedJobsSection extends StatelessWidget {
-  const _ArchivedJobsSection({required this.jobs, required this.onOpenApplicants});
+  const _ArchivedJobsSection({
+    required this.jobs,
+    required this.onOpenApplicants,
+  });
 
   final List<JobPostingMock> jobs;
   final ValueChanged<JobPostingMock> onOpenApplicants;

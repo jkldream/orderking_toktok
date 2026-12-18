@@ -48,9 +48,9 @@ void main() {
   }
 
   Finder navLabel(String label) => find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text(label),
-      );
+    of: find.byType(NavigationBar),
+    matching: find.text(label),
+  );
 
   Future<void> switchMode(WidgetTester tester, String label) async {
     await tester.tap(
@@ -224,8 +224,10 @@ void main() {
       // 늦게 누른 사람 — '이미 체결된 건입니다'.
       expect(notifier.acceptOffer('app-2'), OfferAcceptOutcome.alreadyFilled);
       expect(notifier.byId('app-2')!.status, ApplicationStatus.expired);
-      expect(notifier.byId('app-2')!.expireReason,
-          ApplicationExpireReason.alreadyFilled);
+      expect(
+        notifier.byId('app-2')!.expireReason,
+        ApplicationExpireReason.alreadyFilled,
+      );
 
       // 이 공고의 계약은 한 건뿐 — 늦게 누른 사람에게는 계약·배치가 없습니다.
       expect(
@@ -315,10 +317,7 @@ void main() {
 
       await tester.tap(find.byType(Checkbox).last);
       await tester.pumpAndSettle();
-      expect(
-        find.text('모집 1명인데 2명에게 보냅니다 · 먼저 수락한 사람만 확정됩니다'),
-        findsOneWidget,
-      );
+      expect(find.text('모집 1명인데 2명에게 보냅니다 · 먼저 수락한 사람만 확정됩니다'), findsOneWidget);
 
       await tester.tap(find.text('선택한 2명에게 체결 제안'));
       await tester.pumpAndSettle();
@@ -330,16 +329,15 @@ void main() {
       await tester.tap(find.text('제안 보내기'));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('2명에게 체결 제안을 보냈습니다 · 먼저 수락한 사람이 확정됩니다'),
-        findsOneWidget,
-      );
+      expect(find.text('2명에게 체결 제안을 보냈습니다 · 먼저 수락한 사람이 확정됩니다'), findsOneWidget);
       expect(find.text('제안 보냄'), findsNWidgets(2));
       expect(find.text('제안 보냄 · 답을 기다리는 중'), findsNWidgets(2));
       // 보낸 뒤에는 선택 모드가 닫힙니다.
       expect(find.byType(Checkbox), findsNothing);
       expect(
-        container.read(applicationsProvider.notifier).offeredCountForJob('job-4'),
+        container
+            .read(applicationsProvider.notifier)
+            .offeredCountForJob('job-4'),
         2,
       );
     });
@@ -358,7 +356,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('제안 보냄'), findsOneWidget);
       expect(
-        container.read(applicationsProvider.notifier).offeredCountForJob('job-4'),
+        container
+            .read(applicationsProvider.notifier)
+            .offeredCountForJob('job-4'),
         1,
       );
     });
@@ -389,8 +389,10 @@ void main() {
         find.widgetWithText(OutlinedButton, '거절'),
       );
       expect(reject.onPressed, isNotNull);
-      expect(container.read(applicationsProvider.notifier).seatsLeftForJob('job-1'),
-          0);
+      expect(
+        container.read(applicationsProvider.notifier).seatsLeftForJob('job-1'),
+        0,
+      );
     });
   });
 
@@ -408,11 +410,11 @@ void main() {
       await tester.tap(find.byTooltip('뒤로'));
       await tester.pumpAndSettle();
       await switchMode(tester, '워커');
-      await tester.tap(navLabel('일감'));
+      await tester.tap(navLabel('개인'));
       await tester.pumpAndSettle();
 
-      // 내 일감 현황은 일감 게시판 정렬 줄 오른쪽 버튼으로 여는 별도 화면 (2026-12-19 확정).
-      await tester.tap(find.byKey(const Key('job-board-my-status')));
+      // 개인 구인구직은 `개인` 탭 제목 줄 오른쪽 `구인구직` 버튼으로 여는 별도 화면 (2026-12-19 확정).
+      await tester.tap(find.byKey(const Key('personal-jobseeking-button')));
       await tester.pumpAndSettle();
       // 방금 보낸 제안 + 목업의 살아 있는 제안 한 건 — 받은 제안 줄이 먼저.
       expect(find.text('체결하기'), findsNWidgets(2));
@@ -440,9 +442,9 @@ void main() {
     testWidgets('제안 거절 — 확인 시트 한 번, 상태가 거절로', (tester) async {
       final container = await pumpApp(tester);
       await switchMode(tester, '워커');
-      await tester.tap(navLabel('일감'));
+      await tester.tap(navLabel('개인'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('job-board-my-status')));
+      await tester.tap(find.byKey(const Key('personal-jobseeking-button')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.widgetWithText(OutlinedButton, '거절').first);
@@ -462,7 +464,9 @@ void main() {
     testWidgets('체결 요청 알림을 누르면 내 지원 현황의 그 카드로 간다', (tester) async {
       final container = await pumpApp(tester);
       // 업체가 제안을 보낸 상태 — 알림은 emit으로 남습니다.
-      container.read(applicationsProvider.notifier).sendOffers('job-3', ['app-3']);
+      container.read(applicationsProvider.notifier).sendOffers('job-3', [
+        'app-3',
+      ]);
       await tester.pumpAndSettle();
 
       // '체결 요청'은 **기술자 알림**이라 기술자 모드 알림함에서 엽니다 (알림 분리).
@@ -478,7 +482,7 @@ void main() {
       await tester.tap(find.text('체결 요청 · 분당 아파트 도배').first);
       await tester.pumpAndSettle();
 
-      expect(find.text('내 일감 현황'), findsWidgets);
+      expect(find.text('개인 구인구직'), findsWidgets);
       expect(find.text('체결 요청'), findsNWidgets(2)); // 강조 배지 두 장
       expect(find.text('체결하기'), findsNWidgets(2));
 
@@ -509,12 +513,12 @@ void main() {
       await tester.tap(find.byTooltip('뒤로'));
       await tester.pumpAndSettle();
       await switchMode(tester, '워커');
-      await tester.tap(navLabel('일감'));
+      await tester.tap(navLabel('개인'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('job-board-my-status')));
+      await tester.tap(find.byKey(const Key('personal-jobseeking-button')));
       await tester.pumpAndSettle();
       expect(find.text('체결하기'), findsWidgets);
-      expect(tester.takeException(), isNull, reason: '내 일감 현황');
+      expect(tester.takeException(), isNull, reason: '개인 구인구직');
     });
   });
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
@@ -94,8 +95,7 @@ class WorkerDashboardPage extends ConsumerWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(switch (outcome) {
-          UnpaidClaimOutcome.claimed =>
-            '이의를 접수했습니다 · 업체 알림 · 3일 유예가 시작됩니다',
+          UnpaidClaimOutcome.claimed => '이의를 접수했습니다 · 업체 알림 · 3일 유예가 시작됩니다',
           UnpaidClaimOutcome.notDue => '아직 지급 기한이 지나지 않았습니다.',
           UnpaidClaimOutcome.alreadyClaimed => '이미 이의를 제기한 건입니다.',
           UnpaidClaimOutcome.resolvedClaim => '이미 입금 확인이 끝난 건입니다.',
@@ -158,9 +158,41 @@ class WorkerDashboardPage extends ConsumerWidget {
                 ),
               ),
               const Spacer(),
-              Text(
-                '${month.year}년 ${month.month}월',
-                style: textTheme.bodySmall,
+              // `구인구직` — 개인으로 지원·체결·입금대기·완료한 건만 보는 별도 화면
+              // (2026-12-19 확정, 똑 탭 제목 줄 오른쪽 끝 — 팀 탭의 같은 버튼과 통일).
+              TextButton.icon(
+                key: const Key('personal-jobseeking-button'),
+                onPressed: () =>
+                    context.push('/jobs/my-applications?scope=personal'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, AppSpacing.xl),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  foregroundColor: AppColors.gold,
+                ),
+                icon: const Icon(
+                  Icons.assignment_outlined,
+                  size: AppSpacing.iconSm,
+                ),
+                label: const Text(
+                  '구인구직',
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Flexible(
+                child: Text(
+                  '${month.year}년 ${month.month}월',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: textTheme.bodySmall,
+                ),
               ),
             ],
           ),
@@ -459,7 +491,9 @@ class _Legend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final style = textTheme.labelSmall!.copyWith(color: AppColors.textSecondary);
+    final style = textTheme.labelSmall!.copyWith(
+      color: AppColors.textSecondary,
+    );
 
     Widget item(IconData icon, Color color, String label) => Row(
       mainAxisSize: MainAxisSize.min,
@@ -499,8 +533,7 @@ class _Legend extends StatelessWidget {
           key: const Key('worker-legend-overlap'),
           width: AppSpacing.n14 + AppSpacing.xxs,
           height:
-              MonthCalendarMetrics.barHeight * 2 +
-              MonthCalendarMetrics.barGap,
+              MonthCalendarMetrics.barHeight * 2 + MonthCalendarMetrics.barGap,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.stretch,
