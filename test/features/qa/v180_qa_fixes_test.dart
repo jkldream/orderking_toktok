@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:order_king/app.dart';
+import 'package:order_king/shared/widgets/app_header.dart';
 import 'package:order_king/core/persistence/ok_local_store.dart';
 import 'dart:convert';
 
@@ -153,6 +155,33 @@ void main() {
         (s) => s.contractId == locked.first.id,
       );
       expect(shift.locked, isTrue);
+    });
+
+    testWidgets('기술자 내 일감에도 최종 확정 · 수정 잠금 배지가 보인다', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'ok_start_passed': true,
+        'ok_first_run_guide_seen': true,
+      });
+      await tester.binding.setSurfaceSize(const Size(420, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(const ProviderScope(child: OrderKingApp()));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ModeSwitcher),
+          matching: find.text('기술자'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(NavigationBar), matching: find.text('일감')),
+      );
+      await tester.pumpAndSettle();
+      // 완료 단계(입금 확인이 끝나 잠긴 계약)로 이동
+      await tester.tap(find.byKey(const ValueKey<String>('worker-stage-done')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('최종 확정 · 수정 잠금'), findsWidgets);
     });
 
     testWidgets('업체 체결 리스트·체킹 표에 최종 확정 · 수정 잠금이 보인다', (tester) async {
