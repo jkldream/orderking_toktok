@@ -41,9 +41,7 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
-  late final PageController _controller = PageController(
-    initialPage: ref.read(navIndexProvider),
-  );
+  late final PageController _controller;
 
   /// 모드 전환 중에는 탭 애니메이션 대신 그 자리로 곧장 옮깁니다.
   bool _snapInsteadOfAnimate = false;
@@ -61,11 +59,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   void initState() {
     super.initState();
-    _applyLink(widget.link);
-    // 스펙 1.4: 한쪽만 확인하고 상대가 3일 무응답이면 자동 확정입니다.
-    // 앱을 열 때 한 번 돌려, 기한이 지난 계약을 확정으로 넘깁니다(없으면 아무 일 없음).
+    // 스펙 1.1 (v1.9.0): 앱을 열면 스케줄·대시보드가 아니라 **구인구직 게시판**이
+    // 먼저 보입니다. 업체는 구인(1), 기술자는 일감(0) — [defaultHomeTabFor].
+    final AppMode mode = widget.link?.mode ?? ref.read(modeProvider);
+    final int initialTab =
+        (widget.link?.tab ?? defaultHomeTabFor(mode));
+    _controller = PageController(initialPage: initialTab);
+    // 첫 프레임 뒤에 주소·탭 상태를 맞춥니다 (빌드 중 프로바이더 변경 금지).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _applyLink(widget.link);
+      // 스펙 1.4: 한쪽만 확인하고 상대가 3일 무응답이면 자동 확정입니다.
+      // 앱을 열 때 한 번 돌려, 기한이 지난 계약을 확정으로 넘깁니다(없으면 아무 일 없음).
       ref.read(contractsProvider.notifier).autoConfirmDue();
       // 팀 정산도 같은 3일 규칙입니다(스펙 3.3).
       ref.read(teamSettlementProvider.notifier).autoConfirmDue();
@@ -118,21 +123,20 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   /// 주소 → 상태. (북마크·공유 링크·뒤로 가기로 들어왔을 때)
   ///
-  /// 모드가 바뀌면 그 모드의 첫 탭이 규칙이지만, 주소에 탭이 적혀 있으면
-  /// 그 탭을 그대로 존중합니다.
+  /// 주소에 탭이 적혀 있으면 그 탭을 그대로 존중합니다. 없으면 **게시판**
+  /// ([defaultHomeTabFor]) — 앱을 열었을 때의 첫 화면입니다 (스펙 1.1).
   void _applyLink(HomeLink? link) {
-    if (link == null) return;
     _applyingLink = true;
-    final mode = link.mode;
+    final mode = link?.mode;
     if (mode != null && ref.read(modeProvider) != mode) {
       ref.read(modeProvider.notifier).setMode(mode);
     }
     final menus = homeMenusFor(ref.read(modeProvider));
-    final int tab = link.tab ?? ref.read(navIndexProvider);
+    final int tab = link?.tab ?? defaultHomeTabFor(ref.read(modeProvider));
     final int target = tab.clamp(0, menus.length - 1);
     // 주소에서 온 값(mode·tab이 적힌 주소)은 그대로 '이미 적힌 주소'로 기억합니다.
     // (되쓰기 방지. 주소에 아무것도 없던 첫 진입은 곧바로 적어 둡니다)
-    if (link.mode != null || link.tab != null) {
+    if (link != null && (link.mode != null || link.tab != null)) {
       _lastLocation = HomeLink.locationFor(ref.read(modeProvider), target);
     }
     _snapInsteadOfAnimate = true;
@@ -169,8 +173,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   void _onModeChanged(AppMode previous, AppMode next) {
     final menus = homeMenusFor(next);
     // 주소에 이미 이 모드의 탭이 적혀 있으면 그 탭을 따릅니다(깊은 링크).
+    // 아니면 그 모드의 **첫 화면 = 게시판**으로 갑니다 (스펙 1.1, v1.9.0).
     final linkTab = widget.link?.mode == next ? widget.link?.tab : null;
-    final target = (linkTab ?? 0).clamp(0, menus.length - 1);
+    final target = (linkTab ?? defaultHomeTabFor(next)).clamp(0, menus.length - 1);
 
     _snapInsteadOfAnimate = true;
     ref.read(navIndexProvider.notifier).syncTo(target);

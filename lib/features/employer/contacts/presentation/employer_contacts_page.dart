@@ -9,6 +9,7 @@ import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/contacts/application/directory_providers.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
+import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/nickname_bundle.dart';
@@ -36,6 +37,9 @@ class EmployerContactsPage extends ConsumerStatefulWidget {
 class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
   DirectoryGrade? _gradeFilter;
   String? _tradeFilter;
+
+  /// 팀 / 개인 구분 필터 (스펙 1.8·2.3, v1.9.0) — null이면 전체
+  DirectoryKind? _kindFilter;
 
   /// 전화 버튼 — 열 수 없는 환경(웹·인앱 브라우저)에서도 번호 안내 다이얼로그가
   /// 반드시 뜹니다. (전에는 예외를 삼켜 버튼이 무반응처럼 보였습니다)
@@ -129,9 +133,18 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
     final byTrade = sorted
         .where((c) => _tradeFilter == null || c.tradeCode == _tradeFilter)
         .toList();
-    final list = byTrade
+    // 팀 / 개인 구분 (스펙 1.8·2.3) — 분류별 인원 수는 이 안에서 세어
+    // 전체 = 최우선+예비+제외 가 항상 맞습니다.
+    final byKind = byTrade
+        .where((c) => _kindFilter == null || c.kind == _kindFilter)
+        .toList();
+    final list = byKind
         .where((c) => _gradeFilter == null || c.grade == _gradeFilter)
         .toList();
+    final personalCount = byTrade
+        .where((c) => c.kind == DirectoryKind.personal)
+        .length;
+    final teamCount = byTrade.where((c) => c.isTeam).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -196,8 +209,49 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
             ],
           ),
         ),
+        // 팀 / 개인 구분 (스펙 1.8·2.3, v1.9.0) — 팀은 팀 단위 일정·등급별 인원·정산을 쓰고,
+        // 개인은 개인 단위 제안·금액 계산이라 장부에서 먼저 나눠 봅니다.
+        SizedBox(
+          height: AppSpacing.xxl,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            children: [
+              _filterChip(
+                key: const Key('contact-kind-all'),
+                label: '전체 인맥 ${byTrade.length}',
+                selected: _kindFilter == null,
+                color: AppColors.gold,
+                onTap: () => setState(() => _kindFilter = null),
+              ),
+              _filterChip(
+                key: const Key('contact-kind-personal'),
+                label: '개인 $personalCount',
+                selected: _kindFilter == DirectoryKind.personal,
+                color: AppColors.info,
+                onTap: () => setState(
+                  () => _kindFilter =
+                      _kindFilter == DirectoryKind.personal
+                      ? null
+                      : DirectoryKind.personal,
+                ),
+              ),
+              _filterChip(
+                key: const Key('contact-kind-team'),
+                label: '팀 $teamCount',
+                selected: _kindFilter == DirectoryKind.team,
+                color: AppColors.gold,
+                onTap: () => setState(
+                  () => _kindFilter = _kindFilter == DirectoryKind.team
+                      ? null
+                      : DirectoryKind.team,
+                ),
+              ),
+            ],
+          ),
+        ),
         // 분류 칩 — 최우선 · 예비 · 제외 (A/B/C 표시는 없앴습니다, 검수 32)
-        // 인원 수는 **지금 걸린 공종 필터 안에서** 세어 전체 = 세 분류 합이 맞습니다 (검수 33)
+        // 인원 수는 **지금 걸린 공종·팀/개인 필터 안에서** 세어 전체 = 세 분류 합이 맞습니다 (검수 33)
         SizedBox(
           height: AppSpacing.xxl,
           child: ListView(
@@ -206,7 +260,7 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
             children: [
               _filterChip(
                 key: const Key('contact-filter-all'),
-                label: '전체 ${byTrade.length}',
+                label: '전체 ${byKind.length}',
                 selected: _gradeFilter == null,
                 color: AppColors.gold,
                 onTap: () => setState(() => _gradeFilter = null),
@@ -216,7 +270,7 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                   key: Key('contact-filter-${grade.code}'),
                   label:
                       '${grade.label} '
-                      '${byTrade.where((c) => c.grade == grade).length}',
+                      '${byKind.where((c) => c.grade == grade).length}',
                   selected: _gradeFilter == grade,
                   color: _gradeColor(grade),
                   onTap: () => setState(
@@ -230,21 +284,34 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
         Expanded(
           child: list.isEmpty
               ? OkEmptyState(
-                  message: _gradeFilter == null && _tradeFilter == null
+                  message:
+                      _gradeFilter == null &&
+                          _tradeFilter == null &&
+                          _kindFilter == null
                       ? '저장된 인맥이 없습니다.'
                       : '조건에 맞는 인맥이 없습니다.',
-                  hint: _gradeFilter == null && _tradeFilter == null
+                  hint:
+                      _gradeFilter == null &&
+                          _tradeFilter == null &&
+                          _kindFilter == null
                       ? '인맥은 함께 일한 사람이 쌓입니다.\n함께 일한 사람을 등급·메모와 함께 저장해 두세요.'
                       : '필터를 바꿔 보세요.',
                   icon: Icons.people_outline_rounded,
-                  actionLabel: _gradeFilter == null && _tradeFilter == null
+                  actionLabel:
+                      _gradeFilter == null &&
+                          _tradeFilter == null &&
+                          _kindFilter == null
                       ? null
                       : '전체 보기',
-                  onAction: _gradeFilter == null && _tradeFilter == null
+                  onAction:
+                      _gradeFilter == null &&
+                          _tradeFilter == null &&
+                          _kindFilter == null
                       ? null
                       : () => setState(() {
                           _gradeFilter = null;
                           _tradeFilter = null;
+                          _kindFilter = null;
                         }),
                 )
               : ListView.separated(
@@ -374,6 +441,35 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                               ),
                             ),
                             const SizedBox(width: AppSpacing.xxs),
+                            // 팀 / 개인 구분 표시 (스펙 2.3, v1.9.0)
+                            Container(
+                              key: Key('contact-kind-badge-${c.workerId}'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.n7,
+                                vertical: AppSpacing.hairline,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.isTeam
+                                    ? AppColors.goldSoft
+                                    : AppColors.chipBackground,
+                                borderRadius: AppRadii.borderPill,
+                                border: Border.all(
+                                  color: c.isTeam
+                                      ? AppColors.gold
+                                      : Colors.transparent,
+                                ),
+                              ),
+                              child: Text(
+                                c.kind.label,
+                                style: textTheme.labelSmall!.copyWith(
+                                  color: c.isTeam
+                                      ? AppColors.gold
+                                      : AppColors.textSecondary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xxs),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: AppSpacing.n7,
@@ -395,8 +491,11 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                         ),
                         const SizedBox(height: AppSpacing.n3),
                         Text(
-                          '공종 ${c.tradeCode} · ${c.techTier} · '
-                          '${c.lastWorked == null ? '함께 일한 기록 없음' : '$days일 전 함께 일함'}',
+                          c.isTeam
+                              ? '공종 ${c.tradeCode} · 팀장 ${c.nickname} · '
+                                '${c.teamMixLabel.isEmpty ? '구성 미정' : c.teamMixLabel}'
+                              : '공종 ${c.tradeCode} · ${c.techTier} · '
+                                '${c.lastWorked == null ? '함께 일한 기록 없음' : '$days일 전 함께 일함'}',
                           style: textTheme.bodySmall,
                         ),
                         if (c.memo.isNotEmpty) ...[
@@ -599,14 +698,18 @@ class _ContactDetailSheetState extends ConsumerState<_ContactDetailSheet> {
             ),
             const SizedBox(height: AppSpacing.xxs),
             Text(
-              '공종 ${contact.tradeCode} · ${contact.techTier} · '
-              '체결 ${contact.contractCount}건 · 취소 ${contact.cancelCount}건 · '
-              '재고용 ${contact.rehireCount}건',
+              contact.isTeam
+                  ? '팀 · 공종 ${contact.tradeCode} · 팀장 ${contact.nickname} · '
+                    '${contact.teamMixLabel.isEmpty ? '구성 미정' : contact.teamMixLabel}'
+                  : '공종 ${contact.tradeCode} · ${contact.techTier} · '
+                    '체결 ${contact.contractCount}건 · 취소 ${contact.cancelCount}건 · '
+                    '재고용 ${contact.rehireCount}건',
+              key: const Key('contact-detail-summary'),
               style: textTheme.bodySmall,
             ),
             const SizedBox(height: AppSpacing.md),
 
-            // 등급(분류) 변경 — 최우선 A · 예비 B · 제외 C
+            // 등급(분류) 변경 — 최우선 · 예비 · 제외 (한글 표기만, A/B/C 글자 없음)
             Text('분류 (나만 보는 비공개 장부)', style: textTheme.titleSmall),
             const SizedBox(height: AppSpacing.xxs),
             Wrap(
@@ -898,9 +1001,26 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
     final companyName = company.companyName.trim().isEmpty
         ? Mocks.myProfile.companyName
         : company.companyName.trim();
+    // 인맥 다이렉트로 새 현장을 만들면 **월 스케줄에 현장·공종이 자동 등록**됩니다
+    // (스펙 0.4·1.8, v1.9.0). 어느 입구로 시작해도 같은 월 스케줄 장부로 모입니다.
+    final siteId = ref
+        .read(employerSitesProvider.notifier)
+        .ensureSiteFromJob(
+          siteName: siteName,
+          trade: contact.tradeCode,
+          startDate: _start,
+          endDate: _end,
+          senior: level == SkillLevel.senior ? 1 : 0,
+          mid: level == SkillLevel.mid ? 1 : 0,
+          junior: level == SkillLevel.junior ? 1 : 0,
+          seniorWageWon: level == SkillLevel.senior ? wage : 250000,
+          midWageWon: level == SkillLevel.mid ? wage : 200000,
+          juniorWageWon: level == SkillLevel.junior ? wage : 150000,
+        );
     final job = JobPostingMock(
       id: 'job-private-${now.microsecondsSinceEpoch}',
       siteName: siteName,
+      siteId: siteId,
       tradeName: contact.tradeCode,
       region: company.region.trim().isEmpty
           ? Mocks.myProfile.region
@@ -937,6 +1057,8 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
         statsMonth: Mocks.myEmployerBundle.statsMonth,
       ),
       isPrivate: true,
+      // 비공개 공고는 인맥 다이렉트(`NETWORK`) 입구에서만 (스펙 1.1, v1.9.0)
+      entryPath: JobEntryPath.network,
       round: 1,
     );
 
@@ -1012,7 +1134,8 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
             const SizedBox(height: AppSpacing.xxs),
             Text(
               '공종 ${contact.tradeCode} · ${contact.techTier} · '
-              '${contact.grade.label} ${contact.grade.code}',
+              '${contact.grade.label}'
+              '${contact.isTeam ? ' · 팀 ${contact.teamMixLabel}' : ''}',
               style: textTheme.bodySmall,
             ),
             const SizedBox(height: AppSpacing.sm),

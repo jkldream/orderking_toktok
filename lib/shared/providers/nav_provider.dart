@@ -89,6 +89,13 @@ const workerMenus = <HomeMenu>[
 List<HomeMenu> homeMenusFor(AppMode mode) =>
     mode == AppMode.worker ? workerMenus : employerMenus;
 
+/// 앱을 열었을 때 먼저 보여 줄 탭 — **구인구직 게시판** (스펙 1.1 첫 화면, v1.9.0).
+///
+/// - 기술자: 일감(0) — 그 자체가 게시판입니다.
+/// - 업체: 구인(1) — 탭 순서는 스케줄·구인·인맥·My 그대로이고, 들어오는 자리만
+///   게시판입니다. 모드를 바꿀 때도 같은 자리(게시판)로 갑니다.
+int defaultHomeTabFor(AppMode mode) => mode == AppMode.worker ? 0 : 1;
+
 /// 지금 보고 있는 메뉴 번호. 메뉴 목록은 모드에 따라 달라지므로
 /// 범위를 넘는지 확인하는 일은 화면([homeMenusFor]를 아는 쪽)이 맡습니다.
 final navIndexProvider = StateNotifierProvider<NavIndexNotifier, int>((ref) {

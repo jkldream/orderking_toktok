@@ -60,7 +60,18 @@ void main() {
       hasLength(4),
     );
 
-    // 첫 메뉴는 스케줄(업체 달력) — ‹ › 월 이동 버튼
+    // 스펙 1.1 (v1.9.0) — 앱을 열면 스케줄이 아니라 **구인구직 게시판**이 먼저 보입니다.
+    // 업체 모드에서는 구인(1)이 첫 화면입니다.
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
+    expect(find.textContaining('구인공고'), findsWidgets);
+    expect(find.text('구인공고 추가'), findsOneWidget);
+
+    // 스케줄 탭으로 옮기면 업체 달력 — ‹ › 월 이동 버튼
+    await tester.tap(navLabel('스케줄'));
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.chevron_left), findsOneWidget);
     expect(find.byIcon(Icons.chevron_right), findsOneWidget);
   });
@@ -168,7 +179,7 @@ void main() {
     expect(find.textContaining('구인공고'), findsWidgets);
     expect(find.text('이번 달 수입'), findsNothing);
 
-    // 기술자 My(다섯 번째)에서 업체로 — 첫 탭 '스케줄'.
+    // 기술자 My(다섯 번째)에서 업체로 — 첫 화면은 구인 게시판(업체 모드 구인 탭 1).
     await tester.tap(navLabel('My'));
     await tester.pumpAndSettle();
     expect(find.text('안심 서류'), findsOneWidget);
@@ -176,10 +187,9 @@ void main() {
     await switchMode(tester, '업체');
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      0,
+      1,
     );
-    // 업체 스케줄 = 월 달력
-    expect(find.byIcon(Icons.chevron_left), findsOneWidget);
+    expect(find.textContaining('구인공고'), findsWidgets);
     expect(find.text('세무 내보내기'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -187,7 +197,9 @@ void main() {
   testWidgets('달력 위를 가로로 밀면 다음 메뉴로 넘어간다', (tester) async {
     await pumpApp(tester);
 
-    // 달력(현장 막대) 위에서 가로로 밉니다 — 모드 첫 탭이 스케줄이므로 그 화면에서 검사합니다.
+    // 첫 화면은 게시판(구인)이므로, 달력이 있는 스케줄(0) 탭으로 먼저 옮깁니다.
+    await tester.tap(navLabel('스케줄'));
+    await tester.pumpAndSettle();
     await tester.drag(
       find.byType(EmployerMonthCalendar),
       const Offset(-600, 0),

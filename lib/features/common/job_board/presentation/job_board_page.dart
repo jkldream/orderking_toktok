@@ -59,20 +59,30 @@ class JobBoardPage extends ConsumerWidget {
 
     // **지원 전 확인 단계** — 현장·기간·일당·등급을 보여 주고 한 번 더 받습니다.
     // (2026-12-18 구름이 기술자 2차 검수 1: 확인 없이 바로 처리되던 경로)
-    final confirmed = await showWorkerApplyConfirmSheet(
+    // 이 시트에서 팀장은 희망 구성과 다른 **제안 등급 구성**과 메모를 적을 수 있습니다 (스펙 1.2).
+    final proposal = await showWorkerApplyConfirmSheet(
       context,
       job: job,
       techTier: tier.trim().isNotEmpty
           ? tier.trim()
           : (profile.isApplyReady ? job.skillLevel.label : tier),
     );
-    if (!confirmed || !context.mounted) return;
+    if (proposal == null || !context.mounted) return;
 
     final outcome = ref
         .read(applicationsProvider.notifier)
-        .apply(job, phone: phone, techTier: tier);
+        .apply(
+          job,
+          phone: phone,
+          techTier: tier,
+          proposedGradeMix: proposal.proposedGradeMix,
+          proposalMemo: proposal.proposalMemo,
+        );
     final message = switch (outcome) {
-      ApplyOutcome.applied => '지원했습니다 · 내 일감 현황에 바로 올라갑니다',
+      ApplyOutcome.applied =>
+        proposal.hasProposal
+            ? '지원했습니다 · 제안 등급 구성으로 지원했습니다'
+            : '지원했습니다 · 내 일감 현황에 바로 올라갑니다',
       ApplyOutcome.alreadyApplied => '이미 지원한 공고입니다',
       ApplyOutcome.full => '정원이 차서 지원할 수 없습니다',
       ApplyOutcome.closed => '근무일이 지나 모집이 끝난 공고입니다',
@@ -193,7 +203,9 @@ class JobBoardPage extends ConsumerWidget {
           ),
         // 기술자 — 내 일감 현황 4단계 (페이지 이동 없이 바로) (스펙 3.1)
         if (canApply) const WorkerJobStatusPanel(),
-        if (canApply) const _WorkerWelcomeLine(),
+        // 유입 명분 (스펙 0.1, v1.9.0): 회원가입 무료 · 구인구직 글 등록 무료.
+        // 업체·기술자 양쪽 모두 첫 화면(게시판)에서 무료·무장벽을 먼저 봅니다.
+        if (!readOnly) _WelcomeLine(isWorker: isWorker),
         if (!readOnly)
           OkFilterBar(
             filter: filter,
@@ -567,9 +579,13 @@ class _SortBar extends StatelessWidget {
   }
 }
 
-/// 기술자 일감 — 가입·구경은 자유, 지원할 때만 필요한 것을 확인한다는 한 줄 (스펙 0.3)
-class _WorkerWelcomeLine extends StatelessWidget {
-  const _WorkerWelcomeLine();
+/// 첫 화면(게시판) 맨 위 — **무료·무장벽 유입 명분** 한 줄 (스펙 0.1, v1.9.0).
+///
+/// "기술자의 정직한 땀방울엔 손대지 않습니다. 마음껏 구인·구직하세요. 무료입니다."
+class _WelcomeLine extends StatelessWidget {
+  const _WelcomeLine({required this.isWorker});
+
+  final bool isWorker;
 
   @override
   Widget build(BuildContext context) {
@@ -581,23 +597,37 @@ class _WorkerWelcomeLine extends StatelessWidget {
         AppSpacing.md,
         AppSpacing.xxs,
       ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.info_outline_rounded,
-            size: AppSpacing.iconSm,
-            color: AppColors.textTertiary,
-          ),
-          const SizedBox(width: AppSpacing.xxs),
-          Expanded(
-            child: Text(
-              '가입은 자유 · 지원할 때 전화번호·공종·등급만 확인합니다',
-              style: textTheme.labelSmall!.copyWith(
-                color: AppColors.textTertiary,
+      child: Container(
+        key: const Key('job-board-free-line'),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: AppSpacing.xxs,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.goldSoft,
+          borderRadius: AppRadii.borderSm,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.campaign_outlined,
+              size: AppSpacing.iconSm,
+              color: AppColors.gold,
+            ),
+            const SizedBox(width: AppSpacing.xxs),
+            Expanded(
+              child: Text(
+                isWorker
+                    ? '회원가입 무료 · 지원 무료 · 수수료 0% — 가입은 자유, 지원할 때 전화번호·공종·등급만 확인합니다'
+                    : '회원가입 무료 · 구인글 등록 무료 · 수수료 0% — 지금 바로 공고를 올려 보세요',
+                style: textTheme.labelSmall!.copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

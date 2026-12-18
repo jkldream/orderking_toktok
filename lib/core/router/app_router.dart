@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:order_king/core/router/home_link.dart';
 import 'package:order_king/features/admin/presentation/admin_employer_view_page.dart';
 import 'package:order_king/features/admin/presentation/admin_page.dart';
+import 'package:order_king/features/common/applications/presentation/contract_document_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/site_dispatch_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/site_process_schedule_page.dart';
 import 'package:order_king/features/employer/company/presentation/company_info_page.dart';
@@ -17,6 +18,7 @@ import 'package:order_king/features/settings/presentation/settings_page.dart';
 import 'package:order_king/features/start/presentation/start_gate.dart';
 import 'package:order_king/features/worker/jobs/presentation/job_seeking_history_page.dart';
 import 'package:order_king/features/worker/profile/presentation/worker_profile_page.dart';
+import 'package:order_king/features/worker/team/presentation/team_dispatch_page.dart';
 import 'package:order_king/shared/widgets/home_shell.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -80,6 +82,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/admin/employer/:employerId',
         builder: (context, state) => AdminEmployerViewPage(
           employerId: state.pathParameters['employerId']!,
+        ),
+      ),
+      // 계약 확정 문서 한 장 — 일당 / 도급(총 품수) / 도급(총 금액) / 현장 방문 견적 확정
+      // 양쪽 확인 시각이 찍히고 둘 다 확인하면 잠깁니다 (스펙 1.2, v1.10.0).
+      GoRoute(
+        path: '/contract/:contractId',
+        builder: (context, state) => ContractDocumentPage(
+          contractId: state.pathParameters['contractId']!,
+        ),
+      ),
+      // 팀원 배치 — 공사 기간 날짜 막대 아래 팀원 1탭=투입, 재탭=제거 토글 (스펙 3.3, v1.10.0)
+      GoRoute(
+        path: '/team/dispatch/:contractId',
+        builder: (context, state) => TeamDispatchPage(
+          contractId: state.pathParameters['contractId']!,
         ),
       ),
       GoRoute(

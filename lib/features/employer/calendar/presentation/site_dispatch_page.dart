@@ -918,6 +918,15 @@ class _PlacementRow extends ConsumerWidget {
                     child: const Text('계약 기간'),
                   ),
                 ),
+                const SizedBox(width: AppSpacing.xxs),
+                // 계약 확정 문서 한 장 — 일당/도급/견적 확정, 양쪽 확인·잠금 (스펙 1.2)
+                Expanded(
+                  child: TextButton(
+                    key: Key('contract-doc-${contract.id}'),
+                    onPressed: () => context.push('/contract/${contract.id}'),
+                    child: const Text('계약 문서'),
+                  ),
+                ),
               ],
             ),
           ),

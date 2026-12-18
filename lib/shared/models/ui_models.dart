@@ -245,6 +245,25 @@ enum SitePhase {
   final String label;
 }
 
+/// 공고가 들어온 입구 — 어느 입구로 시작해도 같은 현장·공종 장부로 모입니다
+/// (스펙 0.4·1.1, v1.9.0 / DB `job_posts.entry_path`).
+///
+/// - [board] 게시판 `[구인공고 추가]` — **무조건 공개**
+/// - [network] 인맥 다이렉트 `[일 보내기]` — 비공개 공고는 이 입구에서만
+/// - [schedule] 월 달력·인력배치 `[구인공고 올리기]` — 공개
+enum JobEntryPath {
+  board('게시판', 'BOARD'),
+  network('인맥 다이렉트', 'NETWORK'),
+  schedule('월 달력', 'SCHEDULE');
+
+  const JobEntryPath(this.label, this.dbCode);
+
+  final String label;
+
+  /// DB `job_posts.entry_path` 코드값
+  final String dbCode;
+}
+
 /// 공고 상태 — 정원이 차면 자동 마감(`filled`), 근무일이 지나면 마감(`closed`).
 /// (스키마 후보: job_posts.status)
 enum JobPostStatus {
@@ -296,6 +315,7 @@ class JobPostingMock {
     this.isHidden = false,
     this.hiddenAt,
     this.hiddenBy,
+    this.entryPath = JobEntryPath.board,
   });
 
   /// 공고 ID (스키마 후보: job_postings.id)
@@ -373,6 +393,10 @@ class JobPostingMock {
   /// 비공개 공고 — 인맥 바로 제안 시 자동 생성 (스펙 1.1·1.2·1.8)
   final bool isPrivate;
 
+  /// 공고 입구 — 게시판 / 인맥 다이렉트 / 월 달력 (스펙 0.4·1.1, v1.9.0).
+  /// 비공개(`isPrivate`)는 [JobEntryPath.network] 입구에서만 허용됩니다.
+  final JobEntryPath entryPath;
+
   /// 운영자 숨김 — 신고 처리 [공고 내리기] (스펙 2.4.2)
   final bool isHidden;
   final DateTime? hiddenAt;
@@ -434,6 +458,7 @@ class JobPostingMock {
     bool? isHidden,
     DateTime? hiddenAt,
     String? hiddenBy,
+    JobEntryPath? entryPath,
   }) {
     return JobPostingMock(
       id: id ?? this.id,
@@ -474,6 +499,7 @@ class JobPostingMock {
       isHidden: isHidden ?? this.isHidden,
       hiddenAt: hiddenAt ?? this.hiddenAt,
       hiddenBy: hiddenBy ?? this.hiddenBy,
+      entryPath: entryPath ?? this.entryPath,
     );
   }
 
@@ -671,6 +697,9 @@ class JobBoardFilter {
 }
 
 /// 인맥 장부 등급 (스키마 후보: directory_entries.grade A/B/C)
+///
+/// 화면 표기는 한글(최우선·예비·제외)만 씁니다 — A/B/C 글자는 노출하지
+/// 않습니다 (스펙 2.3, 2026-12-18 검수 32). [code]는 내부 코드·키로만 씁니다.
 enum DirectoryGrade {
   ace('최우선', 'A'),
   reserve('예비', 'B'),
@@ -680,6 +709,20 @@ enum DirectoryGrade {
 
   final String label;
   final String code;
+}
+
+/// 인맥 장부의 팀 / 개인 구분 (스펙 1.8·2.3, v1.9.0 / DB `worker_directory.directory_kind`).
+///
+/// - [personal] 개인 기술자 — 개인 단위 제안·금액 계산
+/// - [team] 팀 — 팀장을 `worker_id`로 두고 등급별 인원 구성을 함께 둡니다.
+///   팀 단위 일정·등급별 인원·정산이라 제안 방식과 금액 계산이 다릅니다.
+enum DirectoryKind {
+  personal('개인'),
+  team('팀');
+
+  const DirectoryKind(this.label);
+
+  final String label;
 }
 
 /// 인맥 장부 한 줄 (스키마 후보: directory_entries + users + worker_profiles)
@@ -696,10 +739,27 @@ class DirectoryContactMock {
     this.contractCount = 0,
     this.cancelCount = 0,
     this.rehireCount = 0,
+    this.kind = DirectoryKind.personal,
+    this.teamMix = const <String, int>{},
   });
 
   final String workerId;
   final String nickname;
+
+  /// 팀 / 개인 구분 (스펙 1.8, v1.9.0)
+  final DirectoryKind kind;
+
+  /// 팀 항목일 때의 등급별 인원 구성 — `{'기공': 2, '준공': 1, '초공': 1}`
+  /// (DB `worker_directory.team_snapshot`). 개인이면 비어 있습니다.
+  final Map<String, int> teamMix;
+
+  bool get isTeam => kind == DirectoryKind.team;
+
+  /// 팀 구성을 한 줄로 — '기공 2 · 준공 1 · 초공 1'
+  String get teamMixLabel => teamMix.entries
+      .where((e) => e.value > 0)
+      .map((e) => '${e.key} ${e.value}')
+      .join(' · ');
 
   /// 공종 (스키마 후보: worker_profiles.trade_code)
   final String tradeCode;
@@ -744,6 +804,8 @@ class DirectoryContactMock {
     contractCount: contractCount ?? this.contractCount,
     cancelCount: cancelCount ?? this.cancelCount,
     rehireCount: rehireCount ?? this.rehireCount,
+    kind: kind,
+    teamMix: teamMix,
   );
 
   /// 인맥 카드 · 상세의 닉네임 덩어리 — 기술자 사실 숫자 (체결·취소·재고용)

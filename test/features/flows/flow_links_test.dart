@@ -239,6 +239,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // 스펙 1.1 (v1.9.0): 첫 화면은 게시판 — 업체 스케줄 탭으로 옮깁니다.
+      await tester.tap(navLabel('스케줄'));
+      await tester.pumpAndSettle();
 
       // 업체 스케줄 — 입금대기 현장(봉담)을 펼쳐 [입금 확인 요청]
       await tester.tap(find.descendant(of: find.byType(EmployerSiteCard), matching: find.text('봉담 단독주택 목공')));

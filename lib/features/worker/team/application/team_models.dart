@@ -412,6 +412,7 @@ class TeamAssignment {
     required this.siteColorIndex,
     this.isMercenary = false,
     this.mercenaryName = '',
+    this.isDraft = false,
   });
 
   final String id;
@@ -425,9 +426,13 @@ class TeamAssignment {
   /// 현장 색 순번 (현장별 보기에서 씁니다)
   final int siteColorIndex;
 
-  /// 용병(일반 구인)으로 교체된 날인가
+  /// 용병(일반 구인)으로 교체·투입된 날인가 — 일반 계약과 같은 로직, 구분 표시만
   final bool isMercenary;
   final String mercenaryName;
+
+  /// 임시 저장된 배치인가 — 알림 없음·기술자 달력에 안 깔립니다
+  /// (확정 알림을 눌러야 팀원 달력·팀 정산에 들어갑니다 — 스펙 3.3).
+  final bool isDraft;
 
   DateTime get day => DateTime(date.year, date.month, date.day);
 
@@ -435,6 +440,7 @@ class TeamAssignment {
     String? memberId,
     bool? isMercenary,
     String? mercenaryName,
+    bool? isDraft,
   }) => TeamAssignment(
     id: id,
     jobId: jobId,
@@ -444,6 +450,7 @@ class TeamAssignment {
     siteColorIndex: siteColorIndex,
     isMercenary: isMercenary ?? this.isMercenary,
     mercenaryName: mercenaryName ?? this.mercenaryName,
+    isDraft: isDraft ?? this.isDraft,
   );
 }
 

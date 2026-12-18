@@ -296,6 +296,10 @@ void main() {
     final center = NotificationCenter();
     await pumpApp(tester, center: center);
 
+    // 스펙 1.1 (v1.9.0): 첫 화면은 게시판 — 업체 스케줄 탭으로 옮깁니다.
+    await tester.tap(navLabel('스케줄'));
+    await tester.pumpAndSettle();
+
     // 오늘 목록의 입금대기 현장을 펼치면 '입금 확인 요청' 버튼이 있다.
     await tester.tap(
       find.descendant(

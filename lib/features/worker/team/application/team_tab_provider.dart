@@ -18,3 +18,9 @@ enum TeamTab {
 
 /// 지금 보고 있는 하위 탭. 화면을 떠났다 와도 보던 탭으로 돌아옵니다.
 final teamTabProvider = StateProvider<TeamTab>((ref) => TeamTab.settlement);
+
+/// 팀 화면의 보기 주인 — false = 팀장 화면, true = **팀원 화면** (스펙 3.3 공유 비대칭).
+///
+/// 팀원 화면에서는 팀장 오더 일정을 그대로 보되, 업체에서 받는 단가·총액,
+/// 다른 팀원 단가, 업체 담당자 연락처는 가립니다.
+final teamMemberViewProvider = StateProvider<bool>((ref) => false);

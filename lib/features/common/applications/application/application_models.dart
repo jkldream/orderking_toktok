@@ -83,6 +83,34 @@ enum ContractType {
   final String label;
 }
 
+/// 계약 방식 — 계약 문서 한 장의 첫 칸 (스펙 1.2, v1.10.0 / DB `contracts.contract_method`).
+///
+/// 일당 / 도급(총 품수) / 도급(총 금액) / 현장 방문 견적 확정 네 가지 중 하나입니다.
+/// 견적 방문·견적서 교환은 오프라인에서 하고, 앱에는 최종 확정 문서 한 장만 남깁니다.
+/// 전자서명·파일 첨부는 두지 않습니다.
+enum ContractMethod {
+  daily('일당', 'daily', '일당 × 품수'),
+  lumpPoom('도급(총 품수)', 'lump_poom', '총 품수 기준'),
+  lumpAmount('도급(총 금액)', 'lump_amount', '총 금액 기준'),
+  estimateFixed('현장 방문 견적 확정', 'estimate_fixed', '견적 확정');
+
+  const ContractMethod(this.label, this.dbCode, this.description);
+
+  final String label;
+
+  /// DB `contracts.contract_method` 코드값
+  final String dbCode;
+
+  final String description;
+
+  /// 총 품수 입력이 필요한 방식
+  bool get needsPoom => this == ContractMethod.lumpPoom;
+
+  /// 총 금액 입력이 필요한 방식
+  bool get needsAmount =>
+      this == ContractMethod.lumpAmount || this == ContractMethod.estimateFixed;
+}
+
 /// 계약 하루의 기록 단계 (스펙 1.4 일별 투입 기록 단계, 2026-12-18)
 ///
 /// ① 예정(전 기간 기본 1품) → ② 당일 기록(자정 자동 전환, 정상은 무알림)
@@ -200,6 +228,10 @@ class JobApplication {
     this.gradeCode,
     this.offerOrder,
     this.snapshot,
+    this.proposedGradeMix,
+    this.proposalMemo = '',
+    this.confirmedGradeMix,
+    this.proposalConfirmedAt,
   });
 
   /// 지원 ID (스키마 후보: job_applications.id)
@@ -248,6 +280,33 @@ class JobApplication {
   /// 계속 열어 볼 수 있게 지원 순간에 담아 둡니다 (스펙 3.1).
   final JobConditionSnapshot? snapshot;
 
+  /// **제안 등급 구성** — 팀장이 지원할 때 희망 구성과 다르게 제안한 구성
+  /// `{'기공': 1, '준공': 2, '초공': 0}` (스펙 1.2, v1.10.0 `applications.proposed_grade_mix`).
+  /// 금액 차이 표시는 두지 않습니다.
+  final Map<String, int>? proposedGradeMix;
+
+  /// 제안 메모 — '현재 팀원이 준공 2명이라…' (스펙 1.2 `proposal_memo`)
+  final String proposalMemo;
+
+  /// 업체가 제안 구성을 컨펌한 **확정 등급 구성** (`confirmed_grade_mix`).
+  /// 컨펌되면 이 구성이 계약 확정 구성이 됩니다.
+  final Map<String, int>? confirmedGradeMix;
+  final DateTime? proposalConfirmedAt;
+
+  /// 제안 등급 구성이 희망 구성과 다른가
+  bool get hasProposedMix => proposedGradeMix != null;
+
+  /// 업체 컨펌이 끝난 제안인가
+  bool get proposalConfirmed => confirmedGradeMix != null;
+
+  /// 체결에 쓸 등급 구성 — 컨펌된 제안 → 제안 → 없음
+  Map<String, int>? get effectiveGradeMix =>
+      confirmedGradeMix ?? proposedGradeMix;
+
+  /// 제안 구성이 아직 업체 컨펌을 기다리는가
+  bool get proposalPending =>
+      proposedGradeMix != null && confirmedGradeMix == null;
+
   /// 제안이 아직 답을 기다리는 중인가.
   bool get isOfferPending => status == ApplicationStatus.offered;
 
@@ -257,6 +316,10 @@ class JobApplication {
     ApplicationExpireReason? expireReason,
     bool clearOfferSentAt = false,
     int? offerOrder,
+    Map<String, int>? proposedGradeMix,
+    String? proposalMemo,
+    Map<String, int>? confirmedGradeMix,
+    DateTime? proposalConfirmedAt,
   }) => JobApplication(
     id: id,
     jobId: jobId,
@@ -273,6 +336,10 @@ class JobApplication {
     gradeCode: gradeCode,
     offerOrder: offerOrder ?? this.offerOrder,
     snapshot: snapshot,
+    proposedGradeMix: proposedGradeMix ?? this.proposedGradeMix,
+    proposalMemo: proposalMemo ?? this.proposalMemo,
+    confirmedGradeMix: confirmedGradeMix ?? this.confirmedGradeMix,
+    proposalConfirmedAt: proposalConfirmedAt ?? this.proposalConfirmedAt,
   );
 }
 
@@ -315,6 +382,16 @@ class ContractMock {
     this.autoConfirmedAt,
     this.teamTaskId = '',
     this.teamGradeHeadcounts = const <String, int>{},
+    this.contractMethod,
+    this.gradeComposition = const <String, int>{},
+    this.contractPoom,
+    this.contractAmount,
+    this.contractMemo = '',
+    this.employerConfirmedAt,
+    this.workerConfirmedAt,
+    this.isTempSaved = false,
+    this.notifiedAt,
+    this.isMercenary = false,
   });
 
   final String id;
@@ -392,6 +469,53 @@ class ContractMock {
   /// 팀 계약의 **약속한 등급별 인원수** — `{'기공': 2, '준공': 1, '초공': 1}`.
   /// 팀 계약이 아니면 비어 있고, 이때는 계약 1건 = 1명으로 셈합니다.
   final Map<String, int> teamGradeHeadcounts;
+
+  /// 계약 방식 — 일당 / 도급(총 품수) / 도급(총 금액) / 현장 방문 견적 확정.
+  /// 아직 고르지 않은 목업 계약은 null입니다 (화면은 '일당'으로 보여 줍니다).
+  final ContractMethod? contractMethod;
+
+  /// 확정 등급 구성 — 희망 구성 또는 업체가 컨펌한 제안 구성 (스펙 1.2).
+  final Map<String, int> gradeComposition;
+
+  /// 도급(총 품수)일 때의 총 품수
+  final double? contractPoom;
+
+  /// 도급(총 금액)·현장 방문 견적 확정일 때의 총액(원)
+  final int? contractAmount;
+
+  /// 계약 메모 — 별도 사인·도장 계약서는 메모만 남깁니다 (전자서명·첨부 없음).
+  final String contractMemo;
+
+  /// 양쪽 확인 시각 — 둘 다 차면 확정 문서가 잠깁니다 (`is_locked`).
+  final DateTime? employerConfirmedAt;
+  final DateTime? workerConfirmedAt;
+
+  /// 팀원 배치 — 임시 저장(true, 알림 없음·기술자 달력에 안 깔림) / 확정 알림(false)
+  final bool isTempSaved;
+
+  /// 확정 알림을 보낸 시각 (`contracts.notified_at`)
+  final DateTime? notifiedAt;
+
+  /// 용병(일반 구인)으로 투입한 사람인가 — 일반 계약과 같은 로직, 구분 표시만
+  final bool isMercenary;
+
+  /// 계약 문서가 양쪽 확인으로 잠겼나 (스펙 1.2 — 방식·금액·품수·기간 잠금)
+  bool get isDocumentLocked =>
+      employerConfirmedAt != null && workerConfirmedAt != null;
+
+  /// 화면에 보여 줄 계약 방식 — 고르지 않았으면 일당
+  ContractMethod get effectiveMethod => contractMethod ?? ContractMethod.daily;
+
+  /// 확정 등급 구성 — 계약에 저장된 구성 → 팀 계약 등급 인원 → 없음
+  Map<String, int> get effectiveGradeComposition => gradeComposition.isNotEmpty
+      ? gradeComposition
+      : teamGradeHeadcounts;
+
+  /// 도급·견적 확정 금액 (원). 정해진 총액이 있으면 그 값, 없으면 일당×품수 계산.
+  int get documentAmount => contractAmount ?? totalAmount;
+
+  /// 도급(총 품수) 기준 총 품수 — 정해진 값이 없으면 계약 기간 품수 합
+  double get documentPoom => contractPoom ?? totalPoom;
 
   /// 등급별 인원수를 쓰는 팀 계약인가 (스펙 3.3 — 업체에는 팀장+등급별 인원수만)
   bool get isTeamContract => contractType == ContractType.team;
@@ -562,6 +686,18 @@ class ContractMock {
     DateTime? autoConfirmedAt,
     String? teamTaskId,
     Map<String, int>? teamGradeHeadcounts,
+    ContractMethod? contractMethod,
+    Map<String, int>? gradeComposition,
+    double? contractPoom,
+    int? contractAmount,
+    String? contractMemo,
+    DateTime? employerConfirmedAt,
+    DateTime? workerConfirmedAt,
+    bool? isTempSaved,
+    DateTime? notifiedAt,
+    bool? isMercenary,
+    bool clearEmployerConfirmed = false,
+    bool clearWorkerConfirmed = false,
   }) => ContractMock(
     id: id,
     jobId: jobId,
@@ -593,6 +729,20 @@ class ContractMock {
     autoConfirmedAt: autoConfirmedAt ?? this.autoConfirmedAt,
     teamTaskId: teamTaskId ?? this.teamTaskId,
     teamGradeHeadcounts: teamGradeHeadcounts ?? this.teamGradeHeadcounts,
+    contractMethod: contractMethod ?? this.contractMethod,
+    gradeComposition: gradeComposition ?? this.gradeComposition,
+    contractPoom: contractPoom ?? this.contractPoom,
+    contractAmount: contractAmount ?? this.contractAmount,
+    contractMemo: contractMemo ?? this.contractMemo,
+    employerConfirmedAt: clearEmployerConfirmed
+        ? null
+        : (employerConfirmedAt ?? this.employerConfirmedAt),
+    workerConfirmedAt: clearWorkerConfirmed
+        ? null
+        : (workerConfirmedAt ?? this.workerConfirmedAt),
+    isTempSaved: isTempSaved ?? this.isTempSaved,
+    notifiedAt: notifiedAt ?? this.notifiedAt,
+    isMercenary: isMercenary ?? this.isMercenary,
   );
 }
 

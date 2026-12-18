@@ -20,6 +20,7 @@ class JobPrefillData {
     this.midWageWon = 200000,
     this.juniorWageWon = 150000,
     this.recruitAsTeam = false,
+    this.entryPath = JobEntryPath.schedule,
   });
 
   final String siteId;
@@ -34,6 +35,9 @@ class JobPrefillData {
   final int midWageWon;
   final int juniorWageWon;
   final bool recruitAsTeam;
+
+  /// 공고 입구 — 인력배치에서 넘어오면 월 달력(`SCHEDULE`) 입구 (스펙 0.4·1.1)
+  final JobEntryPath entryPath;
 }
 
 /// 등록 폼을 열기 전에 채워 둘 값 (팔레트·인력배치에서 넘김)
@@ -87,6 +91,7 @@ class JobRegistrationState {
     this.latitude,
     this.longitude,
     this.siteId = '',
+    this.entryPath = JobEntryPath.board,
   });
 
   final String siteName;
@@ -123,6 +128,10 @@ class JobRegistrationState {
 
   /// 현장 id — 팔레트에서 넘어오면 그 현장의 공고가 됩니다.
   final String siteId;
+
+  /// 공고 입구 — 게시판에서 쓰면 `BOARD`(무조건 공개), 인력배치에서 넘어오면
+  /// `SCHEDULE` (스펙 0.4·1.1, v1.9.0). 어느 쪽이든 공개 공고입니다.
+  final JobEntryPath entryPath;
 
   static JobRegistrationState initial() {
     final now = DateTime.now();
@@ -259,6 +268,7 @@ class JobRegistrationState {
     double? latitude,
     double? longitude,
     String? siteId,
+    JobEntryPath? entryPath,
     bool clearTrade = false,
   }) {
     return JobRegistrationState(
@@ -284,6 +294,7 @@ class JobRegistrationState {
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       siteId: siteId ?? this.siteId,
+      entryPath: entryPath ?? this.entryPath,
     );
   }
 }
@@ -312,6 +323,7 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
     state = state.copyWith(
       siteName: prefill.siteName,
       siteId: prefill.siteId,
+      entryPath: prefill.entryPath,
       tradeName: prefill.trade,
       workStartDate: prefill.startDate,
       workEndDate: prefill.endDate,
@@ -491,6 +503,7 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
       mealProvided: true,
       // 등록 화면은 늘 공개 공고를 만듭니다 (검수 34 보류).
       isPrivate: false,
+      entryPath: state.entryPath,
       latitude: state.latitude,
       longitude: state.longitude,
     );

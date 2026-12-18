@@ -46,6 +46,24 @@ abstract final class OkLocalCodec {
       ? value.whereType<String>().toList()
       : const <String>[];
 
+  /// 등급 구성 같은 `Map<String, int>` (예: `{'기공': 2, '준공': 1}`) ↔ JSON
+  static Map<String, int>? intMapFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final out = <String, int>{};
+    for (final entry in raw.entries) {
+      final key = entry.key?.toString() ?? '';
+      if (key.isEmpty) continue;
+      out[key] = asInt(entry.value);
+    }
+    return out;
+  }
+
+  static JobEntryPath _entryPathFrom(String name) =>
+      JobEntryPath.values.firstWhere(
+        (p) => p.name == name || p.dbCode == name,
+        orElse: () => JobEntryPath.board,
+      );
+
   // ── 현장 ────────────────────────────────────────────────────────
   static Map<String, dynamic> processToJson(SiteProcessMock p) => {
     'id': p.id,
@@ -273,6 +291,7 @@ abstract final class OkLocalCodec {
     'latitude': j.latitude,
     'longitude': j.longitude,
     'isPrivate': j.isPrivate,
+    'entryPath': j.entryPath.name,
     'isHidden': j.isHidden,
     'hiddenAt': j.hiddenAt == null ? null : stamp(j.hiddenAt!),
     'hiddenBy': j.hiddenBy,
@@ -322,6 +341,7 @@ abstract final class OkLocalCodec {
       longitude:
           map['longitude'] is num ? (map['longitude'] as num).toDouble() : null,
       isPrivate: map['isPrivate'] == true,
+      entryPath: _entryPathFrom(asString(map['entryPath'])),
       isHidden: map['isHidden'] == true,
       hiddenAt: parseStamp(map['hiddenAt']),
       hiddenBy: map['hiddenBy'] is String ? map['hiddenBy'] as String : null,
@@ -405,6 +425,12 @@ abstract final class OkLocalCodec {
     'gradeCode': a.gradeCode,
     'offerOrder': a.offerOrder,
     'snapshot': a.snapshot == null ? null : snapshotToJson(a.snapshot!),
+    'proposedGradeMix': a.proposedGradeMix,
+    'proposalMemo': a.proposalMemo,
+    'confirmedGradeMix': a.confirmedGradeMix,
+    'proposalConfirmedAt': a.proposalConfirmedAt == null
+        ? null
+        : stamp(a.proposalConfirmedAt!),
   };
 
   static JobApplication? applicationFromJson(Object? raw) {
@@ -434,6 +460,10 @@ abstract final class OkLocalCodec {
       gradeCode: map['gradeCode'] is String ? map['gradeCode'] as String : null,
       offerOrder: map['offerOrder'] is int ? map['offerOrder'] as int : null,
       snapshot: snapshotFromJson(map['snapshot']),
+      proposedGradeMix: intMapFromJson(map['proposedGradeMix']),
+      proposalMemo: asString(map['proposalMemo']),
+      confirmedGradeMix: intMapFromJson(map['confirmedGradeMix']),
+      proposalConfirmedAt: parseStamp(map['proposalConfirmedAt']),
     );
   }
 
@@ -474,6 +504,20 @@ abstract final class OkLocalCodec {
     'autoConfirmedAt': c.autoConfirmedAt == null
         ? null
         : stamp(c.autoConfirmedAt!),
+    'contractMethod': c.contractMethod?.name,
+    'gradeComposition': c.gradeComposition.isEmpty ? null : c.gradeComposition,
+    'contractPoom': c.contractPoom,
+    'contractAmount': c.contractAmount,
+    'contractMemo': c.contractMemo,
+    'employerConfirmedAt': c.employerConfirmedAt == null
+        ? null
+        : stamp(c.employerConfirmedAt!),
+    'workerConfirmedAt': c.workerConfirmedAt == null
+        ? null
+        : stamp(c.workerConfirmedAt!),
+    'isTempSaved': c.isTempSaved,
+    'notifiedAt': c.notifiedAt == null ? null : stamp(c.notifiedAt!),
+    'isMercenary': c.isMercenary,
   };
 
   static ContractMock? contractFromJson(Object? raw) {
@@ -534,6 +578,22 @@ abstract final class OkLocalCodec {
       teamLeaderName: asString(map['teamLeaderName']),
       unpaidClaimAt: parseStamp(map['unpaidClaimAt']),
       autoConfirmedAt: parseStamp(map['autoConfirmedAt']),
+      contractMethod: ContractMethod.values
+          .where((m) => m.name == asString(map['contractMethod']))
+          .firstOrNull,
+      gradeComposition: intMapFromJson(map['gradeComposition']) ?? const {},
+      contractPoom: map['contractPoom'] is num
+          ? (map['contractPoom'] as num).toDouble()
+          : null,
+      contractAmount: map['contractAmount'] is num
+          ? (map['contractAmount'] as num).toInt()
+          : null,
+      contractMemo: asString(map['contractMemo']),
+      employerConfirmedAt: parseStamp(map['employerConfirmedAt']),
+      workerConfirmedAt: parseStamp(map['workerConfirmedAt']),
+      isTempSaved: map['isTempSaved'] == true,
+      notifiedAt: parseStamp(map['notifiedAt']),
+      isMercenary: map['isMercenary'] == true,
     );
   }
 

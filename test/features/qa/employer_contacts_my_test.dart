@@ -292,8 +292,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('제외(C) 등록 기술자입니다 · 재지원 경고'), findsWidgets);
-      expect(find.textContaining('제외 C'), findsWidgets);
+      expect(find.text('제외 등록 기술자입니다 · 재지원 경고'), findsWidgets);
+      // 스펙 2.3 (검수 32): 화면에는 A/B/C 글자를 쓰지 않고 한글 표기만 씁니다.
+      expect(find.textContaining('제외 C'), findsNothing);
     });
   });
 

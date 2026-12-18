@@ -129,7 +129,7 @@ class WorkerDirectoryNotifier extends StateNotifier<WorkerDirectoryState> {
     _addEvent(
       workerId: workerId,
       type: DirectoryEventType.gradeChanged,
-      summary: '등급 변경 · ${from.label} ${from.code} → ${grade.label} ${grade.code}',
+      summary: '등급 변경 · ${from.label} → ${grade.label}',
       fromGrade: from,
       toGrade: grade,
     );

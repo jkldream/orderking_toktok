@@ -274,10 +274,14 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
   /// 공고가 마감되거나 내려도 내 일감 현황에서 그때 조건을 계속 열어 볼 수 있습니다.
   /// [phone] — 지원 시 필수 정보(전화번호)를 받아 체결 뒤 상대에게 보여 줄 값.
   /// [techTier] — 지원 시 고른 등급 (없으면 공고의 대표 등급).
+  /// [proposedGradeMix]·[proposalMemo] — 팀장이 희망 구성과 다르게 내는
+  /// **제안 등급 구성**과 메모 (스펙 1.2, v1.10.0). 금액 차이 표시 없음.
   ApplyOutcome apply(
     JobPostingMock job, {
     String phone = '',
     String techTier = '',
+    Map<String, int>? proposedGradeMix,
+    String proposalMemo = '',
   }) {
     if (hasApplied(job.id)) return ApplyOutcome.alreadyApplied;
     // 근무일이 지난 공고는 받지 않습니다 (스펙 1.1 자동 마감 · 추가 검수 10).
@@ -305,6 +309,8 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
         payMethod: payMethodOf(job),
         takenAt: now,
       ),
+      proposedGradeMix: proposedGradeMix,
+      proposalMemo: proposalMemo.trim(),
     );
     state = [application, ...state];
 
@@ -314,13 +320,49 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
         .emit(
           kind: AlertKind.applicationReceived,
           title: '${application.workerName} 님이 지원했습니다',
-          body: '${job.siteName} · ${job.tradeName} ${job.skillLevel.label}',
+          body: proposedGradeMix != null
+              ? '${job.siteName} · ${job.tradeName} · 제안 등급 구성 포함'
+              : '${job.siteName} · ${job.tradeName} ${job.skillLevel.label}',
           targetRoute: 'jobs',
           targetPath: '/jobs/${job.id}/applicants',
           actionLabel: '지원자 보기',
         );
 
     return ApplyOutcome.applied;
+  }
+
+  /// 업체 — 제안 등급 구성 **수락(컨펌)** (스펙 1.2, v1.10.0).
+  ///
+  /// 지원자(팀장)가 희망 구성과 다르게 제안한 구성을 업체가 보고 컨펌하면
+  /// 그 구성이 계약 확정 구성(`confirmedGradeMix`)이 됩니다.
+  bool confirmProposal(String applicationId) {
+    final application = byId(applicationId);
+    if (application == null) return false;
+    final mix = application.proposedGradeMix;
+    if (mix == null || application.confirmedGradeMix != null) return false;
+    final now = _clock();
+    state = [
+      for (final a in state)
+        a.id == applicationId
+            ? a.copyWith(
+                confirmedGradeMix: Map<String, int>.from(mix),
+                proposalConfirmedAt: now,
+              )
+            : a,
+    ];
+    final job = _jobOf(application.jobId);
+    _ref
+        .read(notificationCenterProvider)
+        .emit(
+          kind: AlertKind.offerAccepted,
+          title: '제안 등급 구성을 수락했습니다',
+          body:
+              '${job?.siteName ?? ''} · ${application.workerName} 님의 제안 구성을 확정 구성으로 컨펌했습니다',
+          targetRoute: 'jobs',
+          targetPath: job == null ? '' : '/jobs/${job.id}/applicants',
+          actionLabel: '지원자 보기',
+        );
+    return true;
   }
 
   /// 기술자 — 지원 취소. '지원'·'제안 받음'에서만 됩니다.
@@ -590,6 +632,18 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
         ? application.trade
         : job.tradeName;
 
+    // 확정 등급 구성 (스펙 1.2, v1.10.0): 업체가 컨펌한 제안 구성이 있으면 그것,
+    // 없으면 공고의 희망 구성. 이 구성이 그대로 계약 확정 구성이 됩니다.
+    final desiredMix = <String, int>{
+      for (final g in grades)
+        if (g.headcount > 0) g.skillLevel.label: g.headcount,
+    };
+    final gradeMix = application.confirmedGradeMix ??
+        (desiredMix.isEmpty
+            ? <String, int>{application.techTier: 1}
+            : desiredMix);
+    final isTeamContract = job.recruitAsTeam;
+
     _ref
         .read(contractsProvider.notifier)
         .add(
@@ -613,6 +667,16 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
               payMethod: payMethodOf(job),
               takenAt: DateTime.now(),
             ),
+            contractType: isTeamContract
+                ? ContractType.team
+                : ContractType.personal,
+            teamLeaderName: isTeamContract ? application.workerName : '',
+            teamGradeHeadcounts: isTeamContract
+                ? gradeMix
+                : const <String, int>{},
+            // 계약 문서 한 장 (스펙 1.2) — 일당으로 시작하고 양쪽 확인으로 잠깁니다.
+            contractMethod: ContractMethod.daily,
+            gradeComposition: gradeMix,
           ),
         );
 
@@ -784,6 +848,72 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
 
   void add(ContractMock contract) {
     state = [contract, ...state.where((c) => c.id != contract.id)];
+  }
+
+  // ── 계약 방식·최종 확정 문서 한 장 (스펙 1.2, v1.10.0) ──────────────
+
+  /// 계약 문서 한 장의 내용을 고칩니다 — 계약 방식(일당/도급 총 품수/도급 총 금액/
+  /// 현장 방문 견적 확정)·총 품수·총 금액·등급 구성·메모.
+  /// **양쪽 확인으로 잠긴 문서는 고칠 수 없습니다** (DB `contracts_guard_lock`).
+  ContractDocumentOutcome updateContractDocument(
+    String contractId, {
+    ContractMethod? method,
+    double? contractPoom,
+    int? contractAmount,
+    String? memo,
+    Map<String, int>? gradeComposition,
+  }) {
+    final contract = byId(contractId);
+    if (contract == null) return ContractDocumentOutcome.notFound;
+    if (contract.isDocumentLocked) return ContractDocumentOutcome.locked;
+    final next = contract.copyWith(
+      contractMethod: method,
+      contractPoom: contractPoom,
+      contractAmount: contractAmount,
+      contractMemo: memo,
+      gradeComposition: gradeComposition,
+    );
+    update(next);
+    return ContractDocumentOutcome.saved;
+  }
+
+  /// 계약 문서 확인 버튼 — 업체 또는 기술자 한쪽이 누른 시각을 남깁니다.
+  /// 양쪽 확인 시각이 모두 찍히면 그 순간 문서가 잠깁니다 (스펙 1.2 “양쪽 확인 시 잠금”).
+  ContractDocumentOutcome confirmContractDocument(
+    String contractId, {
+    required bool byEmployer,
+    DateTime? at,
+  }) {
+    final contract = byId(contractId);
+    if (contract == null) return ContractDocumentOutcome.notFound;
+    if (contract.isDocumentLocked) return ContractDocumentOutcome.locked;
+    final now = at ?? DateTime.now();
+    if (byEmployer) {
+      if (contract.employerConfirmedAt != null) {
+        return ContractDocumentOutcome.unchanged;
+      }
+      update(contract.copyWith(employerConfirmedAt: now));
+    } else {
+      if (contract.workerConfirmedAt != null) {
+        return ContractDocumentOutcome.unchanged;
+      }
+      update(contract.copyWith(workerConfirmedAt: now));
+    }
+    final after = byId(contractId);
+    if (after != null && after.isDocumentLocked) {
+      _ref
+          .read(notificationCenterProvider)
+          .emit(
+            kind: AlertKind.system,
+            title: '계약 확정 문서가 잠겼습니다',
+            body:
+                '${after.trade} · 양쪽 확인 완료 — 계약 방식·금액·품수를 더 고칠 수 없습니다',
+            targetRoute: 'schedule',
+            actionLabel: '보기',
+            audience: AlertAudience.both,
+          );
+    }
+    return ContractDocumentOutcome.saved;
   }
 
   /// 기술자 — 그 계약의 그 날 입금 확인.
@@ -1121,6 +1251,16 @@ enum UnpaidClaimOutcome {
 
   /// 이미 입금 확인이 끝났거나 정산 대상 날이 없습니다.
   resolvedClaim,
+  notFound,
+}
+
+/// 계약 확정 문서 조작 결과 (스펙 1.2)
+enum ContractDocumentOutcome {
+  saved,
+  unchanged,
+
+  /// 양쪽 확인으로 잠긴 문서 — 방식·금액·품수를 고칠 수 없습니다.
+  locked,
   notFound,
 }
 

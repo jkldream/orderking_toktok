@@ -353,11 +353,31 @@ void main() {
       final cellSize = tester.getSize(find.byKey(const Key('team-cal-day-10')));
       expect(cellSize.height, lessThanOrEqualTo(60));
       expect(cellSize.height, greaterThanOrEqualTo(48));
-      // 현장별 → 팀원별 토글
+      // 상단 세 탭 — ① 오더 ② 근무한 날 ③ 근무한 날 + 배치 예정 (스펙 3.3, v1.10.0)
+      expect(find.byKey(const Key('team-calendar-tabs')), findsOneWidget);
+      for (final label in ['오더', '근무한 날', '근무한 날 + 배치 예정']) {
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('team-calendar-tabs')),
+            matching: find.text(label),
+          ),
+          findsOneWidget,
+        );
+      }
+      // 오더 탭 — 현장 막대, 오늘 날짜를 누르면 하단 현장 박스 → 펼치면 인원 배치 버튼
       expect(find.text('봉담 다가구주택 목공'), findsWidgets);
-      await tapAt(tester, find.byKey(const Key('team-calendar-member')));
+      await tapAt(tester, find.byKey(Key('team-cal-day-${DateTime.now().day}')));
+      expect(find.byKey(const Key('team-cal-day-site-box-title')), findsOneWidget);
+      expect(find.byKey(const Key('team-cal-site-box-team-contract-1')), findsOneWidget);
+      await tapAt(tester, find.byKey(const Key('team-cal-site-box-toggle-team-contract-1')));
+      expect(find.byKey(const Key('team-cal-dispatch-team-contract-1')), findsOneWidget);
+      // 근무한 날 탭 → 팀원별 실제 근무일 목록
+      await tapAt(tester, find.byKey(const Key('team-calendar-tab-worked')));
       expect(find.byKey(const Key('team-member-row-m1')), findsOneWidget);
       expect(find.byKey(const Key('team-member-row-m4')), findsOneWidget);
+      // 근무한 날 + 배치 예정 탭 — 앞으로의 확정 배치까지
+      await tapAt(tester, find.byKey(const Key('team-calendar-tab-workedPlanned')));
+      expect(find.byKey(const Key('team-member-row-m1')), findsOneWidget);
 
       // 팀원 탭 — 내부 단가·발자취 (팀장 전용)
       await openTeamTab(tester, 'members');
@@ -376,7 +396,7 @@ void main() {
     testWidgets('팀원별 목록 짧게 누르면 토글, 길게 누르면 색상 변경', (tester) async {
       final container = await pumpWorkerTeam(tester);
       await openTeamTab(tester, 'schedule');
-      await tapAt(tester, find.byKey(const Key('team-calendar-member')));
+      await tapAt(tester, find.byKey(const Key('team-calendar-tab-worked')));
 
       final row = find.byKey(const Key('team-member-row-m1'));
       await tapAt(tester, row);
@@ -463,26 +483,46 @@ void main() {
       );
 
       await tapAt(tester, find.byKey(const Key('team-job-place-team-job-2')));
-      expect(find.textContaining('팀원 배치 · 영통 상가 목공'), findsOneWidget);
-      expect(find.textContaining('수락·거절은 없습니다'), findsOneWidget);
+      // 토글 배치 화면 — 공사 기간 날짜 막대 아래 팀원 1탭=투입, 재탭=제거 (스펙 3.3, v1.10.0)
+      expect(find.text('팀원 배치'), findsWidgets);
+      expect(find.byKey(const Key('team-dispatch-site')), findsOneWidget);
+      expect(find.textContaining('영통 상가 목공'), findsWidgets);
+      expect(find.byKey(const Key('team-dispatch-period-bar')), findsOneWidget);
+      expect(find.textContaining('계약 등급 구성'), findsWidgets);
+      expect(find.byKey(const Key('team-dispatch-save-draft')), findsOneWidget);
+      expect(find.byKey(const Key('team-dispatch-confirm')), findsOneWidget);
+      expect(find.byKey(const Key('team-dispatch-post-job')), findsOneWidget);
 
-      final day = DateTime.now().day <= 28 ? DateTime.now().day : 1;
-      // 같은 날 그 팀원이 다른 팀 현장에 이미 배정돼 있어 중복 투입 경고가 뜬다 (스펙 3.4).
-      await tapAt(tester, find.byKey(Key('place-day-$day')));
-      expect(find.text('같은 날 다른 현장에 배정돼 있습니다'), findsOneWidget);
-      await tapAt(tester, find.byKey(const Key('place-clash-cancel')));
-      expect(find.textContaining('칠한 날 1일'), findsNothing);
+      // 김성호(m1)를 한 번 누르면 투입 — 같은 날 다른 현장(봉담 다가구주택 목공)과
+      // 겹쳐도 막지 않고 하단에 인지만 시켜 줍니다 (비차단 원칙).
+      await tapAt(tester, find.byKey(const Key('team-dispatch-member-m1')));
+      expect(find.textContaining('불가/겹침'), findsWidgets);
+      expect(find.textContaining('겹침'), findsWidgets);
+      // 다시 누르면 제거 — 투입 표시가 사라집니다
+      await tapAt(tester, find.byKey(const Key('team-dispatch-member-m1')));
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('team-dispatch-member-m1')),
+          matching: find.text('누르면 투입'),
+        ),
+        findsOneWidget,
+      );
+      // 다시 투입하고 확정 알림
+      await tapAt(tester, find.byKey(const Key('team-dispatch-member-m1')));
+      await tapAt(tester, find.byKey(const Key('team-dispatch-confirm')));
 
-      await tapAt(tester, find.byKey(Key('place-day-$day')));
-      await tapAt(tester, find.byKey(const Key('place-clash-force')));
-      expect(find.textContaining('칠한 날 1일'), findsOneWidget);
-      await tapAt(tester, find.byKey(const Key('place-confirm')));
-
-      expect(find.textContaining('팀원 1명 배치를 확정했습니다'), findsOneWidget);
+      expect(find.textContaining('팀원 배치를 저장했습니다'), findsOneWidget);
       expect(
         container.read(teamJobsProvider).firstWhere((j) => j.id == 'team-job-2').stage,
         TeamJobStage.placed,
       );
+      // 확정 알림으로 팀원 달력·팀 정산에 깔림 (임시 저장은 알림 없음)
+      final confirmedRows = container
+          .read(teamCalendarProvider)
+          .assignments
+          .where((a) => a.jobId == 'team-job-2' && a.memberId == 'm1');
+      expect(confirmedRows, isNotEmpty);
+      expect(confirmedRows.every((a) => !a.isDraft), isTrue);
       expect(
         container.read(teamCalendarProvider).contracts
             .firstWhere((c) => c.id == 'team-job-2')

@@ -52,6 +52,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// 스펙 1.1 (v1.9.0) — 앱을 열면 구인 게시판(구인 탭 1)이 먼저 보입니다.
+  /// 스케줄 화면을 쓰는 테스트는 스케줄 탭으로 옮긴 뒤 시작합니다.
+  Future<void> goEmployerSchedule(WidgetTester tester) async {
+    await tester.tap(navLabel('스케줄'));
+    await tester.pumpAndSettle();
+  }
+
   DateTime today() {
     final now = DateTime.now();
     return DateTime(now.year, now.month, now.day);
@@ -106,6 +113,7 @@ void main() {
 
       await tester.pumpWidget(const ProviderScope(child: OrderKingApp()));
       await tester.pumpAndSettle();
+      await goEmployerSchedule(tester);
 
       await tapVisible(tester, siteCardText('강남 자이 아파트 인테리어'));
 
@@ -161,6 +169,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await goEmployerSchedule(tester);
 
       await tapVisible(tester, siteCardText('봉담 중문 교체'));
 
@@ -193,6 +202,8 @@ void main() {
       await tester.pumpWidget(const ProviderScope(child: OrderKingApp()));
       await tester.pumpAndSettle();
 
+      await goEmployerSchedule(tester);
+
       // 데모 현장은 waitingApplicants 3 이지만 이 현장으로 낸 공고가 없습니다.
       expect(Mocks.sites.first.waitingApplicants, 3);
       await tapVisible(tester, siteCardText('강남 자이 아파트 인테리어'));
@@ -210,6 +221,8 @@ void main() {
 
       await tester.pumpWidget(const ProviderScope(child: OrderKingApp()));
       await tester.pumpAndSettle();
+
+      await goEmployerSchedule(tester);
 
       final site = Mocks.sites.firstWhere((s) => s.acceptedContacts > 0);
       await tapVisible(tester, siteCardText(site.siteName));
@@ -270,6 +283,7 @@ void main() {
 
       await tester.pumpWidget(const ProviderScope(child: OrderKingApp()));
       await tester.pumpAndSettle();
+      await goEmployerSchedule(tester);
 
       await tapVisible(tester, siteCardText('강남 자이 아파트 인테리어'));
       await tapVisible(tester, find.text('+ 공종 스케줄'));

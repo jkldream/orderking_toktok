@@ -252,7 +252,7 @@ class _ContactsLedgerPageState extends State<ContactsLedgerPage> {
                         borderRadius: AppRadii.borderPill,
                       ),
                       child: Text(
-                        '${c.grade.label} ${c.grade.code}',
+                        '${c.grade.label}',
                         style: textTheme.labelSmall!.copyWith(
                           color: color,
                           fontWeight: FontWeight.w700,

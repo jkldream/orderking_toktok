@@ -339,7 +339,19 @@ class _ExpandedDetail extends ConsumerWidget {
             style: textTheme.bodySmall,
           ),
           const SizedBox(height: AppSpacing.sm),
-          Text('모집 요건', style: textTheme.titleSmall),
+          Row(
+            children: [
+              Text('모집 요건', style: textTheme.titleSmall),
+              const SizedBox(width: AppSpacing.xs),
+              // 희망 구성 — 업체의 바람이고, 팀장은 지원할 때 다르게 제안할 수 있습니다
+              // (스펙 1.2 희망/제안 구성, v1.10.0). 금액 차이 표시는 없습니다.
+              OkChip(
+                key: const Key('job-desired-mix-chip'),
+                label: '희망 구성',
+                color: AppColors.gold,
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.xxs),
           if (job.recruitAsTeam) ...[
             Wrap(

@@ -77,8 +77,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('my-mode-switch')), findsOneWidget);
 
-    // 상단 스위처로 업체 모드 복귀
+    // 상단 스위처로 업체 모드 복귀 — 스펙 1.1 (v1.9.0) 첫 화면은 구인 게시판(업체 탭 1)
     await switchMode(tester, '업체');
-    expect(selectedTab(tester), 0);
+    expect(selectedTab(tester), 1);
+    expect(find.textContaining('구인공고'), findsWidgets);
   });
 }

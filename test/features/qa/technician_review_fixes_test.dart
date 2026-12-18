@@ -80,9 +80,14 @@ void main() {
         overrides: [homeUrlSyncProvider.overrideWithValue(record)],
       );
 
-      // 처음(업체 모드 첫 탭) — 스케줄. 처음 한 번은 지금 기록을 덮어쓴다.
-      expect(record.last, '/home?mode=order&tab=0');
+      // 스펙 1.1 (v1.9.0): 앱을 열면 첫 화면은 게시판 — 업체 모드 구인(1)입니다.
+      // 처음 한 번은 지금 기록을 덮어쓴다.
+      expect(record.last, '/home?mode=order&tab=1');
       expect(record.replaces.first, isTrue);
+
+      await tester.tap(navLabel('스케줄'));
+      await tester.pumpAndSettle();
+      expect(record.last, '/home?mode=order&tab=0');
 
       await tester.tap(navLabel('구인'));
       await tester.pumpAndSettle();
@@ -147,6 +152,10 @@ void main() {
   group('0-2 기술자로 바꾸면 첫 탭은 일감', () {
     testWidgets('업체 스케줄에서 바꿔도 내 스케줄이 아니라 일감', (tester) async {
       final container = await pumpApp(tester);
+      // 첫 화면은 게시판(업체 탭 1) — 스케줄 탭으로 옮긴 뒤 모드를 바꿉니다.
+      expect(container.read(navIndexProvider), 1);
+      await tester.tap(navLabel('스케줄'));
+      await tester.pumpAndSettle();
       expect(container.read(navIndexProvider), 0);
 
       await switchMode(tester, '기술자');

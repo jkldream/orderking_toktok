@@ -1009,6 +1009,36 @@ abstract final class Mocks {
         cancelCount: 1,
         rehireCount: 0,
       ),
+      // 팀 인맥 (스펙 1.8·2.3, v1.9.0 팀/개인 분리) — 팀장을 worker_id로 두고
+      // 등급별 인원 구성(team_snapshot)을 함께 둡니다. 팀 단위 일정·정산을 씁니다.
+      DirectoryContactMock(
+        workerId: 'team-w-1',
+        nickname: '김성호',
+        tradeCode: '목공',
+        techTier: '기공',
+        phone: '010-4412-7788',
+        grade: DirectoryGrade.ace,
+        memo: '내 팀 단골 팀장. 목공 4인 팀',
+        lastWorked: ago(1),
+        contractCount: 9,
+        rehireCount: 7,
+        kind: DirectoryKind.team,
+        teamMix: const {'기공': 2, '준공': 1, '초공': 1},
+      ),
+      DirectoryContactMock(
+        workerId: 'team-w-2',
+        nickname: '박정수',
+        tradeCode: '목공',
+        techTier: '기공',
+        phone: '010-2288-3311',
+        grade: DirectoryGrade.reserve,
+        memo: '문틀·중문 3인 팀. 주말 작업 가능',
+        lastWorked: ago(5),
+        contractCount: 4,
+        rehireCount: 2,
+        kind: DirectoryKind.team,
+        teamMix: const {'기공': 1, '준공': 2},
+      ),
     ];
   }
 

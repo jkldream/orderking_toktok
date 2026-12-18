@@ -835,6 +835,21 @@ class _WorkerJobTile extends StatelessWidget {
                     foregroundColor: AppColors.gold,
                   ),
                 ),
+              if (row.isContract)
+                // 계약 확정 문서 한 장 — 일당/도급/견적 확정, 양쪽 확인·잠금 (스펙 1.2, v1.10.0)
+                TextButton(
+                  key: ValueKey<String>('worker-job-contract-doc-${row.id}'),
+                  onPressed: () => context.push('/contract/${row.contractId}'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, AppSpacing.xl),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                    ),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    foregroundColor: AppColors.gold,
+                  ),
+                  child: const Text('계약 문서'),
+                ),
               TextButton(
                 key: ValueKey<String>('worker-job-snapshot-${row.id}'),
                 onPressed: onSnapshot,

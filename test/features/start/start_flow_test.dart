@@ -85,7 +85,12 @@ void main() {
     await pumpApp(tester);
 
     expect(find.text('먼저 둘러보기'), findsNothing);
-    expect(navLabel('스케줄'), findsOneWidget);
+    // 스펙 1.1 (v1.9.0): 앱을 열면 구인구직 게시판이 먼저 보입니다 (업체 탭 1 = 구인).
+    expect(navLabel('구인'), findsOneWidget);
+    expect(find.textContaining('구인공고'), findsWidgets);
+    // 스케줄 탭으로 옮기면 현장 추가 줄이 있습니다.
+    await tester.tap(navLabel('스케줄'));
+    await tester.pumpAndSettle();
     expect(find.text('현장명 입력 후 추가'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -94,6 +99,9 @@ void main() {
       (tester) async {
     SharedPreferences.setMockInitialValues({'ok_start_passed': true});
     await pumpApp(tester);
+    // 첫 실행 안내 카드는 스케줄 화면에 있습니다 — 게시판 첫 화면에서 스케줄 탭으로 옮깁니다.
+    await tester.tap(navLabel('스케줄'));
+    await tester.pumpAndSettle();
 
     expect(find.text('오더킹 처음 오셨네요'), findsOneWidget);
     expect(

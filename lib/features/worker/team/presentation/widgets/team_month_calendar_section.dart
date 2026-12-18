@@ -1,34 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
-import 'package:order_king/core/utils/self_identity.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
+import 'package:order_king/core/utils/self_identity.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
 
-/// 팀장 월 달력 — `[현장별 | 팀원별]` 토글 (스펙 3.3).
+/// 팀장 월 달력 상단 **세 탭** (스펙 3.3, 2026-12-18 개정, v1.10.0).
 ///
-/// - 팀원 고유 색상 고정 — **짧게 누르면 달력 표시 토글, 길게 누르면 색상 변경**.
-/// - 현장별: 현장 색으로 그날 배정된 현장을 보여 줍니다.
-/// - 팀원별: 팀원 색으로 그 팀원이 배정된 날을 보여 줍니다.
-/// - 날짜를 누르면 그날 배정이 열리고, 팀원 펑크 교체(다른 팀원 또는 용병)를 합니다.
+/// ① `오더` — 오더 막대. 날짜를 고르면 달력 하단에 그날 현장 박스가 뜨고,
+///    박스를 펼쳐 `인원 배치` 화면으로 들어갑니다.
+/// ② `근무한 날` — 팀원별 실제 근무 날짜 (오늘까지 확정 배치).
+/// ③ `근무한 날 + 배치 예정` — 실제 근무한 날 + 앞으로의 확정 배치.
+///
+/// 빈날을 문제처럼 표시하지 않습니다. 기본 전원 가용·미정 정상입니다.
 class TeamMonthCalendarSection extends ConsumerStatefulWidget {
-  const TeamMonthCalendarSection({super.key});
+  const TeamMonthCalendarSection({super.key, this.readOnly = false});
+
+  /// 팀원 화면 — 오더 일정은 보되 `인원 배치` 편집 버튼은 숨깁니다.
+  final bool readOnly;
 
   @override
   ConsumerState<TeamMonthCalendarSection> createState() =>
       _TeamMonthCalendarSectionState();
 }
 
+enum TeamCalendarTab {
+  order('오더'),
+  worked('근무한 날'),
+  workedPlanned('근무한 날 + 배치 예정');
+
+  const TeamCalendarTab(this.label);
+
+  final String label;
+}
+
 class _TeamMonthCalendarSectionState
     extends ConsumerState<TeamMonthCalendarSection> {
-  bool _byMember = false;
+  TeamCalendarTab _tab = TeamCalendarTab.order;
   late DateTime _month;
   DateTime? _selectedDay;
   final Set<String> _hiddenMembers = <String>{};
+  final Set<String> _expandedContracts = <String>{};
 
   @override
   void initState() {
@@ -37,6 +54,8 @@ class _TeamMonthCalendarSectionState
     _month = DateTime(now.year, now.month);
     _selectedDay = DateTime(now.year, now.month, now.day);
   }
+
+  static DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
   String _dayLabel(DateTime d) => '${d.month}/${d.day}';
 
@@ -301,6 +320,14 @@ class _TeamMonthCalendarSectionState
     );
   }
 
+  String _mixLabel(Map<String, int> mix) {
+    final parts = [
+      for (final g in const ['기공', '준공', '초공'])
+        if ((mix[g] ?? 0) > 0) '$g ${mix[g]}',
+    ];
+    return parts.isEmpty ? '구성 미정' : parts.join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -315,6 +342,9 @@ class _TeamMonthCalendarSectionState
     final cellCount = ((startOffset + daysInMonth + 6) ~/ 7) * 7;
     final hiddenIds = _hiddenMembers;
     final memberById = {for (final m in members) m.id: m};
+    final today = _dayOnly(DateTime.now());
+    final isOrder = _tab == TeamCalendarTab.order;
+    final includePlanned = _tab == TeamCalendarTab.workedPlanned;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -328,20 +358,61 @@ class _TeamMonthCalendarSectionState
               ),
             ),
             const Spacer(),
-            _modeChip(
-              key: const Key('team-calendar-site'),
-              label: '현장별',
-              selected: !_byMember,
-              onTap: () => setState(() => _byMember = false),
-            ),
-            const SizedBox(width: AppSpacing.xxs),
-            _modeChip(
-              key: const Key('team-calendar-member'),
-              label: '팀원별',
-              selected: _byMember,
-              onTap: () => setState(() => _byMember = true),
-            ),
+            if (widget.readOnly)
+              Text(
+                '보기 전용',
+                style: textTheme.labelSmall!.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+              ),
           ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        // 세 탭 — ① 오더 ② 근무한 날 ③ 근무한 날 + 배치 예정 (스펙 3.3, v1.10.0)
+        Container(
+          key: const Key('team-calendar-tabs'),
+          padding: const EdgeInsets.all(AppSpacing.n3),
+          decoration: BoxDecoration(
+            color: AppColors.navySurface,
+            borderRadius: AppRadii.borderMd,
+            border: Border.all(color: AppColors.divider),
+          ),
+          child: Row(
+            children: [
+              for (final tab in TeamCalendarTab.values)
+                Expanded(
+                  child: GestureDetector(
+                    key: Key('team-calendar-tab-${tab.name}'),
+                    onTap: () => setState(() => _tab = tab),
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xs,
+                        horizontal: AppSpacing.hairline,
+                      ),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: tab == _tab
+                            ? AppColors.gold
+                            : Colors.transparent,
+                        borderRadius: AppRadii.borderSm,
+                      ),
+                      child: Text(
+                        tab.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelSmall!.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: tab == _tab
+                              ? AppColors.textOnGold
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.xs),
         Row(
@@ -409,6 +480,8 @@ class _TeamMonthCalendarSectionState
                             calendar: calendar,
                             memberById: memberById,
                             hiddenIds: hiddenIds,
+                            today: today,
+                            includePlanned: includePlanned,
                             textTheme: textTheme,
                           ),
                         ),
@@ -420,20 +493,37 @@ class _TeamMonthCalendarSectionState
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
-        if (_byMember)
+
+        // 탭별 아래 영역
+        if (isOrder) ...[
+          for (final c in calendar.contracts) _siteRow(context, c),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            '오더 막대입니다. 날짜를 고르면 아래에 그날 현장 박스가 뜨고, '
+            '펼쳐서 인원 배치 화면으로 들어갑니다. 빈날은 표시하지 않습니다.',
+            style: textTheme.bodySmall!.copyWith(color: AppColors.textTertiary),
+          ),
+        ] else ...[
           for (final m in members)
             _memberRow(
               context,
               m,
-              // 정산 탭과 **같은 함수·같은 값** — 오늘까지 배정된 날만 셉니다.
-              dayCount: calendar.workedDaysForMember(m.id, _month, DateTime.now()),
+              dayCount: includePlanned
+                  ? calendar.daysForMember(m.id, _month)
+                  : calendar.workedDaysForMember(m.id, _month, today),
               hidden: hiddenIds.contains(m.id),
-            )
-        else
-          for (final c in calendar.contracts) _siteRow(context, c),
+            ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            includePlanned
+                ? '확정 배치된 날까지 팀원 색으로 보여 줍니다. 짧게 누르면 표시를 켜고 끄고, 길게 누르면 고유 색상을 바꿉니다.'
+                : '오늘까지 확정된 실제 근무일만 팀원 색으로 보여 줍니다. 짧게 누르면 표시를 켜고 끄고, 길게 누르면 고유 색상을 바꿉니다.',
+            style: textTheme.bodySmall!.copyWith(color: AppColors.textTertiary),
+          ),
+        ],
+
+        // 색 범례
         const SizedBox(height: AppSpacing.xs),
-        // 색 범례 — 색이 무엇을 뜻하고, 겹침이 어떻게 보이는지 (스펙 3.3·3.2)
-        // 내 스케줄 달력과 같은 규칙을 씁니다 (막대·색은 날짜 아래).
         Wrap(
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.xxs,
@@ -461,7 +551,7 @@ class _TeamMonthCalendarSectionState
                 ),
                 const SizedBox(width: AppSpacing.hairline),
                 Text(
-                  _byMember ? '색 = 팀원 (고유 색)' : '색 = 현장 (현장마다 다른 색)',
+                  isOrder ? '색 = 현장 (현장마다 다른 색)' : '색 = 팀원 (고유 색)',
                   style: textTheme.labelSmall!.copyWith(
                     color: AppColors.textSecondary,
                   ),
@@ -507,21 +597,19 @@ class _TeamMonthCalendarSectionState
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          _byMember
-              ? '팀원 이름을 짧게 누르면 달력 표시를 켜고 끕니다. 길게 누르면 고유 색상을 바꿉니다.'
-              : '현장 색으로 그날 배정된 현장을 보여 줍니다. 팀원별 색은 [팀원별]에서 바꿉니다.',
-          style: textTheme.bodySmall!.copyWith(color: AppColors.textTertiary),
-        ),
-        if (_selectedDay != null) ...[
+
+        if (isOrder && _selectedDay != null) ...[
+          const Divider(height: AppSpacing.lg),
+          _daySiteBox(context, calendar, memberById, members),
+        ],
+        if (!isOrder && _selectedDay != null) ...[
           const Divider(height: AppSpacing.lg),
           Text(
-            '${_selectedDay!.month}/${_selectedDay!.day} 배정',
+            '${_selectedDay!.month}/${_selectedDay!.day} 근무',
             style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppSpacing.xxs),
-          ..._dayAssignments(context, calendar, memberById),
+          ..._dayWorkedAssignments(calendar, memberById, today, includePlanned),
         ],
         if (calendar.replacements.isNotEmpty) ...[
           const Divider(height: AppSpacing.lg),
@@ -543,71 +631,269 @@ class _TeamMonthCalendarSectionState
     );
   }
 
-  List<Widget> _dayAssignments(
+  /// 오더 탭 — 날짜를 고르면 하단에 뜨는 **그날 현장 박스**.
+  /// 박스 설명을 눌러 펼치면 `인원 배치` 화면 이동 버튼이 있습니다.
+  Widget _daySiteBox(
     BuildContext context,
     TeamCalendarState calendar,
     Map<String, TeamMember> memberById,
+    List<TeamMember> members,
   ) {
     final textTheme = Theme.of(context).textTheme;
-    final onDay = calendar.assignmentsOn(_selectedDay!);
-    if (onDay.isEmpty) {
-      return [Text('이 날은 배정된 팀원이 없습니다.', style: textTheme.bodySmall)];
+    final day = _selectedDay!;
+    final dayContracts = calendar.contracts
+        .where(
+          (c) =>
+              !_dayOnly(day).isBefore(_dayOnly(c.startDate)) &&
+              !_dayOnly(day).isAfter(_dayOnly(c.endDate)),
+        )
+        .toList();
+    final onDay = calendar.assignmentsOn(day);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '${day.month}/${day.day} 현장 박스',
+          key: const Key('team-cal-day-site-box-title'),
+          style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        if (dayContracts.isEmpty)
+          Text(
+            '이 날은 오더 일정이 없습니다.',
+            style: textTheme.bodySmall,
+          )
+        else
+          for (final c in dayContracts)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Container(
+                key: Key('team-cal-site-box-${c.id}'),
+                decoration: BoxDecoration(
+                  color: AppColors.navySurface,
+                  borderRadius: AppRadii.borderMd,
+                  border: Border.all(
+                    color: _expandedContracts.contains(c.id)
+                        ? AppColors.gold
+                        : AppColors.divider,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    InkWell(
+                      key: Key('team-cal-site-box-toggle-${c.id}'),
+                      borderRadius: AppRadii.borderMd,
+                      onTap: () => setState(() {
+                        if (!_expandedContracts.remove(c.id)) {
+                          _expandedContracts.add(c.id);
+                        }
+                      }),
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.sm),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: AppSpacing.n14,
+                              height: AppSpacing.n14,
+                              decoration: BoxDecoration(
+                                color: SiteColorPalette.at(c.siteColorIndex),
+                                borderRadius: AppRadii.borderSm,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    c.siteName,
+                                    style: textTheme.titleSmall!.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.hairline),
+                                  Text(
+                                    '${_dayLabel(c.startDate)}–${_dayLabel(c.endDate)} · '
+                                    '${c.trade} · ${c.employerName}',
+                                    style: textTheme.bodySmall,
+                                  ),
+                                  Text(
+                                    '계약 구성 · ${_mixLabel(c.gradeHeadcounts)}'
+                                    '${c.placementConfirmed ? '' : ' · 배치 전'}',
+                                    style: textTheme.labelSmall!.copyWith(
+                                      color: AppColors.gold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              _expandedContracts.contains(c.id)
+                                  ? Icons.expand_less_rounded
+                                  : Icons.expand_more_rounded,
+                              color: AppColors.textSecondary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (_expandedContracts.contains(c.id))
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.sm,
+                          0,
+                          AppSpacing.sm,
+                          AppSpacing.sm,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              '이 날 배치 ${calendar.assignmentsOn(day).where((a) => a.jobId == c.id).length}명'
+                              ' · 계약 등급 구성 ${_mixLabel(c.gradeHeadcounts)}',
+                              style: textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: AppSpacing.xxs),
+                            if (widget.readOnly)
+                              Text(
+                                '팀원 화면에서는 오더 일정만 보입니다.',
+                                style: textTheme.labelSmall!.copyWith(
+                                  color: AppColors.textTertiary,
+                                ),
+                              )
+                            else
+                              SizedBox(
+                                height: AppSpacing.xxl - AppSpacing.xxs,
+                                child: ElevatedButton.icon(
+                                  key: Key('team-cal-dispatch-${c.id}'),
+                                  onPressed: () =>
+                                      context.push('/team/dispatch/${c.id}'),
+                                  icon: const Icon(
+                                    Icons.groups_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text(
+                                    '인원 배치',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        if (onDay.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            '${day.month}/${day.day} 배치 ${onDay.length}명'
+            '${onDay.any((a) => a.isDraft) ? ' (임시 저장 포함)' : ''}',
+            style: textTheme.labelMedium!.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          for (final a in onDay)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.navySurface,
+                  borderRadius: AppRadii.borderMd,
+                  border: Border.all(color: AppColors.divider),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: AppSpacing.xs,
+                      height: AppSpacing.xs,
+                      decoration: BoxDecoration(
+                        color: a.isMercenary
+                            ? AppColors.textTertiary
+                            : SiteColorPalette.at(
+                                memberById[a.memberId]?.memberColorIndex ?? 0,
+                              ),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            a.isMercenary
+                                ? '${a.mercenaryName.isEmpty ? '용병' : a.mercenaryName} · 용병(일반 구인)'
+                                : (memberById[a.memberId]?.name ?? '팀원'),
+                            style: textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: AppSpacing.hairline),
+                          Text(
+                            '${a.siteName}'
+                            '${a.isMercenary ? ' · 용병' : ''}'
+                            '${a.isDraft ? ' · 임시 저장' : ''}',
+                            style: textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!widget.readOnly)
+                      TextButton(
+                        key: Key('team-replace-${a.id}'),
+                        onPressed: () => _openReplacement(a),
+                        child: const Text('교체'),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _dayWorkedAssignments(
+    TeamCalendarState calendar,
+    Map<String, TeamMember> memberById,
+    DateTime today,
+    bool includePlanned,
+  ) {
+    final textTheme = Theme.of(context).textTheme;
+    final day = _selectedDay!;
+    final rows = calendar.assignmentsOn(day).where((a) {
+      if (a.isDraft) return false;
+      if (!includePlanned && a.day.isAfter(today)) return false;
+      return true;
+    }).toList();
+    if (rows.isEmpty) {
+      return [
+        Text(
+          includePlanned
+              ? '이 날은 근무·배치 예정인 팀원이 없습니다.'
+              : '이 날은 근무한 팀원이 없습니다.',
+          style: textTheme.bodySmall,
+        ),
+      ];
     }
     return [
-      for (final a in onDay)
+      for (final a in rows)
         Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: AppSpacing.xs,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.navySurface,
-              borderRadius: AppRadii.borderMd,
-              border: Border.all(color: AppColors.divider),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: AppSpacing.xs,
-                  height: AppSpacing.xs,
-                  decoration: BoxDecoration(
-                    color: a.isMercenary
-                        ? AppColors.textTertiary
-                        : SiteColorPalette.at(
-                            memberById[a.memberId]?.memberColorIndex ?? 0,
-                          ),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        a.isMercenary
-                            ? '${a.mercenaryName.isEmpty ? '용병' : a.mercenaryName} · 용병(일반 구인)'
-                            : (memberById[a.memberId]?.name ?? '팀원'),
-                        style: textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: AppSpacing.hairline),
-                      Text(
-                        '${a.siteName}'
-                        '${a.isMercenary ? ' · 교체됨' : ''}',
-                        style: textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  key: Key('team-replace-${a.id}'),
-                  onPressed: () => _openReplacement(a),
-                  child: const Text('교체'),
-                ),
-              ],
-            ),
+          padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+          child: Text(
+            a.isMercenary
+                ? '${a.mercenaryName.isEmpty ? '용병' : a.mercenaryName} · ${a.siteName} (용병)'
+                : '${memberById[a.memberId]?.name ?? '팀원'} · ${a.siteName}',
+            style: textTheme.bodySmall,
           ),
         ),
     ];
@@ -621,6 +907,8 @@ class _TeamMonthCalendarSectionState
     required TeamCalendarState calendar,
     required Map<String, TeamMember> memberById,
     required Set<String> hiddenIds,
+    required DateTime today,
+    required bool includePlanned,
     required TextTheme textTheme,
   }) {
     final dayNum = index - startOffset + 1;
@@ -628,20 +916,27 @@ class _TeamMonthCalendarSectionState
       return const SizedBox.shrink();
     }
     final day = DateTime(_month.year, _month.month, dayNum);
-    final onDay = calendar.assignmentsOn(day);
     final colors = <int>[];
-    if (_byMember) {
-      for (final a in onDay) {
+    if (_tab == TeamCalendarTab.order) {
+      // 오더 막대 — 현장 색 (계약 기간이 이 날을 덮으면 보입니다)
+      for (final c in calendar.contracts) {
+        if (_dayOnly(day).isBefore(_dayOnly(c.startDate)) ||
+            _dayOnly(day).isAfter(_dayOnly(c.endDate))) {
+          continue;
+        }
+        if (!colors.contains(c.siteColorIndex)) {
+          colors.add(c.siteColorIndex);
+        }
+      }
+    } else {
+      // 근무한 날(들) — 팀원 고유 색. 확정 배치만, '근무한 날'은 오늘까지
+      for (final a in calendar.confirmedAssignments) {
+        if (a.day != day) continue;
+        if (!includePlanned && day.isAfter(today)) continue;
         final m = memberById[a.memberId];
         if (m == null || hiddenIds.contains(m.id)) continue;
         if (!colors.contains(m.memberColorIndex)) {
           colors.add(m.memberColorIndex);
-        }
-      }
-    } else {
-      for (final a in onDay) {
-        if (!colors.contains(a.siteColorIndex)) {
-          colors.add(a.siteColorIndex);
         }
       }
     }
@@ -714,7 +1009,7 @@ class _TeamMonthCalendarSectionState
           key: Key('team-member-row-${m.id}'),
           borderRadius: AppRadii.borderMd,
           onTap: () => _toggleMember(m.id),
-          onLongPress: () => _openColorSheet(m),
+          onLongPress: widget.readOnly ? null : () => _openColorSheet(m),
           child: Container(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.sm,
@@ -749,7 +1044,11 @@ class _TeamMonthCalendarSectionState
                   ),
                 ),
                 Text(
-                  hidden ? '숨김' : '출역 $dayCount일',
+                  hidden
+                      ? '숨김'
+                      : (_tab == TeamCalendarTab.workedPlanned
+                            ? '배정 $dayCount일'
+                            : '근무 $dayCount일'),
                   style: textTheme.labelSmall!.copyWith(
                     color: hidden
                         ? AppColors.textTertiary
@@ -797,46 +1096,14 @@ class _TeamMonthCalendarSectionState
                   const SizedBox(height: AppSpacing.hairline),
                   Text(
                     '${_dayLabel(c.startDate)}–${_dayLabel(c.endDate)} · '
-                    '${c.trade} · 팀원 ${c.headcount}명 기준',
+                    '${c.trade} · 계약 구성 ${_mixLabel(c.gradeHeadcounts)}'
+                    '${c.placementConfirmed ? '' : ' · 배치 전'}',
                     style: textTheme.bodySmall,
                   ),
                 ],
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _modeChip({
-    required Key key,
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      key: key,
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.n6,
-        ),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.goldSoft : AppColors.chipBackground,
-          borderRadius: AppRadii.borderPill,
-          border: Border.all(
-            color: selected ? AppColors.gold : Colors.transparent,
-          ),
-        ),
-        child: Text(
-          label,
-          style: Theme.of(context).textTheme.labelMedium!.copyWith(
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-            color: selected ? AppColors.gold : AppColors.textSecondary,
-          ),
         ),
       ),
     );

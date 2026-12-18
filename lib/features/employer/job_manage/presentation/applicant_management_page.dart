@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
@@ -38,6 +39,13 @@ class ApplicantManagementPage extends ConsumerStatefulWidget {
 
   static String _appliedAt(DateTime d) =>
       '${_md(d)} ${_two(d.hour)}:${_two(d.minute)}';
+
+  /// 인맥 등급 코드(A/B/C) → 화면 표기(한글만, 스펙 2.3 검수 32)
+  static String gradeLabelOf(String code) => switch (code) {
+    'A' => '최우선',
+    'B' => '예비',
+    _ => '제외',
+  };
 
   @override
   ConsumerState<ApplicantManagementPage> createState() =>
@@ -204,7 +212,7 @@ class _ApplicantManagementPageState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${entry.workerName} 님(${entry.gradeCode}등급)에게 인맥 제안을 보냈습니다.',
+          '${entry.workerName} 님(${ApplicantManagementPage.gradeLabelOf(entry.gradeCode)})에게 인맥 제안을 보냈습니다.',
         ),
       ),
     );
@@ -324,20 +332,35 @@ class _ApplicantManagementPageState
                         style: textTheme.bodySmall,
                       ),
                       const SizedBox(height: AppSpacing.xxs),
-                      // 등급별 자리 — 초공/준공/기공을 따로 셉니다 (스펙 1.2)
-                      Wrap(
-                        spacing: AppSpacing.xxs,
-                        runSpacing: AppSpacing.xxs,
+                      Row(
                         children: [
-                          for (final req in job.effectiveGradeRequirements)
-                            if (req.headcount > 0)
-                              OkChip(
-                                label:
-                                    '${req.skillLevel.label} '
-                                    '${ref.read(applicationsProvider.notifier).hiredCountForJobByGrade(job.id, req.skillLevel.label)}'
-                                    '/${req.headcount}',
-                                color: AppColors.info,
-                              ),
+                          Text(
+                            '희망 구성',
+                            key: const Key('applicant-desired-mix-label'),
+                            style: textTheme.labelSmall!.copyWith(
+                              color: AppColors.gold,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          // 등급별 자리 — 초공/준공/기공을 따로 셉니다 (스펙 1.2)
+                          Expanded(
+                            child: Wrap(
+                              spacing: AppSpacing.xxs,
+                              runSpacing: AppSpacing.xxs,
+                              children: [
+                                for (final req in job.effectiveGradeRequirements)
+                                  if (req.headcount > 0)
+                                    OkChip(
+                                      label:
+                                          '${req.skillLevel.label} '
+                                          '${ref.read(applicationsProvider.notifier).hiredCountForJobByGrade(job.id, req.skillLevel.label)}'
+                                          '/${req.headcount}',
+                                      color: AppColors.info,
+                                    ),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                       if (job.recruitAsTeam) ...[
@@ -444,7 +467,7 @@ class _ApplicantManagementPageState
                         Expanded(
                           child: Text(
                             '인맥 순차 대기 ${queue.length}명 · 다음 ${queue.first.workerName}'
-                            '(${queue.first.gradeCode})',
+                            '(${ApplicantManagementPage.gradeLabelOf(queue.first.gradeCode)})',
                             style: textTheme.labelMedium,
                           ),
                         ),
@@ -764,7 +787,7 @@ class _ApplicantCard extends ConsumerWidget {
                         ),
                         if (gradeCode != null)
                           OkChip(
-                            label: '$gradeLabel $gradeCode',
+                            label: '$gradeLabel',
                             color: gradeColor,
                           ),
                         if (application.fromNetwork)
@@ -821,7 +844,7 @@ class _ApplicantCard extends ConsumerWidget {
                   const SizedBox(width: AppSpacing.xxs),
                   Expanded(
                     child: Text(
-                      '제외(C) 등록 기술자입니다 · 재지원 경고',
+                      '제외 등록 기술자입니다 · 재지원 경고',
                       style: textTheme.labelSmall!.copyWith(
                         color: AppColors.error,
                         fontWeight: FontWeight.bold,
@@ -900,6 +923,10 @@ class _ApplicantCard extends ConsumerWidget {
               ),
             ),
           ],
+          if (application.hasProposedMix) ...[
+            const SizedBox(height: AppSpacing.xs),
+            _ProposalBox(application: application),
+          ],
           if (application.status.isHired) ...[
             const SizedBox(height: AppSpacing.xxs),
             Text(
@@ -907,6 +934,17 @@ class _ApplicantCard extends ConsumerWidget {
               style: textTheme.labelMedium!.copyWith(
                 color: AppColors.success,
                 fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            // 계약 방식·최종 확정 문서 한 장 (스펙 1.2, v1.10.0)
+            SizedBox(
+              height: AppSpacing.xxl - AppSpacing.xs,
+              child: OutlinedButton.icon(
+                key: Key('application-contract-doc-${application.id}'),
+                onPressed: () => context.push('/contract/${'contract-${application.id}'}'),
+                icon: const Icon(Icons.description_outlined, size: 16),
+                label: const Text('계약 문서 보기'),
               ),
             ),
           ],
@@ -972,6 +1010,115 @@ class _ApplicantCard extends ConsumerWidget {
     'B' => '예비',
     _ => '제외',
   };
+}
+
+/// 희망 구성과 다르게 낸 **제안 등급 구성** + 메모 (스펙 1.2, v1.10.0).
+///
+/// 업체는 제안 구성을 보고 [제안 구성 수락]을 누르면 그 구성이 계약 확정 구성이
+/// 됩니다. 금액 차이 표시는 두지 않습니다.
+class _ProposalBox extends ConsumerWidget {
+  const _ProposalBox({required this.application});
+
+  final JobApplication application;
+
+  static String _mixLabel(Map<String, int> mix) {
+    final parts = [
+      for (final g in const ['기공', '준공', '초공'])
+        if ((mix[g] ?? 0) > 0) '$g ${mix[g]}',
+    ];
+    return parts.isEmpty ? '없음' : parts.join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textTheme = Theme.of(context).textTheme;
+    final proposed = application.proposedGradeMix ?? const <String, int>{};
+    final confirmed = application.confirmedGradeMix;
+    final slot = ref
+        .watch(applicationsProvider)
+        .where((a) => a.id == application.id)
+        .firstOrNull;
+    final current = slot ?? application;
+    final accepted = current.confirmedGradeMix != null;
+
+    return Container(
+      key: Key('application-proposal-${application.id}'),
+      padding: const EdgeInsets.all(AppSpacing.xs),
+      decoration: BoxDecoration(
+        color: AppColors.goldSoft,
+        borderRadius: AppRadii.borderSm,
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            accepted
+                ? '확정 구성 · ${_mixLabel(confirmed!)}'
+                : '제안 등급 구성 · ${_mixLabel(proposed)}',
+            key: Key('application-proposal-mix-${application.id}'),
+            style: textTheme.labelMedium!.copyWith(
+              color: AppColors.gold,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (current.proposalMemo.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.hairline),
+            Text(
+              '메모 · ${current.proposalMemo.trim()}',
+              style: textTheme.bodySmall,
+            ),
+          ],
+          if (!accepted) ...[
+            const SizedBox(height: AppSpacing.xxs),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '희망 구성과 다릅니다. 수락하면 이 구성이 계약 확정 구성이 됩니다. 금액 차이 표시는 없습니다.',
+                    style: textTheme.labelSmall!.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                SizedBox(
+                  height: AppSpacing.xl + AppSpacing.xxs,
+                  child: ElevatedButton(
+                    key: Key('application-confirm-proposal-${application.id}'),
+                    onPressed: () {
+                      final ok = ref
+                          .read(applicationsProvider.notifier)
+                          .confirmProposal(application.id);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            ok
+                                ? '제안 등급 구성을 수락했습니다 · 계약 확정 구성이 됩니다'
+                                : '이미 처리된 제안입니다',
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('제안 구성 수락'),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            const SizedBox(height: AppSpacing.hairline),
+            Text(
+              '업체 컨펌 완료 · 계약 확정 구성이 되었습니다',
+              style: textTheme.labelSmall!.copyWith(
+                color: AppColors.success,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 /// 인맥에게 제안 — 등급별 자리 확인 → 복수 체크 → 순번 1·2·3 수동 지정
@@ -1089,7 +1236,7 @@ class _NetworkProposalSheetState extends ConsumerState<_NetworkProposalSheet> {
                               });
                             },
                             title: Text(
-                              '${contact.nickname} · ${contact.grade.code}',
+                              '${contact.nickname} · ${contact.grade.label}',
                             ),
                             subtitle: Text(
                               '${contact.tradeCode} · ${contact.techTier}'

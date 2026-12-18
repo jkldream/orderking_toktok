@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
-import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
@@ -16,7 +16,10 @@ import 'package:order_king/features/worker/team/application/team_workspace_provi
 /// - 체결 직후 업체에는 팀(팀장·인원수)만, 팀장 배치 확정 후 실제 팀원의
 ///   **이름·등급·투입 날짜만** 보입니다. 연락처와 내부 일당은 비공개입니다.
 class TeamJobsSection extends ConsumerWidget {
-  const TeamJobsSection({super.key});
+  const TeamJobsSection({super.key, this.readOnly = false});
+
+  /// 팀원 화면 — 팀장 오더 일정은 보되 업체 단가·총액은 감춥니다 (스펙 3.3 공유 비대칭).
+  final bool readOnly;
 
   static String _md(DateTime d) => '${d.month}/${d.day}';
 
@@ -93,21 +96,20 @@ class TeamJobsSection extends ConsumerWidget {
     );
   }
 
+  /// 달력에 팀원 배치 — 토글 배치 화면으로 이동합니다 (스펙 3.3, v1.10.0).
   Future<void> _openPlacement(
     BuildContext context,
     WidgetRef ref,
     TeamJob job,
   ) async {
-    final placedMembers = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _TeamPlacementSheet(job: job),
-    );
-    if (placedMembers == null || !context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('팀원 $placedMembers명 배치를 확정했습니다 · 팀원에게 알림을 보냈습니다')),
-    );
+    final result = await context.push<Object?>('/team/dispatch/${job.id}');
+    if (result == null || !context.mounted) return;
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('팀원 배치를 저장했습니다 · 확정 알림을 누르면 팀원에게 알림이 갑니다')),
+      );
+    }
+    ref;
   }
 
   @override
@@ -180,17 +182,34 @@ class TeamJobsSection extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.xxs),
                   Text(
-                    '${job.employerName} · 공종 ${job.trade} · ${job.region}',
+                    readOnly
+                        ? '${job.employerName} · 공종 ${job.trade} · ${job.region}'
+                        : '${job.employerName} · 공종 ${job.trade} · ${job.region}',
                     style: textTheme.bodySmall,
                   ),
-                  Text(
-                    '${_md(job.startDate)}–${_md(job.endDate)} · '
-                    '1인당 ${MoneyFormat.won(job.dailyWage)} × ${job.headcount}명 = '
-                    '총 ${MoneyFormat.won(job.totalAmount)}',
-                    style: textTheme.bodySmall,
-                  ),
+                  // 업체 단가·총액은 팀원 화면에서 감춥니다 (공유 비대칭, 스펙 3.3).
+                  if (!readOnly)
+                    Text(
+                      '${_md(job.startDate)}–${_md(job.endDate)} · '
+                      '1인당 ${MoneyFormat.won(job.dailyWage)} × ${job.headcount}명 = '
+                      '총 ${MoneyFormat.won(job.totalAmount)}',
+                      style: textTheme.bodySmall,
+                    )
+                  else
+                    Text(
+                      '${_md(job.startDate)}–${_md(job.endDate)} · ${job.headcount}명'
+                      ' · 단가·총액 비공개',
+                      style: textTheme.bodySmall,
+                    ),
                   const SizedBox(height: AppSpacing.xs),
-                  if (job.stage == TeamJobStage.open) ...[
+                  if (readOnly)
+                    Text(
+                      '팀원 화면에서는 팀장 오더 일정만 보이고 지원·배치 버튼은 팀장 전용입니다.',
+                      style: textTheme.labelSmall!.copyWith(
+                        color: AppColors.textTertiary,
+                      ),
+                    )
+                  else if (job.stage == TeamJobStage.open) ...[
                     SizedBox(
                       height: AppSpacing.xxl - AppSpacing.xs,
                       child: ElevatedButton.icon(
@@ -358,370 +377,3 @@ class TeamJobsSection extends ConsumerWidget {
   }
 }
 
-/// 팀원 배치 시트 — 팔레트(팀원 색)로 달력 날짜를 칠하고 [확정].
-class _TeamPlacementSheet extends ConsumerStatefulWidget {
-  const _TeamPlacementSheet({required this.job});
-
-  final TeamJob job;
-
-  @override
-  ConsumerState<_TeamPlacementSheet> createState() =>
-      _TeamPlacementSheetState();
-}
-
-class _TeamPlacementSheetState extends ConsumerState<_TeamPlacementSheet> {
-  late DateTime _month;
-  String _selectedMemberId = '';
-  final Map<String, Set<DateTime>> _paint = <String, Set<DateTime>>{};
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _month = DateTime(widget.job.startDate.year, widget.job.startDate.month);
-    final calendar = ref.read(teamCalendarProvider);
-    for (final a in calendar.assignments) {
-      if (a.jobId == widget.job.id && a.memberId.isNotEmpty) {
-        _paint.putIfAbsent(a.memberId, () => <DateTime>{}).add(a.day);
-      }
-    }
-    final members = ref
-        .read(teamSettlementProvider)
-        .where((m) => m.membership.isMember)
-        .toList();
-    if (members.isNotEmpty) _selectedMemberId = members.first.id;
-  }
-
-  static DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
-
-  int get _totalDays => _paint.values.fold<int>(0, (s, d) => s + d.length);
-
-  Future<void> _toggleDay(DateTime day) async {
-    if (_selectedMemberId.isEmpty) return;
-    final d = _dayOnly(day);
-    final set = _paint.putIfAbsent(_selectedMemberId, () => <DateTime>{});
-    if (set.contains(d)) {
-      setState(() {
-        set.remove(d);
-        _error = null;
-      });
-      return;
-    }
-    // 중복 투입 경고 (스펙 3.3) — 그 팀원이 그날 다른 팀 현장에 이미 배정돼 있으면
-    // 경고하고, 그래도 넣을지는 팀장에게 묻습니다.
-    final clash = ref
-        .read(teamCalendarProvider)
-        .assignments
-        .where(
-          (a) =>
-              a.jobId != widget.job.id &&
-              a.memberId == _selectedMemberId &&
-              a.day == d,
-        )
-        .toList();
-    if (clash.isNotEmpty) {
-      final member = ref
-          .read(teamSettlementProvider)
-          .firstWhere((m) => m.id == _selectedMemberId);
-      final force = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('같은 날 다른 현장에 배정돼 있습니다'),
-          content: Text(
-            '${member.name} 님이 ${d.month}/${d.day}에 ${clash.first.siteName}에 이미 들어가 있습니다.\n'
-            '그래도 이 현장에 넣으시겠어요?',
-          ),
-          actions: [
-            TextButton(
-              key: const Key('place-clash-cancel'),
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('취소'),
-            ),
-            TextButton(
-              key: const Key('place-clash-force'),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('그래도 넣기'),
-            ),
-          ],
-        ),
-      );
-      if (force != true || !mounted) return;
-    }
-    setState(() {
-      set.add(d);
-      _error = null;
-    });
-  }
-
-  void _shiftMonth(int delta) {
-    setState(() {
-      _month = DateTime(_month.year, _month.month + delta);
-    });
-  }
-
-  Widget _dayCell({
-    required int index,
-    required int startOffset,
-    required int daysInMonth,
-    required Map<String, TeamMember> memberById,
-    required TextTheme textTheme,
-  }) {
-    final dayNum = index - startOffset + 1;
-    if (dayNum < 1 || dayNum > daysInMonth) {
-      return const SizedBox.shrink();
-    }
-    final day = DateTime(_month.year, _month.month, dayNum);
-    final colors = <int>[];
-    for (final entry in _paint.entries) {
-      if (!entry.value.contains(day)) continue;
-      final m = memberById[entry.key];
-      if (m == null) continue;
-      if (!colors.contains(m.memberColorIndex)) {
-        colors.add(m.memberColorIndex);
-      }
-    }
-    return GestureDetector(
-      key: Key('place-day-$dayNum'),
-      onTap: () => _toggleDay(day),
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.n3),
-        decoration: BoxDecoration(
-          color: AppColors.navySurface,
-          borderRadius: AppRadii.borderSm,
-          border: Border.all(color: AppColors.divider),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('$dayNum', style: textTheme.labelSmall),
-            const SizedBox(height: AppSpacing.hairline),
-            for (final c in colors.take(3))
-              Container(
-                height: AppSpacing.n5,
-                margin: const EdgeInsets.only(bottom: AppSpacing.hairline),
-                decoration: BoxDecoration(
-                  color: SiteColorPalette.at(c),
-                  borderRadius: AppRadii.borderPill,
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _confirm() {
-    if (_totalDays == 0) {
-      setState(() => _error = '달력에 팀원을 먼저 칠해 주세요.');
-      return;
-    }
-    final notifier = ref.read(teamCalendarProvider.notifier);
-    final profiles = {
-      for (final m in ref.read(teamSettlementProvider))
-        if (m.membership.isMember) m.id: m,
-    };
-    final count = notifier.placeTeam(
-      job: widget.job,
-      memberDays: _paint,
-      memberProfiles: profiles,
-    );
-    if (count == 0) {
-      setState(() => _error = '달력에 팀원을 먼저 칠해 주세요.');
-      return;
-    }
-    ref.read(teamJobsProvider.notifier).markPlaced(widget.job.id);
-    final memberCount = _paint.values.where((s) => s.isNotEmpty).length;
-    ref
-        .read(teamActivityProvider.notifier)
-        .log(
-          '${widget.job.siteName} · 팀원 $memberCount명 배치 확정',
-          kind: TeamActivityKind.placement,
-        );
-    Navigator.of(context).pop(memberCount);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final members = ref
-        .watch(teamSettlementProvider)
-        .where((m) => m.membership.isMember)
-        .toList();
-    final memberById = {for (final m in members) m.id: m};
-    final firstDay = DateTime(_month.year, _month.month, 1);
-    final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
-    final startOffset = firstDay.weekday % 7;
-    final cellCount = ((startOffset + daysInMonth + 6) ~/ 7) * 7;
-
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          0,
-          AppSpacing.md,
-          AppSpacing.md,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              '팀원 배치 · ${widget.job.siteName}',
-              style: textTheme.titleMedium!.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xxs),
-            Text(
-              '물감(팀원 색)을 고르고 달력 날짜를 눌러 칠합니다. 확정하면 팀원에게 '
-              '알림만 가고 수락·거절은 없습니다. 팀원 달력과 팀 정산에 바로 반영됩니다.',
-              style: textTheme.bodySmall,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: [
-                for (final m in members)
-                  GestureDetector(
-                    key: Key('place-member-${m.id}'),
-                    onTap: () => setState(() => _selectedMemberId = m.id),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xs,
-                        vertical: AppSpacing.n6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _selectedMemberId == m.id
-                            ? SiteColorPalette.at(
-                                m.memberColorIndex,
-                              ).withValues(alpha: 0.28)
-                            : AppColors.chipBackground,
-                        borderRadius: AppRadii.borderPill,
-                        border: Border.all(
-                          color: _selectedMemberId == m.id
-                              ? SiteColorPalette.at(m.memberColorIndex)
-                              : Colors.transparent,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: AppSpacing.xs,
-                            height: AppSpacing.xs,
-                            decoration: BoxDecoration(
-                              color: SiteColorPalette.at(m.memberColorIndex),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.xxs),
-                          Text(m.name, style: textTheme.labelMedium),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              children: [
-                IconButton(
-                  key: const Key('place-prev'),
-                  tooltip: '이전 달',
-                  onPressed: () => _shiftMonth(-1),
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                Expanded(
-                  child: Text(
-                    '${_month.year}년 ${_month.month}월',
-                    textAlign: TextAlign.center,
-                    style: textTheme.titleSmall,
-                  ),
-                ),
-                IconButton(
-                  key: const Key('place-next'),
-                  tooltip: '다음 달',
-                  onPressed: () => _shiftMonth(1),
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                for (final w in const ['일', '월', '화', '수', '목', '금', '토'])
-                  Expanded(
-                    child: Center(
-                      child: Text(
-                        w,
-                        style: textTheme.labelSmall!.copyWith(
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            Column(
-              children: [
-                for (var week = 0; week * 7 < cellCount; week++) ...[
-                  if (week > 0) const SizedBox(height: AppSpacing.n3),
-                  SizedBox(
-                    height: AppSpacing.xxl + AppSpacing.xxs,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var col = 0; col < 7; col++)
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.hairline,
-                              ),
-                              child: _dayCell(
-                                index: week * 7 + col,
-                                startOffset: startOffset,
-                                daysInMonth: daysInMonth,
-                                memberById: memberById,
-                                textTheme: textTheme,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              '칠한 날 $_totalDays일'
-              '${_selectedMemberId.isEmpty ? '' : ' · 물감 ${memberById[_selectedMemberId]?.name ?? ''}'}',
-              style: textTheme.bodySmall,
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: AppSpacing.xxs),
-              Text(
-                _error!,
-                style: textTheme.bodySmall!.copyWith(color: AppColors.error),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.sm),
-            SizedBox(
-              height: AppSpacing.xxl,
-              child: ElevatedButton(
-                key: const Key('place-confirm'),
-                onPressed: _confirm,
-                child: const Text(
-                  '배치 확정',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
