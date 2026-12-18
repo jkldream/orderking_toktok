@@ -191,11 +191,31 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// 잠긴 계약에서 **추가 계약(2차·3차…)** 조건을 입력받아 새 차수 계약을 만듭니다.
+  /// 원 계약은 잠긴 채로 두고, 새 계약 문서로 바로 넘어갑니다.
+  Future<void> _openAddRound(ContractMock source, int round) async {
+    final created = await showModalBottomSheet<ContractMock>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _AdditionalContractSheet(
+        source: source,
+        nextRound: round,
+      ),
+    );
+    if (created == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${created.contractRound}차 추가 계약을 만들었습니다')),
+    );
+    if (!mounted) return;
+    context.push('/contract/${created.id}');
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final contract = ref
-        .watch(contractsProvider)
+    final contracts = ref.watch(contractsProvider);
+    final contract = contracts
         .where((c) => c.id == widget.contractId)
         .firstOrNull;
 
@@ -228,6 +248,11 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
         : (contract.snapshot?.payMethod ?? '당일');
     final totalPoom = contract.totalPoom;
     final dailyTotal = contract.totalAmount;
+    // 같은 현장·상대방 아래 이어진 계약 한 줄기 (1차 + 추가 계약 2차·3차…)
+    final contractsNotifier = ref.read(contractsProvider.notifier);
+    final family = contractsNotifier.familyOf(contract.id);
+    final nextRound = contractsNotifier.nextRoundFor(contract.id);
+    final familySource = contractsNotifier.rootOf(contract.id) ?? contract;
 
     Widget row(String label, Widget child, {Key? key}) => Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.xs),
@@ -273,12 +298,38 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
               children: [
                 Expanded(
                   child: Text(
-                    '계약 확정 문서 한 장',
+                    contract.isAdditionalContract
+                        ? '${contract.contractRound}차 계약 확정 문서'
+                        : '계약 확정 문서 한 장',
                     style: textTheme.titleMedium!.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
+                if (contract.contractRound > 1) ...[
+                  Container(
+                    key: const Key('contract-doc-round'),
+                    margin: const EdgeInsets.only(right: AppSpacing.xxs),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                      vertical: AppSpacing.n3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.info.withValues(alpha: 0.18),
+                      borderRadius: AppRadii.borderPill,
+                      border: Border.all(
+                        color: AppColors.info.withValues(alpha: 0.6),
+                      ),
+                    ),
+                    child: Text(
+                      '${contract.contractRound}차 추가 계약',
+                      style: textTheme.labelSmall!.copyWith(
+                        color: AppColors.info,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
                 Container(
                   key: const Key('contract-doc-status'),
                   padding: const EdgeInsets.symmetric(
@@ -306,6 +357,52 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
               '전자서명·파일 첨부는 두지 않으며, 별도 사인·도장 계약서는 메모만 남깁니다.',
               style: textTheme.bodySmall,
             ),
+            // 같은 현장·상대방 아래 이어진 계약 한 줄기 — 1차·2차·3차… 차수 배지로 구분
+            if (family.length > 1) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Container(
+                key: const Key('contract-doc-family'),
+                padding: const EdgeInsets.all(AppSpacing.xs),
+                decoration: BoxDecoration(
+                  color: AppColors.navySurface,
+                  borderRadius: AppRadii.borderMd,
+                  border: Border.all(color: AppColors.divider),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '같은 현장 계약 ${family.length}건 — 차수 배지로 구분합니다',
+                      style: textTheme.labelSmall!.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Wrap(
+                      spacing: AppSpacing.xxs,
+                      runSpacing: AppSpacing.xxs,
+                      children: [
+                        for (final c in family)
+                          ChoiceChip(
+                            key: Key('contract-doc-family-${c.id}'),
+                            label: Text(
+                              '${c.contractRound}차'
+                              '${c.id == contract.id ? ' · 지금 문서' : ''}'
+                              '${c.isDocumentLocked ? ' · 잠금' : ' · 확정 대기'}',
+                            ),
+                            selected: c.id == contract.id,
+                            visualDensity: VisualDensity.compact,
+                            onSelected: c.id == contract.id
+                                ? null
+                                : (_) => context.push('/contract/${c.id}'),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.sm),
 
             Container(
@@ -635,6 +732,53 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
+            // 잠긴 계약 — 원 계약의 잠금은 그대로 두고 추가 계약(2차·3차…)을 새로 얹습니다.
+            if (locked) ...[
+              Container(
+                key: const Key('contract-doc-add-round-box'),
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: AppColors.info.withValues(alpha: 0.08),
+                  borderRadius: AppRadii.borderMd,
+                  border: Border.all(color: AppColors.info.withValues(alpha: 0.5)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '추가 계약 ($nextRound차)',
+                      style: textTheme.titleSmall!.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      '잠긴 원 계약(${familySource.contractRound}차)은 그대로 두고, 같은 현장·상대방 아래 '
+                      '$nextRound차 계약을 새로 얹습니다. 추가 계약도 양쪽 확인으로 잠기고 '
+                      '달력·정산 흐름에 함께 올라갑니다.',
+                      style: textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    SizedBox(
+                      height: AppSpacing.xxl,
+                      child: ElevatedButton.icon(
+                        key: const Key('contract-doc-add-round'),
+                        onPressed: () => _openAddRound(familySource, nextRound),
+                        icon: const Icon(
+                          Icons.add_circle_outline_rounded,
+                          size: AppSpacing.iconMd,
+                        ),
+                        label: Text(
+                          '+ 추가 계약 ($nextRound차)',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             SizedBox(
               height: AppSpacing.xxl,
               child: TextButton(
@@ -690,6 +834,435 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 잠긴 계약에서 **추가 계약(2차·3차…)** 조건을 입력하는 시트 (2026-12-19 확정).
+///
+/// 원 계약(1차)은 잠긴 채로 두고, 같은 현장·상대방 아래 새 차수 계약을 만듭니다.
+/// 입력한 조건: 계약 방식 · 기간 · 일당/품수/금액 · 지급 방식 · 메모.
+class _AdditionalContractSheet extends ConsumerStatefulWidget {
+  const _AdditionalContractSheet({
+    required this.source,
+    required this.nextRound,
+  });
+
+  /// 잠긴 계약을 덮고 있는 한 줄기의 원 계약(최상위 root)
+  final ContractMock source;
+
+  /// 새로 만들 차수 (2, 3, 4…)
+  final int nextRound;
+
+  @override
+  ConsumerState<_AdditionalContractSheet> createState() =>
+      _AdditionalContractSheetState();
+}
+
+class _AdditionalContractSheetState
+    extends ConsumerState<_AdditionalContractSheet> {
+  late ContractMethod _method;
+  late DateTime _start;
+  late DateTime _end;
+  late final TextEditingController _wageController;
+  final _poomController = TextEditingController();
+  final _amountController = TextEditingController();
+  final _memoController = TextEditingController();
+  late double _dayPoom;
+  late String _payMethod;
+  String? _error;
+
+  static const _payMethods = ['당일', '익일', '마감 후', '주급', '월말'];
+  static const _poomChoices = [0.5, 1.0, 1.5, 2.0];
+
+  static String _md(DateTime d) => '${d.month}/${d.day}';
+  static String _poomLabel(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v';
+
+  ContractMock get source => widget.source;
+
+  @override
+  void initState() {
+    super.initState();
+    _method = source.effectiveMethod;
+    final today = DateTime.now();
+    final base = DateTime(today.year, today.month, today.day);
+    final afterEnd = source.endDate.add(const Duration(days: 1));
+    _start = afterEnd.isBefore(base) ? base : afterEnd;
+    final span = source.endDate
+        .difference(
+          DateTime(
+            source.startDate.year,
+            source.startDate.month,
+            source.startDate.day,
+          ),
+        )
+        .inDays;
+    _end = _start.add(Duration(days: span < 0 ? 0 : span));
+    _wageController = TextEditingController(text: '${source.dailyWage}');
+    _dayPoom = source.poom > 0 ? source.poom : 1.0;
+    _payMethod = source.payMethod.trim().isNotEmpty
+        ? source.payMethod.trim()
+        : '당일';
+    if (!_payMethods.contains(_payMethod)) _payMethod = '당일';
+    _memoController.text = source.contractMemo;
+    if (source.contractRound >= 1) {
+      // 품수·금액 입력값은 비워 둡니다 — 사용자가 새 차수 조건을 적습니다.
+    }
+  }
+
+  @override
+  void dispose() {
+    _wageController.dispose();
+    _poomController.dispose();
+    _amountController.dispose();
+    _memoController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate({required bool isStart}) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final first = isStart ? today : _start;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: isStart ? _start : _end,
+      firstDate: first,
+      lastDate: today.add(const Duration(days: 365)),
+    );
+    if (picked == null) return;
+    setState(() {
+      if (isStart) {
+        _start = picked;
+        if (_end.isBefore(_start)) _end = _start;
+      } else {
+        _end = picked.isBefore(_start) ? _start : picked;
+      }
+    });
+  }
+
+  void _submit() {
+    final wage = int.tryParse(
+      _wageController.text.replaceAll(',', '').replaceAll(' ', ''),
+    );
+    if (wage == null || wage <= 0) {
+      setState(() => _error = '일당을 숫자로 입력해 주세요.');
+      return;
+    }
+    if (_end.isBefore(_start)) {
+      setState(() => _error = '종료일은 시작일보다 빠를 수 없습니다.');
+      return;
+    }
+    double? poom;
+    int? amount;
+    if (_method.needsPoom) {
+      final parsed = double.tryParse(
+        _poomController.text.trim().replaceAll(',', ''),
+      );
+      if (parsed == null || parsed <= 0) {
+        setState(() => _error = '도급(총 품수)은 총 품수를 0보다 크게 입력해 주세요.');
+        return;
+      }
+      poom = parsed;
+    }
+    if (_method.needsAmount) {
+      final parsed = int.tryParse(
+        _amountController.text.replaceAll(',', '').replaceAll(' ', ''),
+      );
+      if (parsed == null || parsed <= 0) {
+        setState(() => _error = '이 계약 방식은 총 금액이 필요합니다. 금액을 입력해 주세요.');
+        return;
+      }
+      amount = parsed;
+    } else if (_method == ContractMethod.lumpPoom) {
+      final text = _amountController.text.replaceAll(',', '').replaceAll(' ', '');
+      if (text.isNotEmpty) {
+        final parsed = int.tryParse(text);
+        if (parsed == null || parsed <= 0) {
+          setState(() => _error = '총 금액은 숫자로 입력해 주세요.');
+          return;
+        }
+        amount = parsed;
+      }
+    }
+    if (_method == ContractMethod.daily) amount = null;
+
+    final created = ref
+        .read(contractsProvider.notifier)
+        .addAdditionalContract(
+          source.id,
+          method: _method,
+          startDate: _start,
+          endDate: _end,
+          dailyWage: wage,
+          poom: _method == ContractMethod.daily ? _dayPoom : 1.0,
+          contractPoom: _method == ContractMethod.lumpPoom ? poom : null,
+          contractAmount: amount,
+          payMethod: _payMethod,
+          memo: _memoController.text.trim(),
+        );
+    if (created == null) {
+      setState(() => _error = '추가 계약을 만들지 못했습니다.');
+      return;
+    }
+    Navigator.of(context).pop(created);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final round = widget.nextRound;
+    final siteName = source.snapshot?.siteName.trim().isNotEmpty == true
+        ? source.snapshot!.siteName
+        : (source.trade.isNotEmpty ? source.trade : '현장');
+    final worker = source.workerName.trim().isEmpty
+        ? (source.teamLeaderName.trim().isEmpty
+              ? '팀 계약'
+              : '팀 계약 · 팀장 ${source.teamLeaderName}')
+        : source.workerName;
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          MediaQuery.of(context).viewInsets.bottom + AppSpacing.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '추가 계약 ($round차)',
+              key: const Key('add-round-title'),
+              style: textTheme.titleMedium!.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              '$siteName · $worker · ${source.trade}\n'
+              '원 계약(${source.contractRound}차)은 잠긴 채로 두고, 같은 현장·상대방 아래 '
+              '$round차 계약을 새로 만듭니다. 새 계약도 양쪽 확인을 거쳐 잠깁니다.',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+
+            Text(
+              '계약 방식',
+              style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                for (final m in ContractMethod.values)
+                  ChoiceChip(
+                    key: Key('add-round-method-${m.name}'),
+                    label: Text(m.label),
+                    selected: _method == m,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setState(() {
+                      _method = m;
+                      _error = null;
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+
+            Text(
+              '기간',
+              style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    key: const Key('add-round-start-date'),
+                    onPressed: () => _pickDate(isStart: true),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xxs,
+                      ),
+                    ),
+                    child: Text(
+                      '시작 ${_md(_start)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xxs),
+                Expanded(
+                  child: OutlinedButton(
+                    key: const Key('add-round-end-date'),
+                    onPressed: () => _pickDate(isStart: false),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xxs,
+                      ),
+                    ),
+                    child: Text(
+                      '종료 ${_md(_end)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+
+            // 일당 (일당 계약이면 하루 품수도 함께)
+            Row(
+              children: [
+                SizedBox(
+                  width: AppSpacing.iconHero,
+                  child: Text('일당', style: textTheme.bodySmall),
+                ),
+                Expanded(
+                  child: TextField(
+                    key: const Key('add-round-wage-field'),
+                    controller: _wageController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      hintText: '예) 250000',
+                      suffixText: '원',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_method == ContractMethod.daily) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                children: [
+                  SizedBox(
+                    width: AppSpacing.iconHero,
+                    child: Text('하루 품수', style: textTheme.bodySmall),
+                  ),
+                  Expanded(
+                    child: Wrap(
+                      spacing: AppSpacing.xxs,
+                      children: [
+                        for (final value in _poomChoices)
+                          ChoiceChip(
+                            key: Key('add-round-poom-${value.toStringAsFixed(1)}'),
+                            label: Text('${_poomLabel(value)}품'),
+                            selected: _dayPoom == value,
+                            visualDensity: VisualDensity.compact,
+                            onSelected: (_) => setState(() => _dayPoom = value),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (_method.needsPoom) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                children: [
+                  SizedBox(
+                    width: AppSpacing.iconHero,
+                    child: Text('총 품수', style: textTheme.bodySmall),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('add-round-total-poom-field'),
+                      controller: _poomController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        hintText: '예) 12.5',
+                        suffixText: '품',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (_method.needsAmount || _method == ContractMethod.lumpPoom) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                children: [
+                  SizedBox(
+                    width: AppSpacing.iconHero,
+                    child: Text(
+                      _method == ContractMethod.lumpPoom ? '총 금액(선택)' : '총 금액',
+                      style: textTheme.bodySmall,
+                    ),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('add-round-amount-field'),
+                      controller: _amountController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        hintText: '예) 3200000',
+                        suffixText: '원',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xs),
+            Text('지급 방식', style: textTheme.bodySmall),
+            const SizedBox(height: AppSpacing.xxs),
+            Wrap(
+              spacing: AppSpacing.xxs,
+              children: [
+                for (final m in _payMethods)
+                  ChoiceChip(
+                    key: Key('add-round-pay-$m'),
+                    label: Text(m),
+                    selected: _payMethod == m,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setState(() => _payMethod = m),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            TextField(
+              key: const Key('add-round-memo-field'),
+              controller: _memoController,
+              maxLines: 2,
+              maxLength: 300,
+              decoration: const InputDecoration(
+                labelText: '메모 (선택)',
+                hintText: '예) 추가 작업분 — 2차 계약',
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                _error!,
+                key: const Key('add-round-error'),
+                style: textTheme.bodySmall!.copyWith(color: AppColors.error),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.sm),
+            SizedBox(
+              height: AppSpacing.xxl,
+              child: ElevatedButton(
+                key: const Key('add-round-submit'),
+                onPressed: _submit,
+                child: Text(
+                  '$round차 추가 계약 만들기',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

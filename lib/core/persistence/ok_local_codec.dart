@@ -518,6 +518,8 @@ abstract final class OkLocalCodec {
     'isTempSaved': c.isTempSaved,
     'notifiedAt': c.notifiedAt == null ? null : stamp(c.notifiedAt!),
     'isMercenary': c.isMercenary,
+    'parentContractId': c.parentContractId,
+    'contractRound': c.contractRound,
   };
 
   static ContractMock? contractFromJson(Object? raw) {
@@ -594,6 +596,12 @@ abstract final class OkLocalCodec {
       isTempSaved: map['isTempSaved'] == true,
       notifiedAt: parseStamp(map['notifiedAt']),
       isMercenary: map['isMercenary'] == true,
+      parentContractId: asString(map['parentContractId']).isEmpty
+          ? null
+          : asString(map['parentContractId']),
+      contractRound: map['contractRound'] is num
+          ? (map['contractRound'] as num).toInt().clamp(1, 9999)
+          : 1,
     );
   }
 

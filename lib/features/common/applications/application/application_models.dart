@@ -392,6 +392,8 @@ class ContractMock {
     this.isTempSaved = false,
     this.notifiedAt,
     this.isMercenary = false,
+    this.parentContractId,
+    this.contractRound = 1,
   });
 
   final String id;
@@ -498,6 +500,21 @@ class ContractMock {
 
   /// 용병(일반 구인)으로 투입한 사람인가 — 일반 계약과 같은 로직, 구분 표시만
   final bool isMercenary;
+
+  /// **추가 계약(2차·3차…)** — 잠긴 원 계약(`is_locked`)을 풀지 않고
+  /// 같은 현장·상대방 아래 새 차수 계약으로 얹을 때의 원 계약 id
+  /// (DB `contracts.parent_contract_id`). 원 계약 자체는 null입니다.
+  final String? parentContractId;
+
+  /// 계약 차수 — 원 계약은 1, 추가 계약은 2·3·4… (DB `contracts.contract_round`).
+  final int contractRound;
+
+  /// 추가 계약(2차 이상)인가
+  bool get isAdditionalContract =>
+      parentContractId != null && parentContractId!.isNotEmpty;
+
+  /// 차수 배지 글자 — 1차(원 계약)면 빈 문자열, 2차 이상이면 `2차`
+  String get roundBadge => contractRound > 1 ? '$contractRound차' : '';
 
   /// 계약 문서가 양쪽 확인으로 잠겼나 (스펙 1.2 — 방식·금액·품수·기간 잠금)
   bool get isDocumentLocked =>
@@ -696,6 +713,8 @@ class ContractMock {
     bool? isTempSaved,
     DateTime? notifiedAt,
     bool? isMercenary,
+    String? parentContractId,
+    int? contractRound,
     bool clearEmployerConfirmed = false,
     bool clearWorkerConfirmed = false,
   }) => ContractMock(
@@ -743,6 +762,8 @@ class ContractMock {
     isTempSaved: isTempSaved ?? this.isTempSaved,
     notifiedAt: notifiedAt ?? this.notifiedAt,
     isMercenary: isMercenary ?? this.isMercenary,
+    parentContractId: parentContractId ?? this.parentContractId,
+    contractRound: contractRound ?? this.contractRound,
   );
 }
 

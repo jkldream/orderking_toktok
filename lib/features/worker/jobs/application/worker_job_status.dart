@@ -65,6 +65,7 @@ class WorkerJobRow {
     this.employerPhone = '',
     this.jobClosed = false,
     this.jobStatusLabel = '',
+    this.contractRound = 1,
   });
 
   final WorkerJobStage stage;
@@ -125,6 +126,11 @@ class WorkerJobRow {
 
   /// '공고 중' / '마감' / '정원 충족' / '공고 종료'
   final String jobStatusLabel;
+
+  /// 계약 차수 — 원 계약은 1, 추가 계약(2차·3차…)은 2 이상
+  final int contractRound;
+
+  bool get isAdditionalContract => contractRound > 1;
 
   bool get isContract => contractId != null && contractId!.isNotEmpty;
 
@@ -279,6 +285,7 @@ WorkerJobBoard buildWorkerJobBoard({
       jobStatusLabel: job == null
           ? (contract.jobId.isNotEmpty ? '공고 종료' : '')
           : (job.isHidden ? '운영자 숨김' : job.status.label),
+      contractRound: contract.contractRound,
     );
   }
 

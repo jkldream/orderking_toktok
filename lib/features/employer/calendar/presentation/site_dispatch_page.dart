@@ -790,6 +790,7 @@ class _PlacementRow extends ConsumerWidget {
                           '${contract.workerName}'
                           '${contract.techTier.isEmpty ? '' : ' · ${contract.techTier}'}'
                           '${contract.isTeamContract ? ' · 팀 계약' : ''}'
+                          '${contract.contractRound > 1 ? ' · ${contract.contractRound}차 계약' : ''}'
                           '${contract.noShow ? ' · 미출역' : ''}',
                           style: textTheme.titleSmall,
                         ),
@@ -851,6 +852,11 @@ class _PlacementRow extends ConsumerWidget {
                     ),
                   ),
                   if (contract.paymentSent) const OkChip(label: '입금 완료 전송'),
+                  if (contract.contractRound > 1)
+                    OkChip(
+                      label: '${contract.contractRound}차 계약',
+                      color: AppColors.info,
+                    ),
                   if (contract.autoConfirmedAt != null)
                     const OkChip(label: '무응답 자동 확정'),
                   if (locked)

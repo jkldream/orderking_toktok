@@ -14,14 +14,16 @@ import 'package:order_king/features/worker/dashboard/presentation/widgets/worker
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_day_detail_card.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_month_calendar.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_poom_change_log.dart';
-import 'package:order_king/features/worker/jobs/presentation/widgets/worker_job_status_panel.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/month_bar_layout.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
-/// 워커 '개인' — 이번 달 출역 달력 + 내 일감 현황 + 수입 요약.
+/// 워커 '개인' — 이번 달 출역 달력 + 선택한 날짜 상세 + 수입 요약.
 ///
 /// 업체 '현장' 탭처럼 **들어오자마자 상단에 월 달력**을 놓습니다 (2026-12-18 확정 검수안).
+/// 달력 바로 아래에 **선택한 날짜 상세**([WorkerDayDetailCard])를 두어, 날짜를 누르면
+/// 스크롤하지 않아도 위쪽 화면에서 바로 그 날 상세가 바뀌어 보입니다 (2026-12-19 확정).
+/// 월별 수입 요약과 품수 변경 기록은 날짜 상세 아래로 내립니다.
 /// 업체 달력과 같은 엔진(월 격자·4px 막대·레인·‹ › 이동)을 쓰되, 여기서는
 /// **보기만** 합니다. 현장 추가·수정·공종 페인팅·이의 신고 자리는 없습니다.
 /// 숫자는 전부 [Mocks.workerShifts] 한 곳에서 계산합니다 — 달력 막대, 날짜 상세,
@@ -174,9 +176,32 @@ class WorkerDashboardPage extends ConsumerWidget {
         const SizedBox(height: AppSpacing.xs),
         _Legend(hasRest: state.monthRestDays.isNotEmpty),
         const SizedBox(height: AppSpacing.sm),
-        // 내 일감 현황 박스 — 일감 게시판에서 `개인` 스케줄 페이지 안으로 옮겼습니다 (검수안 5).
-        const WorkerJobStatusPanel(),
+        // **선택한 날짜 상세를 달력 바로 아래에** 둡니다 (2026-12-19 확정).
+        // 날짜를 누르면 스크롤하지 않아도 위쪽 화면에서 바로 상세가 바뀝니다.
+        WorkerDayDetailCard(
+          date: state.selectedDate,
+          shifts: state.shiftsOn(state.selectedDate),
+          onConfirmPaid: (shift) => _confirmPaid(context, notifier, shift),
+          onClaimUnpaid: (shift) => _claimUnpaid(context, notifier, shift),
+          onWithdrawClaim: (shift) => _withdrawClaim(context, notifier, shift),
+          footer: WorkerDayDiary(
+            date: state.selectedDate,
+            shifts: state.shiftsOn(state.selectedDate),
+          ),
+        ),
+        // 늘어나는 계약 변경은 상대(나)의 수락이 있어야 반영됩니다 (스펙 1.3).
+        const SizedBox(height: AppSpacing.xs),
+        ContractChangeRequestForDay(
+          date: state.selectedDate,
+          contractIds: state
+              .shiftsOn(state.selectedDate)
+              .map((s) => s.contractId)
+              .where((id) => id.isNotEmpty)
+              .toSet()
+              .toList(),
+        ),
         const SizedBox(height: AppSpacing.sm),
+        // 월별 수입 요약은 날짜 상세 아래로 내립니다.
         if (hasShifts) ...[
           _totalCard(context, income: income),
           const SizedBox(height: AppSpacing.sm),
@@ -217,42 +242,16 @@ class WorkerDashboardPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-        ],
-        if (!hasShifts)
+          _monthSummary(context, state: state, income: income),
+          const SizedBox(height: AppSpacing.sm),
+          WorkerPoomChangeLog(month: month),
+        ] else
           OkEmptyState(
             message: isCurrentMonth
                 ? '이번 달 출역 기록이 아직 없습니다.\n일감을 잡으면 여기에 출역과 수입이 쌓입니다.'
                 : '${month.month}월에는 출역 기록이 없습니다.',
             icon: Icons.calendar_month_outlined,
-          )
-        else ...[
-          _monthSummary(context, state: state, income: income),
-          const SizedBox(height: AppSpacing.sm),
-          WorkerDayDetailCard(
-            date: state.selectedDate,
-            shifts: state.shiftsOn(state.selectedDate),
-            onConfirmPaid: (shift) => _confirmPaid(context, notifier, shift),
-            onClaimUnpaid: (shift) => _claimUnpaid(context, notifier, shift),
-            onWithdrawClaim: (shift) => _withdrawClaim(context, notifier, shift),
-            footer: WorkerDayDiary(
-              date: state.selectedDate,
-              shifts: state.shiftsOn(state.selectedDate),
-            ),
           ),
-          // 늘어나는 계약 변경은 상대(나)의 수락이 있어야 반영됩니다 (스펙 1.3).
-          const SizedBox(height: AppSpacing.xs),
-          ContractChangeRequestForDay(
-            date: state.selectedDate,
-            contractIds: state
-                .shiftsOn(state.selectedDate)
-                .map((s) => s.contractId)
-                .where((id) => id.isNotEmpty)
-                .toSet()
-                .toList(),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          WorkerPoomChangeLog(month: month),
-        ],
         const SizedBox(height: AppSpacing.md),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),

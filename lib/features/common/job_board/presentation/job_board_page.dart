@@ -9,7 +9,6 @@ import 'package:order_king/features/common/applications/application/applications
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_providers.dart';
 import 'package:order_king/features/common/job_board/presentation/widgets/site_comment_section.dart';
-import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
 import 'package:order_king/features/worker/jobs/presentation/widgets/worker_apply_info_sheet.dart';
 import 'package:order_king/features/worker/profile/application/worker_profile_provider.dart';
 import 'package:order_king/shared/models/ui_models.dart';
@@ -174,11 +173,6 @@ class JobBoardPage extends ConsumerWidget {
     final canApply = !readOnly && isWorker;
     final isEmployer = !readOnly && !isWorker;
 
-    // ‘구인글만 보기’ — 업체 모드에서 우리 회사가 올린 공구만 남깁니다 (검수 40).
-    final company = ref.watch(companyProfileProvider);
-    if (isEmployer && filter.myJobsOnly) {
-      jobs = jobs.where((j) => isMyJobPost(j, company)).toList();
-    }
     final hasFilter = filter.hasAny;
 
     // 지원자 총 인원 — 목록에 보이는 공고들의 지원자 수 합 (검수 22)
@@ -192,16 +186,9 @@ class JobBoardPage extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 업체 — 우리 업체 구인글만 보기 토글 (2026-12-18 팀장 직접 검수 40)
-        if (isEmployer)
-          _MyJobsToggle(
-            checked: filter.myJobsOnly,
-            onChanged: (v) => ref
-                .read(jobBoardFilterProvider.notifier)
-                .update(filter.copyWith(myJobsOnly: v)),
-          ),
-        // 내 일감 현황 박스(지원·제안|체결확정|입금대기|완료)는 2026-12-18 확정 검수안으로
-        // 일감 게시판에서 완전히 빼고, 워커 `개인`·`팀` 각 스케줄 페이지 안으로 옮겼습니다.
+        // `내 구인글만 보기` 체크박스는 2026-12-19 확정으로 제거했습니다 —
+        // 구인 게시판은 순수 전체 게시판으로 두고, 내 공고·지원자·체결 현황은
+        // 정렬 줄 오른쪽 `내 구인 현황` 별도 페이지에서 봅니다.
         // 유입 명분 (스펙 0.1, v1.9.0): 회원가입 무료 · 구인구직 글 등록 무료.
         // 업체·기술자 양쪽 모두 첫 화면(게시판)에서 무료·무장벽을 먼저 봅니다.
         if (!readOnly) _WelcomeLine(isWorker: isWorker),
@@ -218,6 +205,8 @@ class JobBoardPage extends ConsumerWidget {
             order: ref.watch(jobSortOrderProvider),
             onChanged: (order) =>
                 ref.read(jobSortOrderProvider.notifier).select(order),
+            // 정렬 줄 오른쪽 끝 — 같은 패턴의 현황 진입 버튼 (2026-12-19 확정)
+            trailing: _statusEntryButton(context, isWorker: isWorker),
           ),
         OkSectionHeader(
           title:
@@ -232,14 +221,10 @@ class JobBoardPage extends ConsumerWidget {
                       filter.teamOnly)
               ? '필터 초기화'
               : null,
-          onAction: () => ref
-              .read(jobBoardFilterProvider.notifier)
-              .update(
-                JobBoardFilter(
-                  // ‘구인글만 보기’는 업체 화면의 보기 방식이라 초기화하지 않습니다.
-                  myJobsOnly: filter.myJobsOnly,
-                ),
-              ),
+          onAction: () =>
+              ref
+                  .read(jobBoardFilterProvider.notifier)
+                  .update(const JobBoardFilter()),
         ),
         Expanded(
           child: jobs.isEmpty && !(isEmployer && archived.isNotEmpty)
@@ -328,6 +313,31 @@ class JobBoardPage extends ConsumerWidget {
     );
   }
 
+  /// 정렬 줄 오른쪽 끝의 현황 진입 버튼 — 워커는 `내 일감 현황`(JobSeekingHistoryPage),
+  /// 업체는 `내 구인 현황`(EmployerJobStatusPage) 별도 전체 화면으로 이동합니다.
+  /// 팀 화면의 `팀 현황` 버튼과 같은 아이콘·버튼 패턴입니다 (2026-12-19 확정).
+  Widget _statusEntryButton(BuildContext context, {required bool isWorker}) {
+    return TextButton.icon(
+      key: Key(
+        isWorker ? 'job-board-my-status' : 'job-board-employer-status',
+      ),
+      onPressed: () => context.push(
+        isWorker ? '/jobs/my-applications' : '/employer/job-status',
+      ),
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, AppSpacing.xl),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        foregroundColor: AppColors.gold,
+      ),
+      icon: const Icon(Icons.assignment_outlined, size: AppSpacing.iconSm),
+      label: Text(
+        isWorker ? '내 일감 현황' : '내 구인 현황',
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+
   /// 공고가 하나도 없을 때 — 모드마다 다음 행동이 다릅니다.
   ///
   /// - 업체: 아직 쓴 공고가 없음 → [구인글 쓰기] (등록 화면으로)
@@ -339,13 +349,8 @@ class JobBoardPage extends ConsumerWidget {
     required bool isWorker,
     required bool hasFilter,
   }) {
-    void resetFilter() => ref
-        .read(jobBoardFilterProvider.notifier)
-        .update(
-          JobBoardFilter(
-            myJobsOnly: ref.read(jobBoardFilterProvider).myJobsOnly,
-          ),
-        );
+    void resetFilter() =>
+        ref.read(jobBoardFilterProvider.notifier).update(const JobBoardFilter());
 
     if (hasFilter) {
       return OkEmptyState(
@@ -461,95 +466,18 @@ class _ReportDialogState extends State<_ReportDialog> {
   }
 }
 
-/// 업체 구인 탭 맨 위 — **우리 업체가 올린 구인글만 보기** 토글
-/// (2026-12-18 팀장 직접 검수 40).
-class _MyJobsToggle extends StatelessWidget {
-  const _MyJobsToggle({required this.checked, required this.onChanged});
-
-  final bool checked;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.xs,
-        AppSpacing.md,
-        0,
-      ),
-      child: Material(
-        color: checked ? AppColors.goldSoft : AppColors.chipBackground,
-        borderRadius: AppRadii.borderMd,
-        child: InkWell(
-          key: const Key('my-jobs-only-toggle'),
-          borderRadius: AppRadii.borderMd,
-          onTap: () => onChanged(!checked),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: AppSpacing.xs,
-            ),
-            decoration: BoxDecoration(
-              borderRadius: AppRadii.borderMd,
-              border: Border.all(
-                color: checked ? AppColors.gold : AppColors.divider,
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  checked
-                      ? Icons.check_box_rounded
-                      : Icons.check_box_outline_blank_rounded,
-                  size: AppSpacing.iconMd,
-                  color: checked ? AppColors.gold : AppColors.textTertiary,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: Text(
-                    '구인글만 보기',
-                    style: textTheme.titleSmall?.copyWith(
-                      color: checked ? AppColors.gold : AppColors.textPrimary,
-                      fontWeight: checked ? FontWeight.w700 : null,
-                    ),
-                  ),
-                ),
-                Text(
-                  checked ? '우리 업체 공고만' : '전체 공고',
-                  style: textTheme.labelSmall!.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 우리 업체가 올린 공고인가 — 회사명(닉네임 덩어리)이나 구인자 이름으로 대조합니다.
-bool isMyJobPost(JobPostingMock job, CompanyProfile company) {
-  final names = <String>{
-    company.companyName.trim(),
-    company.managerName.trim(),
-    Mocks.myProfile.companyName,
-    Mocks.myEmployerBundle.nickname,
-  }..removeWhere((n) => n.isEmpty);
-  if (names.contains(job.employerName.trim())) return true;
-  if (names.contains(job.employer.nickname.trim())) return true;
-  return false;
-}
-
 /// 정렬 — 기본은 최신순, 근무 시작일 가까운 순은 옵션 (스펙 1.1, v1.12.0)
+/// 오른쪽 끝에는 현황 별도 페이지로 가는 진입 버튼([trailing])이 붙습니다.
 class _SortBar extends StatelessWidget {
-  const _SortBar({required this.order, required this.onChanged});
+  const _SortBar({
+    required this.order,
+    required this.onChanged,
+    this.trailing,
+  });
 
   final JobSortOrder order;
   final ValueChanged<JobSortOrder> onChanged;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -572,6 +500,8 @@ class _SortBar extends StatelessWidget {
                 onSelected: (_) => onChanged(value),
               ),
             ),
+          const Spacer(),
+          if (trailing != null) Flexible(child: trailing!),
         ],
       ),
     );

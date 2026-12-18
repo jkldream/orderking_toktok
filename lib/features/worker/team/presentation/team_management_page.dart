@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
@@ -16,7 +17,6 @@ import 'package:order_king/features/worker/team/presentation/widgets/team_dashbo
 import 'package:order_king/features/worker/team/presentation/widgets/team_jobs_section.dart';
 import 'package:order_king/features/worker/team/presentation/widgets/team_leave_section.dart';
 import 'package:order_king/features/worker/team/presentation/widgets/team_month_calendar_section.dart';
-import 'package:order_king/features/worker/jobs/presentation/widgets/worker_job_status_panel.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
 /// 팀 정산 — 팀장 확인 → 팀원 확인 2단계.
@@ -114,6 +114,9 @@ class TeamManagementPage extends ConsumerWidget {
                         ),
                       ),
                       const Spacer(),
+                      // 현황 별도 페이지 진입 — 일감·구인 게시판과 같은 패턴 (2026-12-19 확정)
+                      _statusEntryButton(context),
+                      const SizedBox(width: AppSpacing.xs),
                       Flexible(
                         child: Text(
                           '${now.month}월 · 팀원 ${members.length}명'
@@ -160,15 +163,11 @@ class TeamManagementPage extends ConsumerWidget {
                 // (2026-12-18 확정 검수안 4 — 예전에는 하위 `일정` 탭 안에만 있었다).
                 TeamMonthCalendarSection(readOnly: memberView),
                 const SizedBox(height: AppSpacing.sm),
-                // 내 일감 현황 박스 — 일감 게시판에서 `팀` 스케줄 페이지 안으로 옮겼습니다 (검수안 5).
-                const WorkerJobStatusPanel(),
+                // 달력 아래에는 선택한 날짜의 팀 배치/상세(달력 안 현장 박스)에 이어
+                // 하위 탭이 바로 이어집니다. 현황 박스는 별도 페이지로 옮겼습니다 (2026-12-19 확정).
+                _subTabBar(context, ref, tab),
                 const SizedBox(height: AppSpacing.sm),
                 _teamSummaryCard(context, info),
-                const SizedBox(height: AppSpacing.sm),
-
-                // 하위 탭 — [정산 | 팀원 | 공고·초대]
-                // (팀 달력은 이제 페이지 맨 위에 항상 있어 `일정` 탭을 더 두지 않습니다)
-                _subTabBar(context, ref, tab),
                 const SizedBox(height: AppSpacing.sm),
 
                 // ── 정산 ────────────────────────────────────────────
@@ -378,6 +377,26 @@ class TeamManagementPage extends ConsumerWidget {
             doneSum: doneSum,
           ),
       ],
+    );
+  }
+
+  /// 현황 별도 페이지 진입 버튼 — 일감 게시판의 `내 일감 현황`, 구인 게시판의
+  /// `내 구인 현황`과 같은 패턴의 아이콘·버튼 (2026-12-19 확정).
+  Widget _statusEntryButton(BuildContext context) {
+    return TextButton.icon(
+      key: const Key('team-status-button'),
+      onPressed: () => context.push('/jobs/my-applications'),
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, AppSpacing.xl),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        foregroundColor: AppColors.gold,
+      ),
+      icon: const Icon(Icons.assignment_outlined, size: AppSpacing.iconSm),
+      label: const Text(
+        '팀 현황',
+        style: TextStyle(fontWeight: FontWeight.w700),
+      ),
     );
   }
 

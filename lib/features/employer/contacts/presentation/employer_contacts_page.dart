@@ -8,6 +8,7 @@ import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/contacts/application/directory_providers.dart';
+import 'package:order_king/features/common/contacts/presentation/widgets/contact_filter_widgets.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
@@ -141,14 +142,11 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
     final list = byKind
         .where((c) => _gradeFilter == null || c.grade == _gradeFilter)
         .toList();
-    final personalCount = byTrade
-        .where((c) => c.kind == DirectoryKind.personal)
-        .length;
-    final teamCount = byTrade.where((c) => c.isTeam).length;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // 상단 압축(2026-12-19 확정) — 제목 한 줄 + (공종 ▾ | 전체/개인/팀) 한 줄
+        // + 파일 책갈피 탭 한 줄. 인맥 장부 목록이 화면을 넓게 씁니다.
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
@@ -177,110 +175,51 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
             AppSpacing.md,
             AppSpacing.xs,
           ),
-          child: Text(
-            '함께 일한 워커를 최우선 · 예비 · 제외로 저장해 두는 장부입니다.',
-            style: textTheme.bodySmall,
-          ),
-        ),
-        // 공종 필터 (스펙 2.3 공종 → 등급 → 분류 트리)
-        SizedBox(
-          height: AppSpacing.xxl,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _filterChip(
-                key: const Key('contact-trade-all'),
-                label: '전체 공종',
-                selected: _tradeFilter == null,
-                color: AppColors.gold,
-                onTap: () => setState(() => _tradeFilter = null),
-              ),
-              for (final trade in trades)
-                _filterChip(
-                  key: Key('contact-trade-$trade'),
-                  label: trade,
-                  selected: _tradeFilter == trade,
-                  color: AppColors.gold,
-                  onTap: () => setState(
-                    () => _tradeFilter = _tradeFilter == trade ? null : trade,
-                  ),
+              // 공종 가로 칩 나열 → `전체 공종 ▾` 드롭다운 하나로 접기
+              Flexible(
+                child: ContactTradeDropdown(
+                  buttonKey: const Key('contact-trade-dropdown'),
+                  itemKeyPrefix: 'contact-trade',
+                  trades: trades,
+                  selected: _tradeFilter,
+                  onChanged: (trade) => setState(() => _tradeFilter = trade),
                 ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              _KindSegment(
+                value: _kindFilter,
+                onChanged: (kind) => setState(() => _kindFilter = kind),
+              ),
             ],
           ),
         ),
-        // 팀 / 개인 구분 (스펙 1.8·2.3, v1.9.0) — 팀은 팀 단위 일정·등급별 인원·정산을 쓰고,
-        // 개인은 개인 단위 제안·금액 계산이라 장부에서 먼저 나눠 봅니다.
-        SizedBox(
-          height: AppSpacing.xxl,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            children: [
-              _filterChip(
-                key: const Key('contact-kind-all'),
-                label: '전체 인맥 ${byTrade.length}',
-                selected: _kindFilter == null,
-                color: AppColors.gold,
-                onTap: () => setState(() => _kindFilter = null),
-              ),
-              _filterChip(
-                key: const Key('contact-kind-personal'),
-                label: '개인 $personalCount',
-                selected: _kindFilter == DirectoryKind.personal,
-                color: AppColors.info,
+        // 파일 책갈피(인덱스) 탭 — 전체 · 최우선 · 예비 · 제외 (건수 포함)
+        ContactBookmarkTabs(
+          tabs: [
+            ContactBookmarkTab(
+              key: const Key('contact-filter-all'),
+              label: '전체 ${byKind.length}',
+              selected: _gradeFilter == null,
+              color: AppColors.gold,
+              onTap: () => setState(() => _gradeFilter = null),
+            ),
+            for (final grade in DirectoryGrade.values)
+              ContactBookmarkTab(
+                key: Key('contact-filter-${grade.code}'),
+                label:
+                    '${grade.label} '
+                    '${byKind.where((c) => c.grade == grade).length}',
+                selected: _gradeFilter == grade,
+                color: _gradeColor(grade),
                 onTap: () => setState(
-                  () => _kindFilter =
-                      _kindFilter == DirectoryKind.personal
-                      ? null
-                      : DirectoryKind.personal,
+                  () => _gradeFilter = _gradeFilter == grade ? null : grade,
                 ),
               ),
-              _filterChip(
-                key: const Key('contact-kind-team'),
-                label: '팀 $teamCount',
-                selected: _kindFilter == DirectoryKind.team,
-                color: AppColors.gold,
-                onTap: () => setState(
-                  () => _kindFilter = _kindFilter == DirectoryKind.team
-                      ? null
-                      : DirectoryKind.team,
-                ),
-              ),
-            ],
-          ),
+          ],
         ),
-        // 분류 칩 — 최우선 · 예비 · 제외 (A/B/C 표시는 없앴습니다, 검수 32)
-        // 인원 수는 **지금 걸린 공종·팀/개인 필터 안에서** 세어 전체 = 세 분류 합이 맞습니다 (검수 33)
-        SizedBox(
-          height: AppSpacing.xxl,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            children: [
-              _filterChip(
-                key: const Key('contact-filter-all'),
-                label: '전체 ${byKind.length}',
-                selected: _gradeFilter == null,
-                color: AppColors.gold,
-                onTap: () => setState(() => _gradeFilter = null),
-              ),
-              for (final grade in DirectoryGrade.values)
-                _filterChip(
-                  key: Key('contact-filter-${grade.code}'),
-                  label:
-                      '${grade.label} '
-                      '${byKind.where((c) => c.grade == grade).length}',
-                  selected: _gradeFilter == grade,
-                  color: _gradeColor(grade),
-                  onTap: () => setState(
-                    () => _gradeFilter = _gradeFilter == grade ? null : grade,
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
         Expanded(
           child: list.isEmpty
               ? OkEmptyState(
@@ -354,42 +293,6 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
           isAvailable: d % 7 == 0 || d % 7 == 6 || d > now.day + 10,
         ),
     ];
-  }
-
-  Widget _filterChip({
-    required Key key,
-    required String label,
-    required bool selected,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(right: AppSpacing.xxs),
-      child: GestureDetector(
-        key: key,
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.n14),
-          margin: const EdgeInsets.symmetric(vertical: AppSpacing.n6),
-          decoration: BoxDecoration(
-            color: selected
-                ? color.withValues(alpha: 0.18)
-                : AppColors.chipBackground,
-            borderRadius: AppRadii.borderPill,
-            border: Border.all(color: selected ? color : Colors.transparent),
-          ),
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium!.copyWith(
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? color : AppColors.textSecondary,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _contactCard(
@@ -1345,6 +1248,92 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+/// `전체 / 개인 / 팀` 작은 세그먼트 토글 — 공종 드롭다운과 같은 줄에 컴팩트하게 (2026-12-19 확정).
+class _KindSegment extends StatelessWidget {
+  const _KindSegment({required this.value, required this.onChanged});
+
+  final DirectoryKind? value;
+  final ValueChanged<DirectoryKind?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    Widget item(
+      String label,
+      Key key,
+      bool selected,
+      Color color,
+      VoidCallback onTap,
+    ) =>
+        GestureDetector(
+          key: key,
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.n7,
+              vertical: AppSpacing.n3,
+            ),
+            decoration: BoxDecoration(
+              color: selected
+                  ? color.withValues(alpha: 0.2)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppSpacing.xxl),
+              border: Border.all(
+                color: selected ? color : Colors.transparent,
+              ),
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              style: textTheme.labelSmall!.copyWith(
+                color: selected ? color : AppColors.textSecondary,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+              ),
+            ),
+          ),
+        );
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.hairline),
+      decoration: BoxDecoration(
+        color: AppColors.chipBackground,
+        borderRadius: BorderRadius.circular(AppSpacing.xxl),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          item(
+            '전체',
+            const Key('contact-kind-all'),
+            value == null,
+            AppColors.gold,
+            () => onChanged(null),
+          ),
+          item(
+            '개인',
+            const Key('contact-kind-personal'),
+            value == DirectoryKind.personal,
+            AppColors.info,
+            () => onChanged(
+              value == DirectoryKind.personal ? null : DirectoryKind.personal,
+            ),
+          ),
+          item(
+            '팀',
+            const Key('contact-kind-team'),
+            value == DirectoryKind.team,
+            AppColors.gold,
+            () => onChanged(value == DirectoryKind.team ? null : DirectoryKind.team),
+          ),
+        ],
       ),
     );
   }

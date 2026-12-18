@@ -130,7 +130,7 @@ void main() {
     // 인맥은 네 번째(3) — 기술자 쪽 장부(사람만)를 쓴다. 업체 장부 데이터가 새어 들어오지 않는다.
     await tester.tap(navLabel('인맥'));
     await tester.pumpAndSettle();
-    expect(find.text('내가 부르거나 함께 일한 워커·팀원만 저장합니다.'), findsOneWidget);
+    expect(find.textContaining('내가 부르거나 함께 일한 워커·팀원만 저장합니다.'), findsOneWidget);
     expect(find.text('6명 저장'), findsOneWidget);
     expect(find.text('성실한목수'), findsNothing);
     expect(

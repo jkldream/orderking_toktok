@@ -191,10 +191,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // 내 일감 현황 박스는 `개인` 스케줄 페이지 안에 있다 (검수안 5).
-      await tester.tap(
-        find.descendant(of: find.byType(NavigationBar), matching: find.text('개인')),
-      );
+      // 내 일감 현황은 일감 게시판 정렬 줄 오른쪽 버튼 → 별도 전체 화면이다 (2026-12-19 확정).
+      await tester.tap(find.byKey(const Key('job-board-my-status')));
       await tester.pumpAndSettle();
       // 완료 단계(입금 확인이 끝나 잠긴 계약)로 이동
       await tester.ensureVisible(

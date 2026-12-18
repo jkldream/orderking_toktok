@@ -9,6 +9,7 @@ import 'package:order_king/features/worker/contacts/application/worker_directory
 import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
+import 'package:order_king/features/common/contacts/presentation/widgets/contact_filter_widgets.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 import 'package:order_king/core/utils/tel_launcher.dart';
@@ -221,6 +222,8 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // 상단 압축(2026-12-19 확정) — 업체 인맥과 같은 구조:
+        // 제목 한 줄 + 안내 한 줄 + `전체 공종 ▾` 한 줄 + 파일 책갈피 탭 한 줄.
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
@@ -250,10 +253,14 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
             AppSpacing.xs,
           ),
           child: Text(
-            '내가 부르거나 함께 일한 워커·팀원만 저장합니다.',
-            style: textTheme.bodySmall,
+            '내가 부르거나 함께 일한 워커·팀원만 저장합니다. '
+            '업체는 인맥에 저장하지 않습니다',
+            style: textTheme.labelSmall!.copyWith(
+              color: AppColors.textSecondary,
+            ),
           ),
         ),
+        // 공종 가로 칩 나열 → `전체 공종 ▾` 드롭다운 하나로 접기
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
@@ -261,85 +268,57 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
             AppSpacing.md,
             AppSpacing.xs,
           ),
-          child: Text(
-            '업체는 인맥에 저장하지 않습니다 — 업체와의 이력은 계약·스케줄 기록에만 남습니다.',
-            style: textTheme.bodySmall!.copyWith(
-              color: AppColors.textTertiary,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ContactTradeDropdown(
+              buttonKey: const Key('worker-contact-trade-dropdown'),
+              itemKeyPrefix: 'worker-contact-trade',
+              trades: trades,
+              selected: _tradeFilter,
+              onChanged: (trade) => setState(() {
+                _tradeFilter = trade;
+              }),
             ),
           ),
         ),
-        // 공종 필터 — 폰 폭(360dp)에서도 잘리지 않게 줄바꿈(Wrap)으로 깝니다.
-        // (전에는 가로 스크롤이라 오른쪽 칩이 "도…"로 잘려 보였습니다 — 구름이 1차 검수)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Wrap(
-            key: const Key('worker-contact-trade-filters'),
-            runSpacing: AppSpacing.xxs,
-            children: [
-              _filterChip(
-                key: const Key('worker-contact-trade-all'),
-                label: '전체 공종',
-                selected: _tradeFilter == null,
-                color: AppColors.gold,
-                onTap: () => setState(() => _tradeFilter = null),
-              ),
-              for (final trade in trades)
-                _filterChip(
-                  key: Key('worker-contact-trade-$trade'),
-                  label: trade,
-                  selected: _tradeFilter == trade,
-                  color: AppColors.gold,
-                  onTap: () => setState(
-                    () => _tradeFilter = _tradeFilter == trade ? null : trade,
-                  ),
-                ),
-            ],
-          ),
-        ),
-        // 분류 필터 — 최우선 A · 예비 B · 제외 C + 숨긴 인맥 (여기도 줄바꿈)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Wrap(
-            key: const Key('worker-contact-grade-filters'),
-            runSpacing: AppSpacing.xxs,
-            children: [
-              _filterChip(
-                key: const Key('worker-contact-filter-all'),
-                label: '전체 ${visibleAll.length}',
-                selected: _gradeFilter == null && !_showHidden,
-                color: AppColors.gold,
+        // 파일 책갈피(인덱스) 탭 — 전체 · 최우선 · 예비 · 제외 · 숨긴 (건수 포함)
+        ContactBookmarkTabs(
+          tabs: [
+            ContactBookmarkTab(
+              key: const Key('worker-contact-filter-all'),
+              label: '전체 ${visibleAll.length}',
+              selected: _gradeFilter == null && !_showHidden,
+              color: AppColors.gold,
+              onTap: () => setState(() {
+                _gradeFilter = null;
+                _showHidden = false;
+              }),
+            ),
+            for (final grade in DirectoryGrade.values)
+              ContactBookmarkTab(
+                key: Key('worker-contact-filter-${grade.code}'),
+                label:
+                    '${grade.label} '
+                    '${visibleAll.where((c) => c.grade == grade).length}',
+                selected: _gradeFilter == grade && !_showHidden,
+                color: _gradeColor(grade),
                 onTap: () => setState(() {
-                  _gradeFilter = null;
                   _showHidden = false;
+                  _gradeFilter = _gradeFilter == grade ? null : grade;
                 }),
               ),
-              for (final grade in DirectoryGrade.values)
-                _filterChip(
-                  key: Key('worker-contact-filter-${grade.code}'),
-                  label:
-                      '${grade.label} '
-                      '${visibleAll.where((c) => c.grade == grade).length}',
-                  selected: _gradeFilter == grade && !_showHidden,
-                  color: _gradeColor(grade),
-                  onTap: () => setState(() {
-                    _showHidden = false;
-                    _gradeFilter = _gradeFilter == grade ? null : grade;
-                  }),
-                ),
-              _filterChip(
-                key: const Key('worker-contact-filter-hidden'),
-                label: '숨긴 ${hiddenAll.length}',
-                selected: _showHidden,
-                color: AppColors.textSecondary,
-                onTap: () => setState(() {
-                  _showHidden = !_showHidden;
-                  _gradeFilter = null;
-                }),
-              ),
-            ],
-          ),
+            ContactBookmarkTab(
+              key: const Key('worker-contact-filter-hidden'),
+              label: '숨긴 ${hiddenAll.length}',
+              selected: _showHidden,
+              color: AppColors.textSecondary,
+              onTap: () => setState(() {
+                _showHidden = !_showHidden;
+                _gradeFilter = null;
+              }),
+            ),
+          ],
         ),
-        const SizedBox(height: AppSpacing.xs),
         Expanded(
           child: list.isEmpty
               ? OkEmptyState(
@@ -414,46 +393,6 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _filterChip({
-    required Key key,
-    required String label,
-    required bool selected,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return Padding(
-      // Wrap 안에서는 칩이 제 너비만큼만 차지해야 합니다.
-      // (Container의 alignment를 두면 Wrap이 주는 최대 폭을 다 먹어
-      //  칩이 한 줄씩 꽉 찬 막대처럼 늘어납니다)
-      padding: const EdgeInsets.only(right: AppSpacing.xxs, bottom: AppSpacing.xxs),
-      child: GestureDetector(
-        key: key,
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.n14,
-            vertical: AppSpacing.xs,
-          ),
-          decoration: BoxDecoration(
-            color: selected
-                ? color.withValues(alpha: 0.18)
-                : AppColors.chipBackground,
-            borderRadius: AppRadii.borderPill,
-            border: Border.all(color: selected ? color : Colors.transparent),
-          ),
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium!.copyWith(
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? color : AppColors.textSecondary,
-            ),
-          ),
-        ),
-      ),
     );
   }
 

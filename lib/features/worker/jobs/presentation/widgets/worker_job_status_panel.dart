@@ -673,6 +673,12 @@ class _WorkerJobTile extends StatelessWidget {
                   runSpacing: AppSpacing.hairline,
                   children: [
                     _Badge(label: row.statusLabel, color: _badgeColor),
+                    // 추가 계약(2차·3차…) — 원 계약과 같은 현장·상대방 아래 차수 배지로 구분
+                    if (row.isAdditionalContract)
+                      _Badge(
+                        label: '${row.contractRound}차 계약',
+                        color: AppColors.info,
+                      ),
                     // 스펙 1.4 ③ — 양쪽 확인(또는 3일 무응답 자동 확정)으로 **최종 확정(잠금)**
                     // 상태입니다. 이후 품수·기간을 고칠 수 없다는 것을 기술자 화면에도 보입니다.
                     if (row.settlement == ContractSettlement.done)

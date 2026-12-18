@@ -329,7 +329,7 @@ void main() {
 
   // ── 3.3-1 인맥 상태 칩 잘림 ──────────────────────────────────────
   group('3.3-1 인맥 필터 칩', () {
-    testWidgets('폰 폭(360)에서 칩이 잘리지 않고 모두 보인다', (tester) async {
+    testWidgets('폰 폭(360)에서 압축 상단(공종 드롭다운·파일 책갈피 탭)이 넘치지 않는다', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
@@ -342,27 +342,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      // 두 줄 모두 줄바꿈(Wrap) — 가로 스크롤이 아니라 전부 화면 안에 들어온다.
-      expect(find.byKey(const Key('worker-contact-trade-filters')), findsOneWidget);
-      expect(find.byKey(const Key('worker-contact-grade-filters')), findsOneWidget);
+      // 공종은 `전체 공종 ▾` 드롭다운 하나로 접었습니다 (2026-12-19 확정).
+      final dropdown = find.byKey(const Key('worker-contact-trade-dropdown'));
+      expect(dropdown, findsOneWidget);
+      // 분류는 파일 책갈피(인덱스) 탭 한 줄 — 전체 · 최우선 · 예비 · 제외 · 숨긴
       for (final key in [
-        const Key('worker-contact-trade-all'),
         const Key('worker-contact-filter-all'),
+        const Key('worker-contact-filter-A'),
+        const Key('worker-contact-filter-B'),
+        const Key('worker-contact-filter-C'),
         const Key('worker-contact-filter-hidden'),
       ]) {
+        expect(find.byKey(key), findsOneWidget, reason: '$key');
         final rect = tester.getRect(find.byKey(key));
         expect(rect.left, greaterThanOrEqualTo(0), reason: '$key');
         expect(rect.right, lessThanOrEqualTo(360), reason: '$key 잘림 없음');
-        // 칩은 제 너비만큼만 — 줄을 꽉 채우는 막대가 아니어야 한다.
-        expect(rect.width, lessThan(200), reason: '$key 한 줄을 다 먹지 않음');
       }
-      // 같은 줄에 칩이 둘 이상 놓인다 (세로로 한 칸씩 쌓이지 않음)
+      final dropRect = tester.getRect(dropdown);
+      expect(dropRect.left, greaterThanOrEqualTo(0));
+      expect(dropRect.right, lessThanOrEqualTo(360));
+      // 책갈피 탭은 한 줄에 오른쪽으로 붙습니다 (세로로 쌓이지 않음)
       final all = tester.getRect(find.byKey(const Key('worker-contact-filter-all')));
       final hidden = tester.getRect(
         find.byKey(const Key('worker-contact-filter-hidden')),
       );
-      // 다섯 칩이 한 칸씩 쌓이지 않고 두 줄 안에 모인다.
-      expect(hidden.top - all.top, lessThan(100), reason: '분류 칩이 두 줄 안에');
+      expect((hidden.top - all.top).abs(), lessThan(4));
+
+      // 드롭다운을 열면 저장된 인맥에 실제 있는 공종만 항목으로 나옵니다.
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('worker-contact-trade-all')), findsOneWidget);
+      final trades = Mocks.workerContacts.map((c) => c.tradeCode).toSet();
+      for (final trade in trades) {
+        expect(find.byKey(Key('worker-contact-trade-$trade')), findsOneWidget);
+      }
     });
   });
 

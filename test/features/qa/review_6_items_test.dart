@@ -7,6 +7,7 @@ import 'package:order_king/core/theme/app_theme.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/features/common/job_board/presentation/job_board_page.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/employer_month_calendar.dart';
+import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_day_detail_card.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_month_calendar.dart';
 import 'package:order_king/features/worker/jobs/presentation/widgets/worker_job_status_panel.dart';
 import 'package:order_king/features/worker/team/presentation/widgets/team_month_calendar_section.dart';
@@ -140,50 +141,52 @@ void main() {
     expect(navLabel('스케줄'), findsNothing);
   });
 
-  testWidgets('워커 — 첫 화면은 일감 게시판, 현황 박스는 게시판이 아니라 개인·팀 안에 있다', (tester) async {
+  testWidgets('워커 — 일감 게시판엔 현황 박스 없이 진입 버튼, 개인은 달력 바로 아래 날짜 상세, 팀은 달력 아래 하위 탭', (tester) async {
     await pumpApp(tester);
     await switchMode(tester, '워커');
 
     // 첫 화면은 일감 게시판 그대로
     expect(find.byType(JobBoardPage), findsWidgets);
-    // 검수안 5 — 게시판에서 현황 박스가 완전히 빠졌다.
+    // 게시판에 현황 박스는 없고, 정렬 줄 오른쪽에 별도 페이지 진입 버튼만 있다.
     expect(find.byType(WorkerJobStatusPanel), findsNothing);
-    expect(find.text('내 일감 현황'), findsNothing);
+    expect(find.byKey(const Key('job-board-my-status')), findsOneWidget);
 
-    // 개인 — 월 달력이 맨 위, 그 아래 현황 박스
+    // 개인 — 월 달력 → 범례 → 선택한 날짜 상세가 바로 아래(수입 카드보다 위)
     await tester.tap(navLabel('개인'));
     await tester.pumpAndSettle();
     expect(find.byType(WorkerMonthCalendar), findsOneWidget);
-    expect(find.byType(WorkerJobStatusPanel), findsOneWidget);
+    expect(find.byType(WorkerJobStatusPanel), findsNothing);
+    expect(find.byType(WorkerDayDetailCard), findsOneWidget);
     expect(
-      tester.getRect(find.byType(WorkerMonthCalendar)).top,
-      lessThan(tester.getRect(find.byType(WorkerJobStatusPanel)).top),
-      reason: '개인 페이지: 월 달력 → 현황 박스',
+      tester.getRect(find.byType(WorkerMonthCalendar)).bottom,
+      lessThan(tester.getRect(find.byType(WorkerDayDetailCard)).top),
+      reason: '개인 페이지: 달력 바로 아래 날짜 상세',
     );
     expect(
-      tester.getRect(find.byType(WorkerMonthCalendar)).top,
-      lessThan(tester.getRect(find.byType(WorkerJobStatusPanel)).top),
+      tester.getRect(find.byType(WorkerDayDetailCard)).top,
+      lessThan(tester.getRect(find.text('이번 달 수입')).top),
+      reason: '월별 수입 요약은 날짜 상세 아래',
     );
     // 타이틀은 '개인'
     expect(find.text('개인'), findsWidgets);
     expect(find.text('내 스케줄'), findsNothing);
 
-    // 팀 — 월 달력이 맨 위, 그 아래 현황 박스, 하위 탭에 '일정' 없음
+    // 팀 — 월 달력이 맨 위, 바로 아래 하위 탭(현황 박스는 별도 페이지로 이동)
     await tester.tap(navLabel('팀'));
     await tester.pumpAndSettle();
     expect(find.byType(TeamMonthCalendarSection), findsOneWidget);
-    expect(find.byType(WorkerJobStatusPanel), findsOneWidget);
+    expect(find.byType(WorkerJobStatusPanel), findsNothing);
+    expect(find.byKey(const Key('team-status-button')), findsOneWidget);
     expect(find.byKey(const Key('team-tab-schedule')), findsNothing);
     expect(
-      tester.getRect(find.byType(TeamMonthCalendarSection)).top,
-      lessThan(tester.getRect(find.byType(WorkerJobStatusPanel)).top),
-      reason: '팀 페이지: 월 달력 → 현황 박스',
-    );
-    expect(
-      tester.getRect(find.byType(WorkerJobStatusPanel)).top,
+      tester.getRect(find.byType(TeamMonthCalendarSection)).bottom,
       lessThan(tester.getRect(find.byKey(const Key('team-sub-tabs'))).top),
-      reason: '현황 박스가 하위 탭보다 위에 있다',
+      reason: '팀 페이지: 달력 아래 하위 탭이 바로 이어진다',
     );
+    // 팀 현황 버튼 → 별도 현황 전체 화면
+    await tester.tap(find.byKey(const Key('team-status-button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(WorkerJobStatusPanel), findsOneWidget);
   });
 
   testWidgets('설정은 업체·워커 모두 My 페이지 안으로', (tester) async {

@@ -9,6 +9,7 @@ import 'package:order_king/features/employer/calendar/presentation/site_dispatch
 import 'package:order_king/features/employer/calendar/presentation/site_process_schedule_page.dart';
 import 'package:order_king/features/employer/company/presentation/company_info_page.dart';
 import 'package:order_king/features/employer/job_manage/presentation/applicant_management_page.dart';
+import 'package:order_king/features/employer/job_manage/presentation/employer_job_status_page.dart';
 import 'package:order_king/features/employer/job_register/presentation/job_registration_page.dart';
 import 'package:order_king/features/my/presentation/safety_docs_page.dart';
 import 'package:order_king/features/my/presentation/tax_export_page.dart';
@@ -110,6 +111,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => JobSeekingHistoryPage(
           highlightJobId: state.uri.queryParameters['jobId'] ?? '',
         ),
+      ),
+      // 업체 — 내 구인 현황 (구인 게시판 정렬 줄 오른쪽 `내 구인 현황`에서 들어갑니다)
+      // 모집중·지원 | 체결확정 | 입금대기 | 완료 — 각 항목에서 지원자 관리·계약 문서·현장으로.
+      GoRoute(
+        path: '/employer/job-status',
+        builder: (context, state) => const EmployerJobStatusPage(),
       ),
       // 업체 — 지원자 관리 (구인 탭 공고 카드 '지원자 N명'에서 들어갑니다)
       GoRoute(

@@ -636,7 +636,6 @@ class JobBoardFilter {
     this.region,
     this.skillLevels = const <SkillLevel>{},
     this.teamOnly = false,
-    this.myJobsOnly = false,
   });
 
   final String? trade;
@@ -649,9 +648,6 @@ class JobBoardFilter {
   /// 팀 단위 보기 — 팀으로 구하는 공고만 봅니다 (검수 21).
   final bool teamOnly;
 
-  /// 우리 업체가 올린 구인글만 보기 (업체 모드, 검수 40).
-  final bool myJobsOnly;
-
   /// 등급 하나만 고르는 옛 화면 호환 — 첫 값.
   SkillLevel? get skillLevel => skillLevels.isEmpty ? null : skillLevels.first;
 
@@ -659,8 +655,7 @@ class JobBoardFilter {
       trade != null ||
       region != null ||
       skillLevels.isNotEmpty ||
-      teamOnly ||
-      myJobsOnly;
+      teamOnly;
 
   /// 등급 하나만 지정 (옛 호출 호환).
   JobBoardFilter withSkillLevel(SkillLevel? level) => copyWith(
@@ -679,7 +674,6 @@ class JobBoardFilter {
     String? region,
     Set<SkillLevel>? skillLevels,
     bool? teamOnly,
-    bool? myJobsOnly,
     bool clearTrade = false,
     bool clearRegion = false,
     bool clearSkillLevels = false,
@@ -691,7 +685,6 @@ class JobBoardFilter {
           ? const <SkillLevel>{}
           : (skillLevels ?? this.skillLevels),
       teamOnly: teamOnly ?? this.teamOnly,
-      myJobsOnly: myJobsOnly ?? this.myJobsOnly,
     );
   }
 }

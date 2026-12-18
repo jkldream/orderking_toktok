@@ -787,16 +787,20 @@ void main() {
       expect(find.byKey(Key('contact-card-${ace.workerId}')), findsOneWidget);
       expect(find.byKey(Key('contact-card-${normal.workerId}')), findsOneWidget);
 
-      // 공종 필터 → 다시 누르면 해제되어 다른 공종 인맥도 보인다.
+      // 공종 드롭다운 → 고르면 그 공종만, `전체 공종`을 고르면 다시 전부 보인다.
       final trade = Mocks.directory.first.tradeCode;
       final other = Mocks.directory.firstWhere((c) => c.tradeCode != trade);
+      await tester.tap(find.byKey(const Key('contact-trade-dropdown')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key('contact-trade-$trade')));
       await tester.pumpAndSettle();
       expect(
         find.byKey(Key('contact-card-${other.workerId}')),
         findsNothing,
       );
-      await tester.tap(find.byKey(Key('contact-trade-$trade')));
+      await tester.tap(find.byKey(const Key('contact-trade-dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('contact-trade-all')));
       await tester.pumpAndSettle();
       expect(
         find.byKey(Key('contact-card-${other.workerId}')),

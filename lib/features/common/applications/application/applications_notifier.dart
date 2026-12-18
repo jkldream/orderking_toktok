@@ -850,6 +850,133 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
     state = [contract, ...state.where((c) => c.id != contract.id)];
   }
 
+  // ── 추가 계약(2차·3차…) — 잠긴 원 계약을 풀지 않고 새 차수 얹기 (스펙 1.3) ──
+
+  /// 원 계약(최상위 root) — 추가 계약이면 [parentContractId]를 따라 올라갑니다.
+  ContractMock? rootOf(String contractId) {
+    var current = byId(contractId);
+    if (current == null) return null;
+    var guard = 0;
+    while (current!.parentContractId != null &&
+        current.parentContractId!.isNotEmpty &&
+        guard < 100) {
+      final parent = byId(current.parentContractId!);
+      if (parent == null) break;
+      current = parent;
+      guard++;
+    }
+    return current;
+  }
+
+  /// 같은 현장·상대방 아래 이어진 계약 한 줄기 — 원 계약(1차) + 추가 계약(2차·3차…).
+  /// 차수 순으로 돌려줍니다.
+  List<ContractMock> familyOf(String contractId) {
+    final root = rootOf(contractId);
+    if (root == null) return const <ContractMock>[];
+    final rows = state
+        .where((c) => c.id == root.id || c.parentContractId == root.id)
+        .toList()
+      ..sort((a, b) => a.contractRound.compareTo(b.contractRound));
+    return List<ContractMock>.unmodifiable(rows);
+  }
+
+  /// 다음에 만들 추가 계약 차수 — 이미 2차가 있으면 3차, 4차… (무한 반복)
+  int nextRoundFor(String contractId) {
+    final family = familyOf(contractId);
+    var max = 1;
+    for (final c in family) {
+      if (c.contractRound > max) max = c.contractRound;
+    }
+    return max + 1;
+  }
+
+  /// 잠긴 계약을 풀지 않고 **추가 계약(2차·3차…)**을 새로 만듭니다.
+  ///
+  /// - 원 계약과 같은 현장·상대방(업체·워커·현장·공종) 아래 별도 계약으로 생깁니다.
+  /// - 문서는 확정 대기(양쪽 확인 전)로 시작해, 기존 계약과 똑같이 확인·잠금·
+  ///   달력·정산 흐름을 탑니다.
+  /// - [parentContractId]를 원 계약(최상위 root)에 붙이고 `contractRound`를 다음
+  ///   차수로 찍습니다.
+  ContractMock? addAdditionalContract(
+    String parentContractId, {
+    required ContractMethod method,
+    required DateTime startDate,
+    required DateTime endDate,
+    required int dailyWage,
+    double poom = 1.0,
+    double? contractPoom,
+    int? contractAmount,
+    String payMethod = '',
+    String memo = '',
+    Map<String, int>? gradeComposition,
+  }) {
+    final root = rootOf(parentContractId);
+    if (root == null) return null;
+    final start = DateTime(startDate.year, startDate.month, startDate.day);
+    final end = DateTime(endDate.year, endDate.month, endDate.day);
+    if (end.isBefore(start)) return null;
+    if (dailyWage <= 0) return null;
+
+    final round = nextRoundFor(parentContractId);
+    var id = 'contract-${root.id}-r$round';
+    var suffix = 1;
+    while (byId(id) != null) {
+      id = 'contract-${root.id}-r$round-${suffix++}';
+    }
+    final resolvedPayMethod = payMethod.trim().isNotEmpty
+        ? payMethod.trim()
+        : (root.payMethod.trim().isNotEmpty ? root.payMethod : '당일');
+    final next = ContractMock(
+      id: id,
+      jobId: root.jobId,
+      siteId: root.siteId,
+      workerName: root.workerName,
+      workerPhone: root.workerPhone,
+      trade: root.trade,
+      techTier: root.techTier,
+      startDate: start,
+      endDate: end,
+      dailyWage: dailyWage,
+      employerName: root.employerName,
+      employerPhone: root.employerPhone,
+      payMethod: resolvedPayMethod,
+      snapshot: root.snapshot,
+      // 추가 계약은 개인 계약으로 다룹니다(팀 계약의 등급별 인원수는 복제하지 않음).
+      contractType: ContractType.personal,
+      teamLeaderName: root.teamLeaderName,
+      employerConfirmedAt: null,
+      workerConfirmedAt: null,
+      contractMethod: method,
+      gradeComposition:
+          gradeComposition ??
+          (root.effectiveGradeComposition.isNotEmpty
+              ? root.effectiveGradeComposition
+              : (root.techTier.isNotEmpty
+                    ? <String, int>{root.techTier: 1}
+                    : const <String, int>{})),
+      contractPoom: contractPoom,
+      contractAmount: contractAmount,
+      contractMemo: memo.trim(),
+      poom: poom,
+      parentContractId: root.id,
+      contractRound: round,
+    );
+    add(next);
+    _ref
+        .read(notificationCenterProvider)
+        .emit(
+          kind: AlertKind.system,
+          title: '추가 계약($round차)이 생성되었습니다',
+          body:
+              '${root.trade.isNotEmpty ? root.trade : '현장'} · 원 계약은 그대로 두고 '
+              '새 차수 계약을 양쪽 확인으로 잠급니다',
+          targetRoute: 'jobs',
+          actionLabel: '계약 보기',
+          audience: AlertAudience.both,
+        );
+    return next;
+  }
+
   // ── 계약 방식·최종 확정 문서 한 장 (스펙 1.2, v1.10.0) ──────────────
 
   /// 계약 문서 한 장의 내용을 고칩니다 — 계약 방식(일당/도급 총 품수/도급 총 금액/

@@ -278,13 +278,9 @@ void main() {
       expect(find.text('지원했습니다 · 내 일감 현황에 바로 올라갑니다'),
           findsOneWidget);
 
-      // 내 일감 현황은 `개인` 스케줄 페이지 안에 있다 (검수안 5).
-      // 전체 화면에도 남는다.
-      await tester.tap(navLabel('개인'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('전체 보기'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('전체 보기'));
+      // 내 일감 현황은 일감 게시판 정렬 줄 오른쪽 `내 일감 현황` 버튼으로 여는
+      // 별도 전체 화면이다 (2026-12-19 확정).
+      await tester.tap(find.byKey(const Key('job-board-my-status')));
       await tester.pumpAndSettle();
       expect(find.text('내 일감 현황'), findsWidgets);
       expect(find.text('송도 카페 샷시'), findsOneWidget);
@@ -293,12 +289,9 @@ void main() {
     testWidgets('내 일감 현황 — 4단계 탭과 상태 배지·입금 확인 한 줄', (tester) async {
       await pumpApp(tester);
       await switchMode(tester, '워커');
-      await tester.tap(navLabel('개인'));
+      await tester.tap(navLabel('일감'));
       await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('전체 보기'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('전체 보기'));
+      await tester.tap(find.byKey(const Key('job-board-my-status')));
       await tester.pumpAndSettle();
 
       // 지원·제안 단계가 먼저 — 제안 받은 건에는 두 버튼이 있다.
@@ -378,11 +371,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: '일감');
 
-      await tester.tap(navLabel('개인'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('전체 보기'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('전체 보기'));
+      await tester.tap(find.byKey(const Key('job-board-my-status')));
       await tester.pumpAndSettle();
       expect(find.text('내 일감 현황'), findsWidgets);
       expect(tester.takeException(), isNull, reason: '내 일감 현황');

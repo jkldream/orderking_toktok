@@ -641,7 +641,13 @@ void main() {
 
       expect(find.textContaining('상대에게는 보이지 않습니다'), findsNothing);
       expect(find.textContaining('나만의 비공개 장부'), findsNothing);
-      expect(find.textContaining('최우선 · 예비 · 제외'), findsWidgets);
+      // 2026-12-19 확정: 상단을 압축하고 공종은 드롭다운, 분류는 파일 책갈피 탭으로.
+      expect(find.textContaining('최우선'), findsWidgets);
+      expect(find.byKey(const Key('contact-trade-dropdown')), findsOneWidget);
+      expect(find.byKey(const Key('contact-filter-all')), findsOneWidget);
+      expect(find.byKey(const Key('contact-filter-A')), findsOneWidget);
+      expect(find.byKey(const Key('contact-filter-B')), findsOneWidget);
+      expect(find.byKey(const Key('contact-filter-C')), findsOneWidget);
 
       // 카드·상세 배지에도 코드 글자가 없습니다.
       expect(find.textContaining('최우선 A'), findsNothing);
