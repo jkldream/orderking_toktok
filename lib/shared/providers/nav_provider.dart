@@ -22,11 +22,11 @@ class HomeMenu {
 }
 
 /// 업체 모드 아래 메뉴 네 개 — 팀은 업체 모드에 없습니다.
-/// (2026-12-15 형님 확정: 스케줄 · 구인 · 인맥 · My)
+/// (2026-12-18 확정 검수안: 현장 · 구인 · 인맥 · My)
 const employerMenus = <HomeMenu>[
   HomeMenu(
     id: 'schedule',
-    label: '스케줄',
+    label: '현장',
     icon: Icons.calendar_month_outlined,
     activeIcon: Icons.calendar_month,
   ),
@@ -45,13 +45,14 @@ const employerMenus = <HomeMenu>[
   HomeMenu(
     id: 'my',
     label: 'My',
-    icon: Icons.person_outline_rounded,
-    activeIcon: Icons.person_rounded,
+    icon: Icons.badge_outlined,
+    activeIcon: Icons.badge_rounded,
   ),
 ];
 
-/// 기술자 모드 아래 메뉴 다섯 개 — 팀(팀 정산)은 기술자 모드에 있습니다.
-/// (2026-12-17 형님 확정: 일감 · 내 스케줄 · 팀 · 인맥 · My — 3번 팀, 4번 인맥)
+/// 워커 모드 아래 메뉴 다섯 개 — 팀(팀 정산)은 워커 모드에 있습니다.
+/// (2026-12-18 확정 검수안: 일감 · 개인 · 팀 · 인맥 · My)
+/// `개인`은 안전모 아이콘, My는 사람 아이콘과 겹치지 않는 명함형 아이콘.
 const workerMenus = <HomeMenu>[
   HomeMenu(
     id: 'jobs',
@@ -61,9 +62,9 @@ const workerMenus = <HomeMenu>[
   ),
   HomeMenu(
     id: 'schedule',
-    label: '내 스케줄',
-    icon: Icons.calendar_month_outlined,
-    activeIcon: Icons.calendar_month,
+    label: '개인',
+    icon: Icons.engineering_outlined,
+    activeIcon: Icons.engineering,
   ),
   HomeMenu(
     id: 'team',
@@ -80,8 +81,8 @@ const workerMenus = <HomeMenu>[
   HomeMenu(
     id: 'my',
     label: 'My',
-    icon: Icons.person_outline_rounded,
-    activeIcon: Icons.person_rounded,
+    icon: Icons.badge_outlined,
+    activeIcon: Icons.badge_rounded,
   ),
 ];
 

@@ -12,7 +12,7 @@ import 'package:order_king/features/worker/dashboard/presentation/widgets/worker
 import 'package:order_king/features/worker/jobs/application/worker_job_status.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 기술자 '내 스케줄' (스펙 3.2) — 품수(`*`)·0품 휴무·현장 일지·입금 확인 동기화.
+/// 기술자 '개인' (스펙 3.2) — 품수(`*`)·0품 휴무·현장 일지·입금 확인 동기화.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));

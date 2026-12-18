@@ -66,9 +66,9 @@ void main() {
     await pumpApp(tester);
 
     // 상단 스위처 — 업체 → 기술자
-    await switchMode(tester, '기술자');
+    await switchMode(tester, '워커');
     expect(selectedTab(tester), 0);
-    await tester.tap(navLabel('내 스케줄'));
+    await tester.tap(navLabel('개인'));
     await tester.pumpAndSettle();
     expect(selectedTab(tester), 1);
 

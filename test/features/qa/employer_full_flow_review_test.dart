@@ -740,15 +740,17 @@ void main() {
     });
   });
 
-  group('B14 파스텔 색 12개 이상', () {
-    test('20색 중 파스텔 톤이 12색 이상이고 색은 서로 겹치지 않는다', () {
-      expect(SiteColorPalette.paletteLength, 20);
-      expect(SiteColorPalette.pastelCount, greaterThanOrEqualTo(12));
+  group('B14 파스텔 최종 15색 팔레트 (v1.12.1)', () {
+    test('15색 모두 파스텔 톤이고 색은 서로 겹치지 않는다', () {
+      expect(SiteColorPalette.paletteLength, 15);
+      expect(SiteColorPalette.pastelCount, 15);
       final unique = SiteColorPalette.colors.map((c) => c.toARGB32()).toSet();
-      expect(unique.length, 20);
+      expect(unique.length, 15);
+      final inkUnique = SiteColorPalette.inks.map((c) => c.toARGB32()).toSet();
+      expect(inkUnique.length, 15);
     });
 
-    testWidgets('현장 색 선택 모달은 20색을 모두 보여 준다', (tester) async {
+    testWidgets('현장 색 선택 모달은 15색을 모두 보여 준다', (tester) async {
       await pumpPage(
         tester,
         const EmployerCalendarPage(),

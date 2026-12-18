@@ -178,7 +178,7 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
             AppSpacing.xs,
           ),
           child: Text(
-            '함께 일한 기술자를 최우선 · 예비 · 제외로 저장해 두는 장부입니다.',
+            '함께 일한 워커를 최우선 · 예비 · 제외로 저장해 두는 장부입니다.',
             style: textTheme.bodySmall,
           ),
         ),
@@ -755,7 +755,7 @@ class _ContactDetailSheetState extends ConsumerState<_ContactDetailSheet> {
                     const SizedBox(width: AppSpacing.xxs),
                     Expanded(
                       child: Text(
-                        '제외로 등록해도 차단하지 않습니다. 이 기술자가 다시 지원하면 '
+                        '제외로 등록해도 차단하지 않습니다. 이 워커가 다시 지원하면 '
                         '지원자 목록에 빨간 경고 마커가 표시됩니다.',
                         style: textTheme.labelSmall!.copyWith(
                           color: AppColors.error,

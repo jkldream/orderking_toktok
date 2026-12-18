@@ -14,12 +14,14 @@ import 'package:order_king/features/worker/dashboard/presentation/widgets/worker
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_day_detail_card.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_month_calendar.dart';
 import 'package:order_king/features/worker/dashboard/presentation/widgets/worker_poom_change_log.dart';
+import 'package:order_king/features/worker/jobs/presentation/widgets/worker_job_status_panel.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/month_bar_layout.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
-/// 기술자 '내 스케줄' — 이번 달 출역 달력 + 수입 요약.
+/// 워커 '개인' — 이번 달 출역 달력 + 내 일감 현황 + 수입 요약.
 ///
+/// 업체 '현장' 탭처럼 **들어오자마자 상단에 월 달력**을 놓습니다 (2026-12-18 확정 검수안).
 /// 업체 달력과 같은 엔진(월 격자·4px 막대·레인·‹ › 이동)을 쓰되, 여기서는
 /// **보기만** 합니다. 현장 추가·수정·공종 페인팅·이의 신고 자리는 없습니다.
 /// 숫자는 전부 [Mocks.workerShifts] 한 곳에서 계산합니다 — 달력 막대, 날짜 상세,
@@ -148,7 +150,7 @@ class WorkerDashboardPage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '내 스케줄',
+                '개인',
                 style: textTheme.headlineSmall!.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -161,6 +163,20 @@ class WorkerDashboardPage extends ConsumerWidget {
             ],
           ),
         ),
+        // 월 달력 맨 위 — 업체 '현장' 탭과 같은 구조 (2026-12-18 확정 검수안).
+        WorkerMonthCalendar(
+          focusedMonth: month,
+          selectedDate: state.selectedDate,
+          shifts: state.shifts,
+          onSelectDate: notifier.selectDate,
+          onShiftMonth: notifier.shiftMonth,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        _Legend(hasRest: state.monthRestDays.isNotEmpty),
+        const SizedBox(height: AppSpacing.sm),
+        // 내 일감 현황 박스 — 일감 게시판에서 `개인` 스케줄 페이지 안으로 옮겼습니다 (검수안 5).
+        const WorkerJobStatusPanel(),
+        const SizedBox(height: AppSpacing.sm),
         if (hasShifts) ...[
           _totalCard(context, income: income),
           const SizedBox(height: AppSpacing.sm),
@@ -202,16 +218,6 @@ class WorkerDashboardPage extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.md),
         ],
-        WorkerMonthCalendar(
-          focusedMonth: month,
-          selectedDate: state.selectedDate,
-          shifts: state.shifts,
-          onSelectDate: notifier.selectDate,
-          onShiftMonth: notifier.shiftMonth,
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        _Legend(hasRest: state.monthRestDays.isNotEmpty),
-        const SizedBox(height: AppSpacing.sm),
         if (!hasShifts)
           OkEmptyState(
             message: isCurrentMonth

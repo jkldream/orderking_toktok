@@ -185,7 +185,7 @@ class WorkerDirectoryNotifier extends StateNotifier<WorkerDirectoryState> {
     _addEvent(
       workerId: contact.workerId,
       type: DirectoryEventType.registered,
-      summary: '함께 일한 기술자로 인맥에 등록 · 공종 ${contact.tradeCode} · ${contact.techTier}',
+      summary: '함께 일한 워커로 인맥에 등록 · 공종 ${contact.tradeCode} · ${contact.techTier}',
     );
     return true;
   }

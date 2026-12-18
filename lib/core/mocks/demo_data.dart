@@ -347,7 +347,7 @@ abstract final class Mocks {
         clientPhone: '010-6622-4411',
         startDate: _add(t, -3),
         endDate: _add(t, 2),
-        rainbowIndex: 18,
+        rainbowIndex: 9,
         processes: [
           SiteProcessMock(
             id: 'proc-t1a',

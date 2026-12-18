@@ -1,7 +1,7 @@
 enum AppMode {
   common('공통', 'COMMON'),
   order('업체', 'ORDER'),
-  worker('기술자', 'WORKER');
+  worker('워커', 'WORKER');
 
   const AppMode(this.label, this.storageKey);
 
@@ -13,21 +13,21 @@ extension AppModeTabs on AppMode {
   List<AppTab> get tabs => switch (this) {
     AppMode.common => const [
       AppTab('구인공고', '/common/jobs'),
-      AppTab('기술자 랭킹', '/common/rankings'),
+      AppTab('워커 랭킹', '/common/rankings'),
       AppTab('프리미엄', '/common/premium'),
       AppTab('공지&알림', '/common/notifications'),
     ],
     AppMode.order => const [
-      AppTab('스케줄', '/order/schedule'),
+      AppTab('현장', '/order/schedule'),
       AppTab('구인', '/order/manage'),
       AppTab('인맥', '/order/contacts'),
       AppTab('My', '/order/my'),
     ],
     AppMode.worker => const [
       AppTab('일감', '/worker/jobs'),
-      AppTab('내 스케줄', '/worker/dashboard'),
-      AppTab('인맥', '/worker/contacts'),
+      AppTab('개인', '/worker/dashboard'),
       AppTab('팀', '/worker/team'),
+      AppTab('인맥', '/worker/contacts'),
       AppTab('My', '/worker/my'),
     ],
   };

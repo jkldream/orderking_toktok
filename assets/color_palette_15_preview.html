@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>오더킹 20색 파스텔 팔레트 (2026-12-17 확정)</title>
+  <title>오더킹 파스텔 최종 15색 팔레트 (2026-12-18 v1.12.1 확정)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -35,6 +35,11 @@
     .color {
       height: 72px;
       width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.8rem;
     }
     .meta {
       padding: 10px 12px;
@@ -68,61 +73,56 @@
       border-radius: 0;
     }
     @media (max-width: 560px) {
-      .grid { grid-template-columns: repeat(4, 1fr); }
+      .grid { grid-template-columns: repeat(3, 1fr); }
     }
   </style>
 </head>
 <body>
-  <h1>오더킹 20색 파스텔 팔레트 (2026-12-17 확정)</h1>
+  <h1>오더킹 파스텔 최종 15색 팔레트 (2026-12-18 v1.12.1 확정)</h1>
   <p class="sub">
-    1~20번 파스텔 배치 — 다크 네이비(#1A1F36) 배경 위 전체 조화 검토. (구름이 추가 검수 14: 파스텔 12색 이상)<br>
-    앱 반영: <code>lib/core/theme/site_color_palette.dart</code>
+    01~15번 — 연한 파스텔 배경 + 같은 계열 진한 글자 (흰 글자 0개, 대비 8.0:1 이상 기준). 반대 계열 교차 배치.<br>
+    현장 색 순번 <code>0~14</code> · 앱 반영: <code>lib/core/theme/site_color_palette.dart</code>
   </p>
   <div class="grid" id="grid"></div>
   <div class="bar-demo">
-    <h2>캘린더 막대 예시 (1~6번 색)</h2>
+    <h2>캘린더 막대 예시 (01~06번 색)</h2>
     <div class="bars" id="bars"></div>
   </div>
   <script>
     const palette = [
-      { n: 1,  hex: '#A5B4FC' },
-      { n: 2,  hex: '#B39DDB' },
-      { n: 3,  hex: '#CE93D8' },
-      { n: 4,  hex: '#F48FB1' },
-      { n: 5,  hex: '#FFAB91' },
-      { n: 6,  hex: '#FFCC80' },
-      { n: 7,  hex: '#FFE082' },
-      { n: 8,  hex: '#FFF59D' },
-      { n: 9,  hex: '#E6EE9C' },
-      { n: 10,  hex: '#C5E1A5' },
-      { n: 11,  hex: '#A5D6A7' },
-      { n: 12,  hex: '#80CBC4' },
-      { n: 13,  hex: '#80DEEA' },
-      { n: 14,  hex: '#90CAF9' },
-      { n: 15,  hex: '#9FA8DA' },
-      { n: 16,  hex: '#B0BEC5' },
-      { n: 17,  hex: '#BCAAA4' },
-      { n: 18,  hex: '#E9C46A' },
-      { n: 19,  hex: '#C8B6E2' },
-      { n: 20,  hex: '#D4A373' },
+      { n: 1,  name: '로즈',     bg: '#FFE4E6', ink: '#881337' },
+      { n: 2,  name: '스카이',   bg: '#E0F2FE', ink: '#0C4A6E' },
+      { n: 3,  name: '민트그린', bg: '#DCFCE7', ink: '#14532D' },
+      { n: 4,  name: '라벤더',   bg: '#EAE6FF', ink: '#3B277A' },
+      { n: 5,  name: '코랄',     bg: '#FFEDD5', ink: '#7C2D12' },
+      { n: 6,  name: '틸',       bg: '#CCFBF1', ink: '#134E4A' },
+      { n: 7,  name: '핑크',     bg: '#FCE7F3', ink: '#831843' },
+      { n: 8,  name: '라임',     bg: '#ECFCCB', ink: '#365314' },
+      { n: 9,  name: '피치',     bg: '#FFE8DF', ink: '#7F2315' },
+      { n: 10, name: '에메랄드', bg: '#D1FAE5', ink: '#064E3B' },
+      { n: 11, name: '머스타드', bg: '#FEF9C3', ink: '#713F12' },
+      { n: 12, name: '블루',     bg: '#DBEAFE', ink: '#1E3A8A' },
+      { n: 13, name: '모래샌드', bg: '#F5EFE6', ink: '#4A3728' },
+      { n: 14, name: '시안',     bg: '#CFFAFE', ink: '#164E63' },
+      { n: 15, name: '슬레이트', bg: '#E2E8F0', ink: '#1E293B' },
     ];
     const grid = document.getElementById('grid');
-    palette.forEach(({ n, hex }) => {
+    palette.forEach(({ n, name, bg, ink }) => {
       const el = document.createElement('div');
       el.className = 'swatch';
       el.innerHTML = `
-        <div class="color" style="background:${hex}"></div>
+        <div class="color" style="background:${bg};color:${ink}">${name}</div>
         <div class="meta">
-          <div class="num">${n}번</div>
-          <div class="hex">${hex}</div>
+          <div class="num">${String(n).padStart(2, '0')} ${name}</div>
+          <div class="hex">${bg} / ${ink}</div>
         </div>`;
       grid.appendChild(el);
     });
     const bars = document.getElementById('bars');
-    palette.slice(0, 6).forEach(({ hex }) => {
+    palette.slice(0, 6).forEach(({ bg }) => {
       const b = document.createElement('div');
       b.className = 'bar';
-      b.style.background = hex;
+      b.style.background = bg;
       b.style.width = (40 + Math.random() * 50) + '%';
       bars.appendChild(b);
     });

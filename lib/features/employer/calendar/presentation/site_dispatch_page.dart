@@ -396,7 +396,7 @@ class _ProcessDispatchPanel extends ConsumerWidget {
         Text('체결 리스트', style: textTheme.titleSmall),
         const SizedBox(height: AppSpacing.xxs),
         Text(
-          '차수별로 나눠 보여 줍니다. 기술자 줄을 누르면 그 자리에서 날짜별 품수를 고칠 수 있습니다. '
+          '차수별로 나눠 보여 줍니다. 워커 줄을 누르면 그 자리에서 날짜별 품수를 고칠 수 있습니다. '
           '팀 계약은 팀장과 등급별 인원수만 보이고, 팀원 이름·연락처는 표시하지 않습니다.',
           style: textTheme.labelSmall!.copyWith(
             color: AppColors.textTertiary,
@@ -979,7 +979,7 @@ class _PlacementRow extends ConsumerWidget {
       SnackBar(
         content: Text(
           '이미 입금 완료로 표시했습니다 · '
-          '${contract.paymentSentMethod} · $when · 기술자 확인을 기다립니다',
+          '${contract.paymentSentMethod} · $when · 워커 확인을 기다립니다',
         ),
       ),
     );
@@ -1039,7 +1039,7 @@ class _PlacementRow extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xxs),
               Text(
                 '지급 방식을 고르고 한 번 더 확인하면 기록과 알림이 썁입니다. '
-                '최종 완료는 기술자의 [입금 확인]입니다.',
+                '최종 완료는 워커의 [입금 확인]입니다.',
                 style: Theme.of(sheetContext).textTheme.bodySmall,
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -1071,7 +1071,7 @@ class _PlacementRow extends ConsumerWidget {
           '${contract.workerName} · ${contract.trade}\n'
           '정산 ${payableDays.length}일 · ${_poomLabel(totalPoom)}품\n'
           '금액 ${MoneyFormat.won(amount)} · $method 지급\n\n'
-          '기술자가 [입금 확인]을 누르면 정산이 완료됩니다.',
+          '워커가 [입금 확인]을 누르면 정산이 완료됩니다.',
         ),
         actions: [
           TextButton(
@@ -1097,7 +1097,7 @@ class _PlacementRow extends ConsumerWidget {
         SnackBar(
           content: Text(switch (outcome) {
             PaymentMarkOutcome.alreadySent =>
-              '이미 입금 완료로 표시했습니다 · 기술자 확인을 기다립니다',
+              '이미 입금 완료로 표시했습니다 · 워커 확인을 기다립니다',
             PaymentMarkOutcome.noPayableDays =>
               '0품(휴무·우천)만 있는 계약은 정산 대상이 아닙니다.',
             _ => '계약을 찾을 수 없습니다.',
@@ -1120,7 +1120,7 @@ class _PlacementRow extends ConsumerWidget {
           audience: AlertAudience.worker,
         );
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('입금 완료로 표시했습니다 · 기술자 확인을 기다립니다')),
+      const SnackBar(content: Text('입금 완료로 표시했습니다 · 워커 확인을 기다립니다')),
     );
   }
 }

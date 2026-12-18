@@ -214,10 +214,16 @@ class NicknameBundleDetail extends StatelessWidget {
             if (data.internalScoreAvg != null &&
                 data.internalScoreCount > 0) ...[
               const SizedBox(height: AppSpacing.xs),
+              // 스펙 1.8 v1.12.0 — 점수는 입금 확인 완료 3건 이상일 때만 표시,
+              // 미만은 '집계 중'으로 보여 줍니다 (internal_score_count >= 3).
               Text(
-                '내부 평가 점수(비공개 장부) · '
-                '${data.internalScoreAvg!.toStringAsFixed(1)} / 10 · '
-                '${data.internalScoreCount}건',
+                data.internalScoreCount >= 3
+                    ? '내부 평가 점수(비공개 장부) · '
+                          '${data.internalScoreAvg!.toStringAsFixed(1)} / 10 · '
+                          '${data.internalScoreCount}건'
+                    : '내부 평가 점수(비공개 장부) · 집계 중 · '
+                          '${data.internalScoreCount}건 (입금 확인 완료 3건부터 표시)',
+                key: const Key('nickname-internal-score'),
                 style: textTheme.bodySmall,
               ),
             ],

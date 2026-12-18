@@ -113,7 +113,7 @@ class _PoomAdjustSheetState extends ConsumerState<PoomAdjustSheet> {
             ),
             const SizedBox(height: AppSpacing.xxs),
             Text(
-              '기술자는 조회만 하고, 업체·팀장만 고칩니다. '
+              '워커는 조회만 하고, 업체·팀장만 고칩니다. '
               '0.5품 단위 · 야간 연장 포함 최대 3.0품.',
               style: textTheme.bodySmall,
             ),

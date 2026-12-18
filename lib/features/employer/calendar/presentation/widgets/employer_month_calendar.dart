@@ -356,9 +356,8 @@ class _SiteBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final foreground = color.computeLuminance() > 0.45
-        ? AppColors.textOnGold
-        : AppColors.textPrimary;
+    // 파스텔 최종 15색 — 연한 배경 위에는 같은 계열 진한 글자(흰 글자 없음, 스펙 1.15).
+    final foreground = SiteColorPalette.inkFor(color);
     final body = LayoutBuilder(
       builder: (context, constraints) {
         final showLabel =
@@ -696,9 +695,7 @@ class _PaintBarLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final foreground = color.computeLuminance() > 0.35
-        ? AppColors.textOnGold
-        : AppColors.textPrimary;
+    final foreground = SiteColorPalette.inkFor(color);
     return Container(
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.hairline),

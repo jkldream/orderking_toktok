@@ -52,7 +52,7 @@ class SiteDeleteConfirmSheet extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                '배치된 기술자: ${blockingWorkers.join(', ')}\n'
+                '배치된 워커: ${blockingWorkers.join(', ')}\n'
                 '계약을 먼저 취소한 뒤 삭제해 주세요.',
                 style: textTheme.bodySmall,
               ),

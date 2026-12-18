@@ -232,7 +232,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(ModeSwitcher),
-        matching: find.text('기술자'),
+        matching: find.text('워커'),
       ),
     );
     await tester.pumpAndSettle();
@@ -252,7 +252,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(ModeSwitcher),
-        matching: find.text('기술자'),
+        matching: find.text('워커'),
       ),
     );
     await tester.pumpAndSettle();
@@ -260,6 +260,9 @@ void main() {
     await tester.tap(navLabel('팀'));
     await tester.pumpAndSettle();
     // 초대 자리는 [공고·초대] 하위 탭 한 곳에 있습니다 (검수 3.4-1).
+    // 팀 월 달력이 맨 위로 올라와 탭은 화면 안으로 옮긴 뒤 누릅니다 (검수안 4).
+    await tester.ensureVisible(find.byKey(const Key('team-tab-jobs')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('team-tab-jobs')));
     await tester.pumpAndSettle();
 
@@ -297,7 +300,7 @@ void main() {
     await pumpApp(tester, center: center);
 
     // 스펙 1.1 (v1.9.0): 첫 화면은 게시판 — 업체 스케줄 탭으로 옮깁니다.
-    await tester.tap(navLabel('스케줄'));
+    await tester.tap(navLabel('현장'));
     await tester.pumpAndSettle();
 
     // 오늘 목록의 입금대기 현장을 펼치면 '입금 확인 요청' 버튼이 있다.

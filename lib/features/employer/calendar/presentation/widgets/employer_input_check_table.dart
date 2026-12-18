@@ -99,7 +99,7 @@ class EmployerInputCheckTable extends ConsumerWidget {
           Text(
             '계약 때 약속한 등급별 인원이 전 기간 기본으로 깔립니다. '
             '바뀐 날만 그 칸이 달라지고(원래 숫자→바뀐 숫자), '
-            '칸을 누르면 그 날짜·등급 기술자의 품수 조정으로 갑니다.',
+            '칸을 누르면 그 날짜·등급 워커의 품수 조정으로 갑니다.',
             style: textTheme.labelSmall!.copyWith(color: AppColors.textTertiary),
           ),
           const SizedBox(height: AppSpacing.n5),
@@ -215,8 +215,8 @@ class EmployerInputCheckTable extends ConsumerWidget {
       } else {
         _say(
           context,
-          '${day.monthDayLabel} $grade 칸에는 투입된 기술자가 없습니다. '
-          '기술자 줄에서 계약기간·품수를 확인해 주세요.',
+          '${day.monthDayLabel} $grade 칸에는 투입된 워커가 없습니다. '
+          '워커 줄에서 계약기간·품수를 확인해 주세요.',
         );
       }
       return;

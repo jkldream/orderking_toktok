@@ -343,7 +343,9 @@ class _TradeChip extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: textTheme.labelMedium?.copyWith(
-                color: filled ? AppColors.textOnGold : AppColors.textPrimary,
+                color: filled
+                    ? SiteColorPalette.inkFor(color)
+                    : AppColors.textPrimary,
                 fontWeight: active || painted ? FontWeight.bold : null,
               ),
             ),

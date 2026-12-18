@@ -407,10 +407,15 @@ void main() {
 
       await tester.tap(find.byTooltip('뒤로'));
       await tester.pumpAndSettle();
-      await switchMode(tester, '기술자');
+      await switchMode(tester, '워커');
       await tester.tap(navLabel('일감'));
       await tester.pumpAndSettle();
 
+      // 내 일감 현황은 `개인` 스케줄 페이지 안에 있다 (검수안 5).
+      await tester.tap(navLabel('개인'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('전체 보기'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('전체 보기'));
       await tester.pumpAndSettle();
       // 방금 보낸 제안 + 목업의 살아 있는 제안 한 건 — 받은 제안 줄이 먼저.
@@ -438,8 +443,10 @@ void main() {
 
     testWidgets('제안 거절 — 확인 시트 한 번, 상태가 거절로', (tester) async {
       final container = await pumpApp(tester);
-      await switchMode(tester, '기술자');
-      await tester.tap(navLabel('일감'));
+      await switchMode(tester, '워커');
+      await tester.tap(navLabel('개인'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('전체 보기'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('전체 보기'));
       await tester.pumpAndSettle();
@@ -468,7 +475,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(ModeSwitcher),
-          matching: find.text('기술자'),
+          matching: find.text('워커'),
         ),
       );
       await tester.pumpAndSettle();
@@ -507,8 +514,12 @@ void main() {
 
       await tester.tap(find.byTooltip('뒤로'));
       await tester.pumpAndSettle();
-      await switchMode(tester, '기술자');
+      await switchMode(tester, '워커');
       await tester.tap(navLabel('일감'));
+      await tester.pumpAndSettle();
+      await tester.tap(navLabel('개인'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('전체 보기'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('전체 보기'));
       await tester.pumpAndSettle();

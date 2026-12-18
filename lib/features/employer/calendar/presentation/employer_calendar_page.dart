@@ -155,8 +155,8 @@ class EmployerCalendarPage extends ConsumerWidget {
           kind: AlertKind.paymentConfirm,
           title: '${site.siteName} 입금 확인 요청',
           body: contracts.isEmpty
-              ? '입금 확인을 요청했습니다 · 기술자 확인을 기다립니다'
-              : '${day.month}/${day.day} 입금 확인을 요청했습니다 · 기술자 확인을 기다립니다',
+              ? '입금 확인을 요청했습니다 · 워커 확인을 기다립니다'
+              : '${day.month}/${day.day} 입금 확인을 요청했습니다 · 워커 확인을 기다립니다',
           targetRoute: 'schedule',
           targetPath: contracts.isEmpty
               ? ''
@@ -339,6 +339,22 @@ class EmployerCalendarPage extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.only(bottom: AppSpacing.lg),
             children: [
+              // 화면 상단 제목 — 하단 탭 '현장' 안은 '내 현장' (2026-12-18 확정 검수안).
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: Text(
+                  '내 현장',
+                  key: const Key('employer-page-title'),
+                  style: textTheme.headlineSmall!.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
               // 첫 실행 안내 — 한 번만 뜨고, [알겠습니다]로 닫습니다.
               if (!readOnly) const FirstRunGuideCard(),
               Padding(

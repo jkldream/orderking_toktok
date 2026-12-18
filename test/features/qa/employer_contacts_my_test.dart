@@ -292,7 +292,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('제외 등록 기술자입니다 · 재지원 경고'), findsWidgets);
+      expect(find.text('제외 등록 워커입니다 · 재지원 경고'), findsWidgets);
       // 스펙 2.3 (검수 32): 화면에는 A/B/C 글자를 쓰지 않고 한글 표기만 씁니다.
       expect(find.textContaining('제외 C'), findsNothing);
     });
@@ -333,7 +333,7 @@ void main() {
       expect(ledgerTotalWon(rows), 390000);
 
       final csv = buildTaxLedgerCsv(rows);
-      expect(csv.startsWith('\uFEFF날짜,현장,공종,기술자,품수,금액(원),입금 확인'), isTrue);
+      expect(csv.startsWith('\uFEFF날짜,현장,공종,워커,품수,금액(원),입금 확인'), isTrue);
       expect(csv, contains('2026-12-02,대성인테리어,목공,봉담 목수,0.5,130000,입금 대기'));
       // 서류 이미지·계좌 정보 같은 항목은 들어가지 않는다.
       expect(csv, isNot(contains('신분증')));

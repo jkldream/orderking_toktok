@@ -309,7 +309,7 @@ class _SiteEditBottomSheetState extends State<SiteEditBottomSheet> {
   }
 }
 
-/// 20색 팔레트 선택 모달 (5×4)
+/// 파스텔 최종 15색 팔레트 선택 모달 (5×3)
 class _SiteColorPaletteDialog extends StatelessWidget {
   const _SiteColorPaletteDialog({required this.selectedIndex});
 
@@ -354,7 +354,7 @@ class _SiteColorPaletteDialog extends StatelessWidget {
                       ? Icon(
                           Icons.check,
                           size: AppSpacing.iconSm,
-                          color: AppColors.textPrimary,
+                          color: SiteColorPalette.inkAt(index),
                         )
                       : null,
                 ),

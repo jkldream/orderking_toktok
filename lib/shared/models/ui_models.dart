@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 /// 닉네임 덩어리의 주체 — 업체는 입금·품수, 기술자는 체결·취소·재고용 (스펙 1.9)
 enum BundleRole {
   employer('업체'),
-  worker('기술자');
+  worker('워커');
 
   const BundleRole(this.label);
 

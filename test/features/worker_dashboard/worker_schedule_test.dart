@@ -11,7 +11,7 @@ import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/month_bar_layout.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 기술자 '내 스케줄' — 출역 달력·날짜 상세·월 합계.
+/// 기술자 '개인' — 출역 달력·날짜 상세·월 합계.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

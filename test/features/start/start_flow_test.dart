@@ -71,7 +71,7 @@ void main() {
     await tester.tap(find.text('먼저 둘러보기'));
     await tester.pumpAndSettle();
     expect(find.byType(NavigationBar), findsOneWidget);
-    expect(navLabel('스케줄'), findsOneWidget);
+    expect(navLabel('현장'), findsOneWidget);
     expect(navLabel('구인'), findsOneWidget);
 
     // 한 번 들어갔다는 사실이 저장된다
@@ -89,7 +89,7 @@ void main() {
     expect(navLabel('구인'), findsOneWidget);
     expect(find.textContaining('구인공고'), findsWidgets);
     // 스케줄 탭으로 옮기면 현장 추가 줄이 있습니다.
-    await tester.tap(navLabel('스케줄'));
+    await tester.tap(navLabel('현장'));
     await tester.pumpAndSettle();
     expect(find.text('현장명 입력 후 추가'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -100,7 +100,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'ok_start_passed': true});
     await pumpApp(tester);
     // 첫 실행 안내 카드는 스케줄 화면에 있습니다 — 게시판 첫 화면에서 스케줄 탭으로 옮깁니다.
-    await tester.tap(navLabel('스케줄'));
+    await tester.tap(navLabel('현장'));
     await tester.pumpAndSettle();
 
     expect(find.text('오더킹 처음 오셨네요'), findsOneWidget);
@@ -121,7 +121,7 @@ void main() {
       (tester) async {
     passedStart();
     await pumpApp(tester);
-    await switchMode(tester, '기술자');
+    await switchMode(tester, '워커');
     await goMy(tester);
 
     // 이름은 위 카드와 내 평판(닉네임 덩어리)에 함께 보입니다.
@@ -198,7 +198,7 @@ void main() {
       (tester) async {
     passedStart();
     await pumpApp(tester);
-    await switchMode(tester, '기술자');
+    await switchMode(tester, '워커');
     await goMy(tester);
 
     // 안심 서류 — 서버 미저장 원칙 안내 (스펙 1.10)
@@ -321,7 +321,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 기술자 My → 내 프로필
-    await switchMode(tester, '기술자');
+    await switchMode(tester, '워커');
     await goMy(tester);
     await tester.tap(find.text('내 프로필'));
     await tester.pumpAndSettle();

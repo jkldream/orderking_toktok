@@ -11,7 +11,6 @@ import 'package:order_king/features/common/job_board/application/job_board_provi
 import 'package:order_king/features/common/job_board/presentation/widgets/site_comment_section.dart';
 import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
 import 'package:order_king/features/worker/jobs/presentation/widgets/worker_apply_info_sheet.dart';
-import 'package:order_king/features/worker/jobs/presentation/widgets/worker_job_status_panel.dart';
 import 'package:order_king/features/worker/profile/application/worker_profile_provider.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
@@ -201,8 +200,8 @@ class JobBoardPage extends ConsumerWidget {
                 .read(jobBoardFilterProvider.notifier)
                 .update(filter.copyWith(myJobsOnly: v)),
           ),
-        // 기술자 — 내 일감 현황 4단계 (페이지 이동 없이 바로) (스펙 3.1)
-        if (canApply) const WorkerJobStatusPanel(),
+        // 내 일감 현황 박스(지원·제안|체결확정|입금대기|완료)는 2026-12-18 확정 검수안으로
+        // 일감 게시판에서 완전히 빼고, 워커 `개인`·`팀` 각 스케줄 페이지 안으로 옮겼습니다.
         // 유입 명분 (스펙 0.1, v1.9.0): 회원가입 무료 · 구인구직 글 등록 무료.
         // 업체·기술자 양쪽 모두 첫 화면(게시판)에서 무료·무장벽을 먼저 봅니다.
         if (!readOnly) _WelcomeLine(isWorker: isWorker),
@@ -370,7 +369,7 @@ class JobBoardPage extends ConsumerWidget {
 
     return OkEmptyState(
       message: '아직 쓴 구인공고가 없습니다.',
-      hint: '첫 구인글을 쓰면 기술자에게 보이고, 지원자가 여기로 모입니다.',
+      hint: '첫 구인글을 쓰면 워커에게 보이고, 지원자가 여기로 모입니다.',
       icon: Icons.post_add_rounded,
       actionLabel: '구인글 쓰기',
       onAction: () => context.push('/jobs/register'),
@@ -545,7 +544,7 @@ bool isMyJobPost(JobPostingMock job, CompanyProfile company) {
   return false;
 }
 
-/// 정렬 — 기본은 근무 시작일 가까운 순, 최신순은 옵션 (스펙 1.1)
+/// 정렬 — 기본은 최신순, 근무 시작일 가까운 순은 옵션 (스펙 1.1, v1.12.0)
 class _SortBar extends StatelessWidget {
   const _SortBar({required this.order, required this.onChanged});
 

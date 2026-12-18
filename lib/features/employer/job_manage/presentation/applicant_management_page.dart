@@ -67,12 +67,12 @@ class _ApplicantManagementPageState
         .read(applicationsProvider.notifier)
         .hire(application.id);
     final message = switch (outcome) {
-      HireOutcome.hired => '채용했습니다 · 스케줄에 이 기술자를 배치했습니다',
+      HireOutcome.hired => '채용했습니다 · 스케줄에 이 워커를 배치했습니다',
       HireOutcome.full => '정원이 이미 찼습니다',
       HireOutcome.gradeFull => '${application.techTier} 자리가 이미 찼습니다',
       HireOutcome.gradeNotRecruited =>
         '이 공고는 ${application.techTier} 등급을 모집하지 않습니다 · 채용하지 못했습니다',
-      HireOutcome.offerPending => '수락 대기 중인 제안입니다 · 기술자가 수락해야 확정됩니다',
+      HireOutcome.offerPending => '수락 대기 중인 제안입니다 · 워커가 수락해야 확정됩니다',
       HireOutcome.notHireable => '이미 정리된 지원입니다',
       HireOutcome.jobMissing => '공고를 찾을 수 없습니다',
     };
@@ -858,7 +858,7 @@ class _ApplicantCard extends ConsumerWidget {
                   const SizedBox(width: AppSpacing.xxs),
                   Expanded(
                     child: Text(
-                      '제외 등록 기술자입니다 · 재지원 경고',
+                      '제외 등록 워커입니다 · 재지원 경고',
                       style: textTheme.labelSmall!.copyWith(
                         color: AppColors.error,
                         fontWeight: FontWeight.bold,

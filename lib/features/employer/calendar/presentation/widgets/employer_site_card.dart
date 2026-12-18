@@ -564,7 +564,7 @@ class _MiniDashboard extends StatelessWidget {
       if (seniorToday > 0) '기공 $seniorToday',
       if (midToday > 0) '준공 $midToday',
       if (juniorToday > 0) '초공 $juniorToday',
-      if (unknownToday > 0) '기술자 $unknownToday',
+      if (unknownToday > 0) '워커 $unknownToday',
     ];
     final headLine = headParts.isEmpty ? '투입 없음' : headParts.join(' · ');
 

@@ -181,7 +181,7 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
         .confirmContractDocument(c.id, byEmployer: byEmployer);
     final message = switch (outcome) {
       ContractDocumentOutcome.saved =>
-        byEmployer ? '업체 확인을 기록했습니다' : '기술자 확인을 기록했습니다',
+        byEmployer ? '업체 확인을 기록했습니다' : '워커 확인을 기록했습니다',
       ContractDocumentOutcome.locked => '이미 양쪽 확인으로 잠긴 문서입니다',
       ContractDocumentOutcome.unchanged => '이미 확인한 문서입니다',
       ContractDocumentOutcome.notFound => '계약을 찾을 수 없습니다',
@@ -351,7 +351,7 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
                     '당사자',
                     Text(
                       '업체 ${contract.employerName.isEmpty ? '-' : contract.employerName}'
-                      ' / 기술자 ${contract.workerName}',
+                      ' / 워커 ${contract.workerName}',
                       style: textTheme.bodyMedium,
                     ),
                   ),
@@ -582,10 +582,10 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
                   const SizedBox(height: AppSpacing.xs),
                   _confirmRow(
                     context,
-                    label: '기술자 확인',
+                    label: '워커 확인',
                     at: contract.workerConfirmedAt,
                     buttonKey: const Key('contract-doc-worker-confirm'),
-                    buttonLabel: '기술자 확인',
+                    buttonLabel: '워커 확인',
                     enabled: !locked && contract.workerConfirmedAt == null,
                     onPressed: () => _confirm(contract, byEmployer: false),
                   ),

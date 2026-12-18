@@ -240,7 +240,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                         Text('구인공고 등록', style: textTheme.headlineSmall),
                         const SizedBox(height: AppSpacing.xxs),
                         Text(
-                          '정확한 현장 정보를 입력하여 최적의 기술자를 매칭받으세요.',
+                          '정확한 현장 정보를 입력하여 최적의 워커를 매칭받으세요.',
                           style: textTheme.bodySmall,
                         ),
                       ],

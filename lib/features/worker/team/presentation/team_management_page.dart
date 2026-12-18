@@ -16,6 +16,7 @@ import 'package:order_king/features/worker/team/presentation/widgets/team_dashbo
 import 'package:order_king/features/worker/team/presentation/widgets/team_jobs_section.dart';
 import 'package:order_king/features/worker/team/presentation/widgets/team_leave_section.dart';
 import 'package:order_king/features/worker/team/presentation/widgets/team_month_calendar_section.dart';
+import 'package:order_king/features/worker/jobs/presentation/widgets/worker_job_status_panel.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 
 /// 팀 정산 — 팀장 확인 → 팀원 확인 2단계.
@@ -155,11 +156,18 @@ class TeamManagementPage extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.xs),
                 ],
+                // 워커 `개인`·`팀` 모두 월 달력을 맨 위에 — 업체 `현장` 탭과 같은 구조
+                // (2026-12-18 확정 검수안 4 — 예전에는 하위 `일정` 탭 안에만 있었다).
+                TeamMonthCalendarSection(readOnly: memberView),
+                const SizedBox(height: AppSpacing.sm),
+                // 내 일감 현황 박스 — 일감 게시판에서 `팀` 스케줄 페이지 안으로 옮겼습니다 (검수안 5).
+                const WorkerJobStatusPanel(),
+                const SizedBox(height: AppSpacing.sm),
                 _teamSummaryCard(context, info),
                 const SizedBox(height: AppSpacing.sm),
 
-                // 하위 탭 — [정산 | 팀원 | 일정 | 공고·초대]
-                // (한 페이지에 몰려 있던 기능을 나눠, 스크롤 없이 바로 닿게)
+                // 하위 탭 — [정산 | 팀원 | 공고·초대]
+                // (팀 달력은 이제 페이지 맨 위에 항상 있어 `일정` 탭을 더 두지 않습니다)
                 _subTabBar(context, ref, tab),
                 const SizedBox(height: AppSpacing.sm),
 
@@ -298,25 +306,6 @@ class TeamManagementPage extends ConsumerWidget {
                       ),
                     ),
                   ],
-                ],
-
-                // ── 일정 ────────────────────────────────────────────
-                if (tab == TeamTab.schedule) ...[
-                  TeamMonthCalendarSection(readOnly: memberView),
-                  const SizedBox(height: AppSpacing.sm),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xxs,
-                    ),
-                    child: Text(
-                      memberView
-                          ? '팀원 화면에서도 팀장 오더 일정을 그대로 봅니다. 배치 편집은 팀장만 합니다.'
-                          : '팀 계약을 체결한 뒤 팀장이 달력에서 팀원을 배치하면, '
-                                '팀원 달력과 팀 정산에 바로 반영됩니다. '
-                                '못 오게 된 팀원은 그날만 다른 팀원이나 용병으로 교체합니다.',
-                      style: textTheme.bodySmall,
-                    ),
-                  ),
                 ],
 
                 // ── 공고·초대 ────────────────────────────────────────

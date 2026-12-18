@@ -55,7 +55,7 @@ void main() {
   /// 스펙 1.1 (v1.9.0) — 앱을 열면 구인 게시판(구인 탭 1)이 먼저 보입니다.
   /// 스케줄 화면을 쓰는 테스트는 스케줄 탭으로 옮긴 뒤 시작합니다.
   Future<void> goEmployerSchedule(WidgetTester tester) async {
-    await tester.tap(navLabel('스케줄'));
+    await tester.tap(navLabel('현장'));
     await tester.pumpAndSettle();
   }
 

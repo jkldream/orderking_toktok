@@ -766,8 +766,7 @@ void main() {
       expect(find.text('팀원 목록 (단가 비공개)'), findsOneWidget);
       expect(find.byKey(const Key('team-wage-edit-m1')), findsNothing);
 
-      // 일정 탭 — 팀장 오더 일정은 그대로 보되 배치 편집 버튼은 없음
-      await tapAt(tester, find.byKey(const Key('team-tab-schedule')));
+      // 팀 월 달력은 하위 탭과 상관없이 맨 위에 있고 — 팀장 오더 일정은 그대로 보되 배치 편집 버튼은 없음
       expect(find.text('팀장 월 달력'), findsOneWidget);
       expect(find.text('보기 전용'), findsOneWidget);
       await tapAt(tester, find.byKey(Key('team-cal-day-${DateTime.now().day}')));

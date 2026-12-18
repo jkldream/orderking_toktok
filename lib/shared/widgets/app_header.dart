@@ -7,20 +7,19 @@ import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/constants/app_font_sizes.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/common/notifications/presentation/notification_page.dart';
-import 'package:order_king/features/settings/presentation/settings_page.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
 
 /// 오더킹 통합 상단바.
 ///
-/// - 왼쪽: 브랜드 (누르면 첫 메뉴로)
-/// - 오른쪽: 업체/기술자 전환, 알림, 설정
+/// - 왼쪽: 앱 아이콘 + "오더킹" (누르면 첫 메뉴로)
+/// - 오른쪽: 업체/워커 전환 슬라이딩 탭, 알림
+/// - 설정 톱니는 2026-12-18 확정 검수안으로 업체·워커 모두 **My 페이지 안**으로 옮겼습니다.
 /// - 메뉴 이동은 아래 탭바와 스와이프가 담당하므로 여기에는 탭 줄이 없습니다.
 class AppHeader extends ConsumerWidget {
   const AppHeader({
     super.key,
     this.showModeSwitcher = true,
     this.showNotification = true,
-    this.showSettings = true,
     this.onBrandTap,
     this.onBack,
   });
@@ -30,9 +29,6 @@ class AppHeader extends ConsumerWidget {
 
   /// false면 알림 종 숨김
   final bool showNotification;
-
-  /// false면 설정 톱니 숨김
-  final bool showSettings;
 
   /// 브랜드를 눌렀을 때 (기본: 첫 메뉴로)
   final VoidCallback? onBrandTap;
@@ -59,7 +55,7 @@ class AppHeader extends ConsumerWidget {
           ),
           child: LayoutBuilder(
             builder: (context, box) {
-              // 폰 폭(360dp)에서도 넘치지 않게 — 좁으면 브랜드 글자를 접습니다.
+              // 폰 폭(360dp)에서도 넘치지 않게 — 좁으면 아이콘만 조금 줄입니다.
               final compact = box.maxWidth < 420;
               final iconSize = compact ? 40.0 : 44.0;
 
@@ -96,19 +92,17 @@ class AppHeader extends ConsumerWidget {
                                 color: AppColors.textOnGold,
                               ),
                             ),
-                            if (!compact) ...[
-                              const SizedBox(width: AppSpacing.xs),
-                              Flexible(
-                                child: Text(
-                                  '오더킹',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: textTheme.titleLarge!.copyWith(
-                                    fontSize: AppFontSizes.brand,
-                                  ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Flexible(
+                              child: Text(
+                                '오더킹',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.titleLarge!.copyWith(
+                                  fontSize: AppFontSizes.brand,
                                 ),
                               ),
-                            ],
+                            ),
                           ],
                         ),
                       ),
@@ -144,19 +138,6 @@ class AppHeader extends ConsumerWidget {
                       ),
                     ),
                   ],
-                  if (showSettings)
-                    IconButton(
-                      tooltip: '설정',
-                      style: IconButton.styleFrom(
-                        minimumSize: Size(iconSize, iconSize),
-                        padding: EdgeInsets.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const SettingsPage()),
-                      ),
-                      icon: const Icon(Icons.settings_outlined),
-                    ),
                 ],
               );
             },
@@ -167,7 +148,7 @@ class AppHeader extends ConsumerWidget {
   }
 }
 
-/// 업체 / 기술자 모드 토글
+/// 업체 / 워커 모드 토글
 class ModeSwitcher extends ConsumerWidget {
   const ModeSwitcher({
     super.key,

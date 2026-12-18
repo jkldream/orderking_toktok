@@ -12,7 +12,6 @@ class OkPageScaffold extends StatelessWidget {
     this.floatingActionButton,
     this.showModeSwitcher = true,
     this.showNotification = true,
-    this.showSettings = true,
     this.onBrandTap,
   });
 
@@ -20,7 +19,6 @@ class OkPageScaffold extends StatelessWidget {
   final Widget? floatingActionButton;
   final bool showModeSwitcher;
   final bool showNotification;
-  final bool showSettings;
   final VoidCallback? onBrandTap;
 
   @override
@@ -32,7 +30,6 @@ class OkPageScaffold extends StatelessWidget {
           AppHeader(
             showModeSwitcher: showModeSwitcher,
             showNotification: showNotification,
-            showSettings: showSettings,
             onBrandTap: onBrandTap,
           ),
           Expanded(child: body),

@@ -401,12 +401,13 @@ class MyPage extends ConsumerWidget {
             key: const Key('my-mode-switch'),
             icon: Icons.swap_horiz_rounded,
             label: '업체 모드로 전환',
-            detail: '지금 기술자 5탭 · 누르면 업체 4탭',
+            detail: '지금 워커 5탭 · 누르면 업체 4탭',
             onTap: () =>
                 ref.read(modeProvider.notifier).setMode(AppMode.order),
           ),
         _menuRow(
           context,
+          key: const Key('my-settings'),
           icon: Icons.palette_outlined,
           label: '설정',
           detail: '화면 색 · 알림',

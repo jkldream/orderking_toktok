@@ -104,14 +104,14 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  '함께 일한 기술자 추가',
+                  '함께 일한 워커 추가',
                   style: textTheme.titleMedium!.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
-                  '함께 일한 기록이 있는 기술자만 인맥에 올릴 수 있습니다. '
+                  '함께 일한 기록이 있는 워커만 인맥에 올릴 수 있습니다. '
                   '직접 검색해 아무나 추가하지 않고, 업체는 인맥에 저장하지 않습니다.',
                   style: textTheme.bodySmall,
                 ),
@@ -120,7 +120,7 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
                   Padding(
                     padding: const EdgeInsets.all(AppSpacing.md),
                     child: Text(
-                      '함께 일한 기술자가 모두 인맥에 있습니다.',
+                      '함께 일한 워커가 모두 인맥에 있습니다.',
                       style: textTheme.bodySmall,
                     ),
                   )
@@ -250,7 +250,7 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
             AppSpacing.xs,
           ),
           child: Text(
-            '내가 부르거나 함께 일한 기술자·팀원만 저장합니다.',
+            '내가 부르거나 함께 일한 워커·팀원만 저장합니다.',
             style: textTheme.bodySmall,
           ),
         ),
@@ -351,7 +351,7 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
                   hint: _showHidden
                       ? '인맥을 숨기면 기록은 그대로 남고 이곳에서 되돌릴 수 있습니다.'
                       : (_gradeFilter == null && _tradeFilter == null
-                            ? '함께 일한 사람이 쌓입니다.\n함께 일한 기술자를 등록해 두세요.'
+                            ? '함께 일한 사람이 쌓입니다.\n함께 일한 워커를 등록해 두세요.'
                             : '필터를 바꿔 보세요.'),
                   icon: Icons.people_outline_rounded,
                   actionLabel: _gradeFilter == null && _tradeFilter == null && !_showHidden

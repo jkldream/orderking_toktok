@@ -85,7 +85,7 @@ void main() {
       expect(record.last, '/home?mode=order&tab=1');
       expect(record.replaces.first, isTrue);
 
-      await tester.tap(navLabel('스케줄'));
+      await tester.tap(navLabel('현장'));
       await tester.pumpAndSettle();
       expect(record.last, '/home?mode=order&tab=0');
 
@@ -93,10 +93,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(record.last, '/home?mode=order&tab=1');
 
-      await switchMode(tester, '기술자');
+      await switchMode(tester, '워커');
       expect(record.last, '/home?mode=worker&tab=0');
 
-      await tester.tap(navLabel('내 스케줄'));
+      await tester.tap(navLabel('개인'));
       await tester.pumpAndSettle();
       expect(record.last, '/home?mode=worker&tab=1');
 
@@ -154,11 +154,11 @@ void main() {
       final container = await pumpApp(tester);
       // 첫 화면은 게시판(업체 탭 1) — 스케줄 탭으로 옮긴 뒤 모드를 바꿉니다.
       expect(container.read(navIndexProvider), 1);
-      await tester.tap(navLabel('스케줄'));
+      await tester.tap(navLabel('현장'));
       await tester.pumpAndSettle();
       expect(container.read(navIndexProvider), 0);
 
-      await switchMode(tester, '기술자');
+      await switchMode(tester, '워커');
       expect(container.read(modeProvider), AppMode.worker);
       expect(container.read(navIndexProvider), 0);
       expect(
@@ -180,7 +180,7 @@ void main() {
 
       expect(container.read(modeProvider), AppMode.worker);
       expect(container.read(navIndexProvider), 0);
-      for (final label in ['일감', '내 스케줄', '팀', '인맥', 'My']) {
+      for (final label in ['일감', '개인', '팀', '인맥', 'My']) {
         expect(navLabel(label), findsOneWidget, reason: label);
       }
     });
@@ -296,11 +296,10 @@ void main() {
 
     testWidgets('팀 달력도 막대가 날짜 아래이고 색·겹침 범례가 있다', (tester) async {
       final container = await pumpApp(tester);
-      await switchMode(tester, '기술자');
+      await switchMode(tester, '워커');
       await tester.tap(navLabel('팀'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('team-tab-schedule')));
-      await tester.pumpAndSettle();
+      // 팀 월 달력은 하위 탭이 아니라 페이지 맨 위에 항상 있다 (검수안 4).
 
       final dayText = find.descendant(
         of: find.byKey(const Key('team-cal-day-10')),
@@ -369,15 +368,16 @@ void main() {
 
   // ── 3.4-1 팀 하위 탭 · 중복 제거 ─────────────────────────────────
   group('3.4-1 팀 페이지 하위 탭', () {
-    testWidgets('탭 4개로 나뉘고, 초대·나가기가 한곳에만 있다', (tester) async {
+    testWidgets('탭 3개로 나뉘고, 초대·나가기가 한곳에만 있다', (tester) async {
       final container = await pumpApp(tester);
-      await switchMode(tester, '기술자');
+      await switchMode(tester, '워커');
       await tester.tap(navLabel('팀'));
       await tester.pumpAndSettle();
 
       final tabs = find.byKey(const Key('team-sub-tabs'));
       expect(tabs, findsOneWidget);
-      for (final label in ['정산', '팀원', '일정', '공고·초대']) {
+      // 일정 탭은 없어졌고(달력은 맨 위), 정산·팀원·공고·초대 세 탭만 남는다.
+      for (final label in ['정산', '팀원', '공고·초대']) {
         expect(
           find.descendant(of: tabs, matching: find.text(label)),
           findsOneWidget,
@@ -405,7 +405,7 @@ void main() {
   group('3.5-1 My 관리자 행', () {
     testWidgets('일반 기술자에게는 보이지 않고, 운영자 역할이면 보인다', (tester) async {
       final container = await pumpApp(tester);
-      await switchMode(tester, '기술자');
+      await switchMode(tester, '워커');
       await tester.tap(navLabel('My'));
       await tester.pumpAndSettle();
 
@@ -443,15 +443,15 @@ void main() {
 
   // ── 폰 폭(360dp) 넘침 없음 ─────────────────────────────────────
   group('폰 폭 360dp', () {
-    testWidgets('팀 하위 탭 4개·My·내 스케줄이 넘치지 않는다', (tester) async {
+    testWidgets('팀 하위 탭 3개·My·개인이 넘치지 않는다', (tester) async {
       await pumpApp(tester, size: const Size(360, 740));
-      await switchMode(tester, '기술자');
+      await switchMode(tester, '워커');
 
       await tester.tap(navLabel('팀'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       final tabs = find.byKey(const Key('team-sub-tabs'));
-      for (final label in ['정산', '팀원', '일정', '공고·초대']) {
+      for (final label in ['정산', '팀원', '공고·초대']) {
         final rect = tester.getRect(
           find.descendant(of: tabs, matching: find.text(label)),
         );
@@ -459,7 +459,7 @@ void main() {
         expect(rect.right, lessThanOrEqualTo(360), reason: '$label 잘림 없음');
       }
 
-      await tester.tap(navLabel('내 스케줄'));
+      await tester.tap(navLabel('개인'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byType(WorkerMonthCalendar), findsOneWidget);
@@ -481,7 +481,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('my-mode-switch')), findsNothing);
 
-      await switchMode(tester, '기술자');
+      await switchMode(tester, '워커');
       await tester.tap(navLabel('My'));
       await tester.pumpAndSettle();
       await tester.dragUntilVisible(
@@ -491,7 +491,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('업체 모드로 전환'), findsOneWidget);
-      expect(find.text('지금 기술자 5탭 · 누르면 업체 4탭'), findsOneWidget);
+      expect(find.text('지금 워커 5탭 · 누르면 업체 4탭'), findsOneWidget);
     });
   });
 }

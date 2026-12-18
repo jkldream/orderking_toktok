@@ -256,7 +256,7 @@ TeamCalendarState initialTeamCalendar(DateTime now) {
       endDate: ongoingEnd,
       headcount: 4,
       dailyWage: 260000,
-      siteColorIndex: 18,
+      siteColorIndex: 9,
       placementConfirmed: true,
       leaderName: Mocks.myProfile.nickname,
       // 실제 배치된 팀원(m1·m2 기공 / m3 준공 / m4 초공)과 **같은 등급별 인원**입니다.
@@ -272,7 +272,7 @@ TeamCalendarState initialTeamCalendar(DateTime now) {
       endDate: endedEnd,
       headcount: 3,
       dailyWage: 260000,
-      siteColorIndex: 15,
+      siteColorIndex: 13,
       placementConfirmed: true,
       leaderName: Mocks.myProfile.nickname,
       gradeHeadcounts: const {'기공': 2, '준공': 1},
@@ -287,7 +287,7 @@ TeamCalendarState initialTeamCalendar(DateTime now) {
       endDate: today.add(const Duration(days: 4)),
       headcount: 3,
       dailyWage: 280000,
-      siteColorIndex: 16,
+      siteColorIndex: 10,
       placementConfirmed: false,
       leaderName: Mocks.myProfile.nickname,
       gradeHeadcounts: const {'기공': 2, '준공': 1, '초공': 0},
@@ -312,7 +312,7 @@ TeamCalendarState initialTeamCalendar(DateTime now) {
           siteName: '봉담 다가구주택 목공',
           date: d,
           memberId: ongoingMembers[i],
-          siteColorIndex: 18,
+          siteColorIndex: 9,
         ),
       );
     }
@@ -331,7 +331,7 @@ TeamCalendarState initialTeamCalendar(DateTime now) {
           siteName: '동탄 빌라 목공',
           date: d,
           memberId: memberId,
-          siteColorIndex: 15,
+          siteColorIndex: 13,
         ),
       );
     }
@@ -878,7 +878,7 @@ List<TeamJob> initialTeamJobs(DateTime now) {
       headcount: 3,
       dailyWage: 280000,
       stage: TeamJobStage.hired,
-      siteColorIndex: 16,
+      siteColorIndex: 10,
     ),
   ];
 }

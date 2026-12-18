@@ -141,7 +141,7 @@ String _csvCell(String value) {
 String buildTaxLedgerCsv(List<TaxLedgerRow> rows) {
   final buffer = StringBuffer()
     ..write('\uFEFF')
-    ..write('날짜,현장,공종,기술자,품수,금액(원),입금 확인\r\n');
+    ..write('날짜,현장,공종,워커,품수,금액(원),입금 확인\r\n');
   for (final r in rows) {
     buffer
       ..write(

@@ -31,9 +31,9 @@ void main() {
 
     await tester.pumpWidget(const ProviderScope(child: OrderKingApp()));
     await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull, reason: '스케줄');
+    expect(tester.takeException(), isNull, reason: '현장');
 
-    for (final label in ['구인', '인맥', 'My', '스케줄']) {
+    for (final label in ['구인', '인맥', 'My', '현장']) {
       await tapNav(tester, label);
     }
   });
@@ -50,13 +50,13 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(ModeSwitcher),
-        matching: find.text('기술자'),
+        matching: find.text('워커'),
       ),
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: '모드 전환');
 
-    for (final label in ['내 스케줄', '인맥', '팀', 'My', '일감']) {
+    for (final label in ['개인', '인맥', '팀', 'My', '일감']) {
       await tapNav(tester, label);
     }
 

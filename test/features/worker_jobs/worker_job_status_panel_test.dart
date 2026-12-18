@@ -10,7 +10,8 @@ import 'package:order_king/features/worker/profile/application/worker_profile_pr
 import 'package:order_king/shared/widgets/app_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 기술자 일감 탭의 **내 일감 현황 4단계** — 페이지 이동 없이 보고, 바로 입금 확인.
+/// 워커 **개인·팀** 스케줄 페이지 안의 **내 일감 현황 4단계** — 바로 입금 확인.
+/// (2026-12-18 확정 검수안 5: 일감 게시판에서는 완전히 빼고 개인·팀 페이지 안으로 옮겼습니다)
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -49,7 +50,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(ModeSwitcher),
-        matching: find.text('기술자'),
+        matching: find.text('워커'),
       ),
     );
     await tester.pumpAndSettle();
@@ -57,10 +58,29 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('일감 탭 위에 4단계 탭이 있고, 단계를 누르면 그 일감이 펼쳐진다', (tester) async {
+  Future<void> goWorkerPersonal(WidgetTester tester) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ModeSwitcher),
+        matching: find.text('워커'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(navLabel('개인'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('일감 게시판에는 현황 박스가 없고, 개인 스케줄 페이지에 4단계 탭이 있다', (tester) async {
     await pumpApp(tester);
     await goWorkerJobs(tester);
 
+    // 검수안 5 — 일감 게시판에서는 완전히 빠졌습니다.
+    expect(find.byType(WorkerJobStatusPanel), findsNothing);
+    expect(find.text('내 일감 현황'), findsNothing);
+
+    // 개인 스케줄 페이지 안으로 이동했습니다.
+    await tester.tap(navLabel('개인'));
+    await tester.pumpAndSettle();
     expect(find.byType(WorkerJobStatusPanel), findsOneWidget);
     expect(find.text('내 일감 현황'), findsOneWidget);
     for (final label in ['지원·제안', '체결확정', '입금대기', '완료']) {
@@ -69,6 +89,8 @@ void main() {
 
     // 입금대기 — 영통 계약 한 건. 누르면 그 줄이 펼쳐지고 [입금 확인]이 보인다.
     expect(find.text('입금 확인'), findsNothing);
+    await tester.ensureVisible(find.text('입금대기'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('입금대기'));
     await tester.pumpAndSettle();
     expect(find.textContaining('영통종합인테리어'), findsOneWidget);
@@ -82,7 +104,7 @@ void main() {
 
   testWidgets('내 일감에서 [입금 확인]을 누르면 완료로 옮겨지고 내 스케줄 달력도 바뀐다', (tester) async {
     final container = await pumpApp(tester);
-    await goWorkerJobs(tester);
+    await goWorkerPersonal(tester);
 
     // 처음: 입금 확인 완료 8일 · 체결 예정 4일
     expect(
@@ -91,6 +113,8 @@ void main() {
       reason: '목업 출역 12일 중 8일 확인',
     );
 
+    await tester.ensureVisible(find.text('입금대기'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('입금대기'));
     await tester.pumpAndSettle();
     // 영통 계약 줄의 [입금 확인]만 누릅니다 (같은 탭에 여러 건일 수 있음).
@@ -118,7 +142,7 @@ void main() {
     expect(container.read(workerScheduleProvider).paidDayCount, 9);
 
     // 내 스케줄 탭에도 같은 계약이 체크로 보인다.
-    await tester.tap(navLabel('내 스케줄'));
+    await tester.tap(navLabel('개인'));
     await tester.pumpAndSettle();
     expect(find.text('입금 확인 9일 2,340,000원'), findsOneWidget);
   });
@@ -219,12 +243,14 @@ void main() {
 
   testWidgets('갤럭시 폭(360)에서 4단계 탭과 펼친 줄이 넘치지 않는다', (tester) async {
     await pumpApp(tester, size: const Size(360, 740));
-    await goWorkerJobs(tester);
-    expect(tester.takeException(), isNull, reason: '일감 탭');
+    await goWorkerPersonal(tester);
+    expect(tester.takeException(), isNull, reason: '개인 탭');
 
+    await tester.ensureVisible(find.text('입금대기'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('입금대기'));
     await tester.pumpAndSettle();
-    expect(find.text('입금 확인'), findsOneWidget);
+    expect(find.text('입금 확인'), findsWidgets);
     expect(tester.takeException(), isNull, reason: '입금대기 펼침');
   });
 }

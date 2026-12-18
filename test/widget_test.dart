@@ -46,11 +46,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// 팀 페이지는 상단 월 달력 아래로 탭·내용이 있어 — 화면 안으로 옮긴 뒤 누릅니다.
+  Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('업체 모드는 네 메뉴(스케줄·구인·인맥·My)로 뜬다', (tester) async {
     await pumpApp(tester);
 
     expect(find.text('오더킹'), findsOneWidget);
-    for (final label in ['스케줄', '구인', '인맥', 'My']) {
+    for (final label in ['현장', '구인', '인맥', 'My']) {
       expect(navLabel(label), findsOneWidget);
     }
     // 팀은 업체 모드에 없다.
@@ -70,7 +78,7 @@ void main() {
     expect(find.text('구인공고 추가'), findsOneWidget);
 
     // 스케줄 탭으로 옮기면 업체 달력 — ‹ › 월 이동 버튼
-    await tester.tap(navLabel('스케줄'));
+    await tester.tap(navLabel('현장'));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.chevron_left), findsOneWidget);
     expect(find.byIcon(Icons.chevron_right), findsOneWidget);
@@ -88,9 +96,9 @@ void main() {
 
   testWidgets('기술자 모드는 다섯 메뉴(일감·내 스케줄·팀·인맥·My)로 바뀐다', (tester) async {
     await pumpApp(tester);
-    await switchMode(tester, '기술자');
+    await switchMode(tester, '워커');
 
-    for (final label in ['일감', '내 스케줄', '팀', '인맥', 'My']) {
+    for (final label in ['일감', '개인', '팀', '인맥', 'My']) {
       expect(navLabel(label), findsOneWidget, reason: label);
     }
     expect(
@@ -103,8 +111,8 @@ void main() {
         .destinations
         .map((d) => (d as NavigationDestination).label)
         .toList();
-    expect(labels, ['일감', '내 스케줄', '팀', '인맥', 'My']);
-    // 업체 '스케줄'에서 모드를 바꾸면 기술자 **첫 탭 '일감'** 으로 간다 (검수 0-2).
+    expect(labels, ['일감', '개인', '팀', '인맥', 'My']);
+    // 업체 '현장'에서 모드를 바꾸면 기술자 **첫 탭 '일감'** 으로 간다 (검수 0-2).
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       0,
@@ -122,7 +130,7 @@ void main() {
     // 인맥은 네 번째(3) — 기술자 쪽 장부(사람만)를 쓴다. 업체 장부 데이터가 새어 들어오지 않는다.
     await tester.tap(navLabel('인맥'));
     await tester.pumpAndSettle();
-    expect(find.text('내가 부르거나 함께 일한 기술자·팀원만 저장합니다.'), findsOneWidget);
+    expect(find.text('내가 부르거나 함께 일한 워커·팀원만 저장합니다.'), findsOneWidget);
     expect(find.text('6명 저장'), findsOneWidget);
     expect(find.text('성실한목수'), findsNothing);
     expect(
@@ -135,7 +143,7 @@ void main() {
     // 팀은 세 번째(2) — 인맥보다 앞으로 옮겼다(2026-12-17 형님 확정).
     await tester.tap(navLabel('팀'));
     await tester.pumpAndSettle();
-    // 팀 화면은 하위 탭 4개(정산·팀원·일정·공고·초대)로 나뉘어 있습니다.
+    // 팀 화면은 하위 탭 3개(정산·팀원·공고·초대)로 나뉘고, 달력은 맨 위에 있습니다 (검수안 4).
     expect(find.byKey(const Key('team-sub-tabs')), findsOneWidget);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
@@ -147,9 +155,9 @@ void main() {
 
   testWidgets('기술자 내 스케줄은 이번 달 수입 합계를 보여 준다', (tester) async {
     await pumpApp(tester);
-    await switchMode(tester, '기술자');
+    await switchMode(tester, '워커');
 
-    await tester.tap(navLabel('내 스케줄'));
+    await tester.tap(navLabel('개인'));
     await tester.pumpAndSettle();
 
     // 값은 Mocks.workerIncome 한 곳에서 온다 (12일 × 1품 × 260,000원)
@@ -166,12 +174,12 @@ void main() {
   testWidgets('모드를 바꾸면 그 모드의 첫 탭으로 간다 (업체 스케줄·기술자 일감)', (tester) async {
     await pumpApp(tester);
 
-    // 업체 My(네 번째)에서 기술자로 — '내 스케줄'이 아니라 첫 탭 '일감'.
+    // 업체 My(네 번째)에서 기술자로 — '개인'이 아니라 첫 탭 '일감'.
     await tester.tap(navLabel('My'));
     await tester.pumpAndSettle();
     expect(find.text('세무 내보내기'), findsOneWidget);
 
-    await switchMode(tester, '기술자');
+    await switchMode(tester, '워커');
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       0,
@@ -198,7 +206,7 @@ void main() {
     await pumpApp(tester);
 
     // 첫 화면은 게시판(구인)이므로, 달력이 있는 스케줄(0) 탭으로 먼저 옮깁니다.
-    await tester.tap(navLabel('스케줄'));
+    await tester.tap(navLabel('현장'));
     await tester.pumpAndSettle();
     await tester.drag(
       find.byType(EmployerMonthCalendar),
@@ -215,7 +223,7 @@ void main() {
 
   testWidgets('기술자 모드에서도 스와이프로 다섯 메뉴를 돈다', (tester) async {
     await pumpApp(tester);
-    await switchMode(tester, '기술자');
+    await switchMode(tester, '워커');
 
     for (var i = 0; i < 4; i++) {
       // 기술자 화면(일감)은 입력칸이 없어 페이지뷰 가운데를 밀어도 됩니다.
@@ -234,7 +242,7 @@ void main() {
 
   testWidgets('팀 정산: 팀장 확인 → 팀원 확인 대기 → 확인 완료', (tester) async {
     await pumpApp(tester);
-    await switchMode(tester, '기술자');
+    await switchMode(tester, '워커');
 
     await tester.tap(navLabel('팀'));
     await tester.pumpAndSettle();
@@ -242,12 +250,10 @@ void main() {
     expect(find.byKey(const Key('team-sub-tabs')), findsOneWidget);
     expect(find.text('정산 전'), findsWidgets);
 
-    await tester.tap(find.text('전체 정산 확인'));
-    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('전체 정산 확인'));
     expect(find.text('팀원 확인 대기'), findsWidgets);
 
-    await tester.tap(find.text('팀원 확인').first);
-    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('팀원 확인').first);
     expect(find.text('확인 완료'), findsWidgets);
   });
 
@@ -304,7 +310,7 @@ void main() {
 
   testWidgets('팀원이 된 사람만 정산 합계에 들어간다 (초대 대기·나감 제외)', (tester) async {
     await pumpApp(tester);
-    await switchMode(tester, '기술자');
+    await switchMode(tester, '워커');
     await tester.tap(navLabel('팀'));
     await tester.pumpAndSettle();
 
@@ -317,23 +323,20 @@ void main() {
     expect(find.text(MoneyFormat.won(teamMonthTotal() + 960000)), findsNothing);
 
     // 소속 상태는 [팀원] 탭에서 — 초대 대기·나감이 함께 보인다.
-    await tester.tap(find.byKey(const Key('team-tab-members')));
-    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byKey(const Key('team-tab-members')));
     expect(find.text('초대 대기'), findsOneWidget);
     expect(find.text('나감'), findsOneWidget);
   });
 
   testWidgets('팀장이 내보내면 그 사람은 정산에서 빠진다', (tester) async {
     await pumpApp(tester);
-    await switchMode(tester, '기술자');
+    await switchMode(tester, '워커');
     await tester.tap(navLabel('팀'));
     await tester.pumpAndSettle();
 
     // 내보내기는 [팀원] 탭 — 첫 팀원(김성호) → 확인 시트
-    await tester.tap(find.byKey(const Key('team-tab-members')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.person_remove_outlined).first);
-    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byKey(const Key('team-tab-members')));
+    await tapVisible(tester, find.byIcon(Icons.person_remove_outlined).first);
     expect(find.text('팀에서 내보낼까요?'), findsOneWidget);
 
     await tester.tap(find.text('내보내기'));
@@ -341,8 +344,7 @@ void main() {
 
     expect(find.text('내보냄'), findsOneWidget);
     // 정산 탭으로 돌아오면 합계에서 빠져 있다 — 첫 팀원(김성호) 금액만큼 줄어듭니다.
-    await tester.tap(find.byKey(const Key('team-tab-settlement')));
-    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byKey(const Key('team-tab-settlement')));
     expect(find.text(MoneyFormat.won(teamMonthTotal(withoutFirst: true))), findsWidgets);
     expect(find.text(MoneyFormat.won(teamMonthTotal())), findsNothing);
   });

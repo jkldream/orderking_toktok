@@ -111,7 +111,7 @@ void main() {
       expect(find.textContaining('010-'), findsNothing);
     });
 
-    testWidgets('체킹 표의 계획·실제 인원이 팀 구성과 같다', (tester) async {
+    testWidgets('체킹 표의 계획·실제 인원이 팀 구성·그날 배치와 같다', (tester) async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       await pumpWidget(
@@ -132,12 +132,30 @@ void main() {
         poomValues: const {},
         today: d,
       );
+      // 약속(계획) 인원은 팀 구성과 같다 — 기공 2 · 준공 1 · 초공 1.
       expect(table.today!.plannedHeadcount('기공'), 2);
       expect(table.today!.plannedHeadcount('준공'), 1);
       expect(table.today!.plannedHeadcount('초공'), 1);
-      expect(table.today!.headcount('기공'), 2);
-      expect(table.today!.headcount('준공'), 1);
-      expect(table.today!.headcount('초공'), 1);
+      // 실제 인원은 그날 팀 달력 배치와 같다 — 목업은 토요일에 2명만 배치합니다.
+      final calendar = container.read(teamCalendarProvider);
+      final tierById = {
+        for (final m in Mocks.teamMembers) m.id: m.techTier.trim(),
+      };
+      final expected = <String, int>{'기공': 0, '준공': 0, '초공': 0};
+      for (final a in calendar.assignments) {
+        if (a.jobId != 'team-contract-1') continue;
+        if (a.date.year != d.year ||
+            a.date.month != d.month ||
+            a.date.day != d.day) {
+          continue;
+        }
+        final g = tierById[a.memberId] ?? '';
+        final grade = g.isEmpty ? '기공' : g;
+        expected[grade] = (expected[grade] ?? 0) + 1;
+      }
+      expect(table.today!.headcount('기공'), expected['기공']);
+      expect(table.today!.headcount('준공'), expected['준공']);
+      expect(table.today!.headcount('초공'), expected['초공']);
       // 오늘 투입도 같은 숫자
       expect(find.byKey(const Key('input-check-today-기공')), findsOneWidget);
       expect(find.text('약속 2'), findsWidgets);
@@ -169,15 +187,20 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(ModeSwitcher),
-          matching: find.text('기술자'),
+          matching: find.text('워커'),
         ),
       );
       await tester.pumpAndSettle();
+      // 내 일감 현황 박스는 `개인` 스케줄 페이지 안에 있다 (검수안 5).
       await tester.tap(
-        find.descendant(of: find.byType(NavigationBar), matching: find.text('일감')),
+        find.descendant(of: find.byType(NavigationBar), matching: find.text('개인')),
       );
       await tester.pumpAndSettle();
       // 완료 단계(입금 확인이 끝나 잠긴 계약)로 이동
+      await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('worker-stage-done')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('worker-stage-done')));
       await tester.pumpAndSettle();
 

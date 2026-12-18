@@ -56,7 +56,7 @@ class FirstRunGuideCard extends ConsumerWidget {
             const SizedBox(height: AppSpacing.xxs),
             Text(
               '현장을 등록하면 달력에 막대로 섭니다 · '
-              '상단에서 기술자 모드로 바꿀 수 있습니다',
+              '상단에서 워커 모드로 바꿀 수 있습니다',
               style: textTheme.bodySmall,
             ),
             Align(

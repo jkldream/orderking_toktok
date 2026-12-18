@@ -132,7 +132,7 @@ class _TeamMonthCalendarSectionState
                               ? Icon(
                                   Icons.check_rounded,
                                   size: AppSpacing.iconSm,
-                                  color: AppColors.textOnGold,
+                                  color: SiteColorPalette.inkAt(i),
                                 )
                               : null,
                         ),

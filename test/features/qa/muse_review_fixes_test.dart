@@ -564,7 +564,7 @@ void main() {
         isTrue,
       );
 
-      // 기술자 '내 스케줄'은 내 계약 3건만 — 배치 목업은 빠진다.
+      // 기술자 '개인'은 내 계약 3건만 — 배치 목업은 빠진다.
       final schedule = container.read(workerScheduleProvider);
       expect(schedule.shifts, hasLength(14));
       expect(schedule.monthAmount, 3120000);

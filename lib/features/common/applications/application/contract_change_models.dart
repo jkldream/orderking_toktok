@@ -139,7 +139,7 @@ const String kShrinkGrowRule =
 
 const String kPoomNotifyRule =
     '품수 조정은 각자 장부에 바로 반영하고 상대에게 알림·표시만 합니다 '
-    '(기술자 달력 즉시 반영 · exception_log 기록).';
+    '(워커 달력 즉시 반영 · exception_log 기록).';
 
 /// 기간 변경이 돈을 늘리나 — [before]보다 [after]가 뒤면 연장(수락 필요).
 ContractChangeKind periodChangeKind(DateTime before, DateTime after) {

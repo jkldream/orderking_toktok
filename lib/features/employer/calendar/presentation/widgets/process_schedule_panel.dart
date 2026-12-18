@@ -144,11 +144,11 @@ class ProcessSchedulePanel extends StatelessWidget {
                       orderIndex: orderIndex,
                       colorOverrideArgb: draft?.colorOverrideArgb,
                     );
-                    // 미추가: 중립 / 스케줄에 추가됨·활성: 고유색, 글자는 검정 통일
+                    // 미추가: 중립 / 스케줄에 추가됨·활성: 고유색, 글자는 같은 계열 진한 색(스펙 1.15)
                     final filled = hasDays || active;
                     final bg = filled ? processColor : AppColors.chipBackground;
                     final fg = filled
-                        ? AppColors.textOnGold
+                        ? SiteColorPalette.inkFor(processColor)
                         : AppColors.textPrimary;
 
                     return SizedBox(

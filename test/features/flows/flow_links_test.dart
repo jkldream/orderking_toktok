@@ -19,7 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// 끊긴 흐름 셋을 이은 자리 — **전에는 이랬는데 이제 이렇게 된다**를 남깁니다.
 ///
-/// X1 채용 → 기술자 '내 스케줄'에 그 날짜가 생긴다 (계약이 유일한 재료)
+/// X1 채용 → 기술자 '개인'에 그 날짜가 생긴다 (계약이 유일한 재료)
 /// X2 입금 확인 → 그 날이 체크로 바뀌고 이번 달 숫자가 따라온다 · 업체 요청 알림이 그 날짜로
 /// X3 팀 초대 수락 → 팀원이 된다 (나가기·내보내기는 까닭까지 남는다)
 void main() {
@@ -240,7 +240,16 @@ void main() {
       );
       await tester.pumpAndSettle();
       // 스펙 1.1 (v1.9.0): 첫 화면은 게시판 — 업체 스케줄 탭으로 옮깁니다.
-      await tester.tap(navLabel('스케줄'));
+      await tester.tap(navLabel('현장'));
+      await tester.pumpAndSettle();
+
+      // 봉담 단독주택 목공(site-w2)은 이번 달 7~18일 현장입니다 — 오늘(19일 이후)이면
+      // 그날 현장 카드가 비어 보이므로, 그 현장이 있는 날(첫 미확인 날)을 골라 엽니다.
+      final w2Contract = Mocks.contracts.firstWhere((c) => c.siteId == 'site-w2');
+      final w2Day = w2Contract.unpaidDays.isNotEmpty
+          ? w2Contract.unpaidDays.first
+          : w2Contract.endDate;
+      container.read(employerSitesProvider.notifier).selectDate(w2Day);
       await tester.pumpAndSettle();
 
       // 업체 스케줄 — 입금대기 현장(봉담)을 펼쳐 [입금 확인 요청]
@@ -257,7 +266,7 @@ void main() {
       expect(alert.title, '봉담 단독주택 목공 입금 확인 요청');
       expect(alert.targetPath, startsWith('/worker/schedule?date='));
 
-      // 종 → 알림 → 기술자 '내 스케줄' 그 날짜
+      // 종 → 알림 → 기술자 '개인' 그 날짜
       // (알림은 **기술자 알림**이라 업체 모드 알림함에는 나오지 않습니다 — 분리 확인)
       expect(
         center
@@ -269,7 +278,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(ModeSwitcher),
-          matching: find.text('기술자'),
+          matching: find.text('워커'),
         ),
       );
       await tester.pumpAndSettle();
@@ -287,7 +296,7 @@ void main() {
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         1,
-        reason: '기술자 모드의 두 번째 탭(내 스케줄)',
+        reason: '워커 모드의 두 번째 탭(개인)',
       );
       expect(
         find.descendant(
@@ -404,7 +413,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(ModeSwitcher),
-          matching: find.text('기술자'),
+          matching: find.text('워커'),
         ),
       );
       await tester.pumpAndSettle();

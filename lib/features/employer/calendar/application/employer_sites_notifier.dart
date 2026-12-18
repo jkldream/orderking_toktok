@@ -523,7 +523,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
   }
 
   /// 같은 달 현장들이 쓰지 않은 색 순번을 차례로 배정합니다 —
-  /// 현장마다 색이 겹치지 않도록(0~19, 앞 10색은 서로 구분되는 색).
+  /// 현장마다 색이 겹치지 않도록(0~14, 파스텔 최종 15색 1.15).
   int _nextSiteColorIndex(Iterable<EmployerSiteMock> monthSites) {
     final used = monthSites.map((s) => s.rainbowIndex).toSet();
     for (var i = 0; i < SiteColorPalette.paletteLength; i++) {

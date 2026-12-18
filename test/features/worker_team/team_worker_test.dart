@@ -321,7 +321,7 @@ void main() {
   });
 
   group('팀 화면', () {
-    testWidgets('팀 화면 — 하위 탭 4개와 각 탭 내용(달력·단가·공고·해산)', (tester) async {
+    testWidgets('팀 화면 — 하위 탭 3개와 각 탭 내용(달력·단가·공고·해산)', (tester) async {
       await pumpWorkerTeam(tester);
 
       // 팀 이름과 무료 표기는 어느 탭에서나 위에 보인다.
@@ -329,9 +329,9 @@ void main() {
       expect(find.textContaining('봉담 목수팀 · 팀장 봉담 목수'), findsOneWidget);
       expect(find.textContaining('팀 만들기 자리는 준비 중'), findsNothing);
 
-      // 하위 탭 네 개 — 한 페이지에 몰지 않고 나눠 둔다.
+      // 하위 탭 세 개 — 일정 탭은 없어지고 팀장 월 달력이 맨 위에 항상 있다 (검수안 4).
       expect(find.byKey(const Key('team-sub-tabs')), findsOneWidget);
-      for (final label in ['정산', '팀원', '일정', '공고·초대']) {
+      for (final label in ['정산', '팀원', '공고·초대']) {
         expect(
           find.descendant(
             of: find.byKey(const Key('team-sub-tabs')),
@@ -340,15 +340,22 @@ void main() {
           findsOneWidget,
         );
       }
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('team-sub-tabs')),
+          matching: find.text('일정'),
+        ),
+        findsNothing,
+      );
 
-      // 첫 탭은 정산 — 확인 진행 카드가 바로 보인다.
+      // 첫 탭은 정산 — 확인 진행 카드가 바로 보이고, 달력은 그 위(맨 위)에 있다.
       expect(find.text('확인 진행'), findsOneWidget);
-      expect(find.text('팀장 월 달력'), findsNothing);
-
-      // 일정 탭 — 팀장 월 달력
-      await openTeamTab(tester, 'schedule');
       expect(find.text('팀장 월 달력'), findsOneWidget);
-      expect(find.text('확인 진행'), findsNothing);
+      // 달력이 하위 탭보다 위에 있다 — 들어오자마자 상단에 월 달력.
+      expect(
+        tester.getRect(find.text('팀장 월 달력')).top,
+        lessThan(tester.getRect(find.byKey(const Key('team-sub-tabs'))).top),
+      );
       // 달력 칸은 폰에서도, 넓은 화면에서도 과하게 커지지 않는 높이(52)로 그린다.
       final cellSize = tester.getSize(find.byKey(const Key('team-cal-day-10')));
       expect(cellSize.height, lessThanOrEqualTo(60));
@@ -384,7 +391,8 @@ void main() {
       expect(find.text('팀원 단가·발자취'), findsOneWidget);
       expect(find.text('팀장 전용'), findsOneWidget);
       expect(find.byKey(const Key('team-wage-edit-m1')), findsOneWidget);
-      expect(find.text('팀장 월 달력'), findsNothing);
+      // 달력은 탭과 상관없이 맨 위에 그대로 있다.
+      expect(find.text('팀장 월 달력'), findsOneWidget);
 
       // 공고·초대 탭 — 팀 공고 · 초대 · 나가기/해산
       await openTeamTab(tester, 'jobs');
@@ -395,7 +403,6 @@ void main() {
 
     testWidgets('팀원별 목록 짧게 누르면 토글, 길게 누르면 색상 변경', (tester) async {
       final container = await pumpWorkerTeam(tester);
-      await openTeamTab(tester, 'schedule');
       await tapAt(tester, find.byKey(const Key('team-calendar-tab-worked')));
 
       final row = find.byKey(const Key('team-member-row-m1'));
@@ -435,7 +442,6 @@ void main() {
 
     testWidgets('펑크 교체 — 용병으로 교체하면 기록과 업체 알림이 남는다', (tester) async {
       final container = await pumpWorkerTeam(tester);
-      await openTeamTab(tester, 'schedule');
 
       final replaceButtons = find.text('교체');
       expect(replaceButtons, findsWidgets);
@@ -624,6 +630,9 @@ void main() {
       expect(container.read(teamInfoProvider).disbanded, isTrue);
       expect(find.text('팀이 해산되었습니다'), findsOneWidget);
 
+      // 스낵바가 사라진 뒤 [팀 만들기]를 누른다 (스낵바가 버튼을 잠시 덮습니다).
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
       await tapAt(tester, find.byKey(const Key('team-create-button')));
       await tester.enterText(find.byKey(const Key('team-name-field')), '광교 목수팀');
       await tapAt(tester, find.byKey(const Key('team-create-save')));

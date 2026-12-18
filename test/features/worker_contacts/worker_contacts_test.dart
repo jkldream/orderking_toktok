@@ -109,7 +109,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(ModeSwitcher),
-          matching: find.text('기술자'),
+          matching: find.text('워커'),
         ),
       );
       await tester.pumpAndSettle();
@@ -126,7 +126,7 @@ void main() {
       await pumpWorkerContacts(tester);
 
       expect(find.text('6명 저장'), findsOneWidget);
-      expect(find.text('내가 부르거나 함께 일한 기술자·팀원만 저장합니다.'), findsOneWidget);
+      expect(find.text('내가 부르거나 함께 일한 워커·팀원만 저장합니다.'), findsOneWidget);
       expect(find.textContaining('업체는 인맥에 저장하지 않습니다'), findsOneWidget);
       expect(find.text('공종 목공 · 기공 · 함께 9건'), findsOneWidget);
       expect(find.text('숨긴 0'), findsOneWidget);
@@ -177,8 +177,8 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('worker-contact-add')));
       await tester.tap(find.byKey(const Key('worker-contact-add')));
       await tester.pumpAndSettle();
-      expect(find.text('함께 일한 기술자 추가'), findsOneWidget);
-      expect(find.textContaining('함께 일한 기록이 있는 기술자만'), findsOneWidget);
+      expect(find.text('함께 일한 워커 추가'), findsOneWidget);
+      expect(find.textContaining('함께 일한 기록이 있는 워커만'), findsOneWidget);
       expect(find.text('정민규'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('worker-contact-add-w-cand-cand-1')));

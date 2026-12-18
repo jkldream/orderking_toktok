@@ -238,7 +238,7 @@ void main() {
   group('화면', () {
     testWidgets('지원하기를 누르면 지원함으로 바뀌고 내 지원 현황에 남는다', (tester) async {
       final container = await pumpApp(tester);
-      await switchMode(tester, '기술자');
+      await switchMode(tester, '워커');
       await tester.tap(navLabel('일감'));
       await tester.pumpAndSettle();
 
@@ -278,7 +278,12 @@ void main() {
       expect(find.text('지원했습니다 · 내 일감 현황에 바로 올라갑니다'),
           findsOneWidget);
 
-      // 내 일감 현황 전체 화면에도 남는다.
+      // 내 일감 현황은 `개인` 스케줄 페이지 안에 있다 (검수안 5).
+      // 전체 화면에도 남는다.
+      await tester.tap(navLabel('개인'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('전체 보기'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('전체 보기'));
       await tester.pumpAndSettle();
       expect(find.text('내 일감 현황'), findsWidgets);
@@ -287,10 +292,12 @@ void main() {
 
     testWidgets('내 일감 현황 — 4단계 탭과 상태 배지·입금 확인 한 줄', (tester) async {
       await pumpApp(tester);
-      await switchMode(tester, '기술자');
-      await tester.tap(navLabel('일감'));
+      await switchMode(tester, '워커');
+      await tester.tap(navLabel('개인'));
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.text('전체 보기'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('전체 보기'));
       await tester.pumpAndSettle();
 
@@ -366,11 +373,15 @@ void main() {
 
     testWidgets('갤럭시 폭(360)에서 지원 현황·지원자 관리가 넘치지 않는다', (tester) async {
       await pumpApp(tester, size: const Size(360, 740));
-      await switchMode(tester, '기술자');
+      await switchMode(tester, '워커');
       await tester.tap(navLabel('일감'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: '일감');
 
+      await tester.tap(navLabel('개인'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('전체 보기'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('전체 보기'));
       await tester.pumpAndSettle();
       expect(find.text('내 일감 현황'), findsWidgets);

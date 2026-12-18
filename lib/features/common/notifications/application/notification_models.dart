@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 /// 같이 떠서 섮였습니다(구름이 추가 검수 12).
 enum AlertAudience {
   order('업체'),
-  worker('기술자'),
+  worker('워커'),
   both('공통');
 
   const AlertAudience(this.label);
