@@ -717,6 +717,20 @@ class _ApplicantCard extends ConsumerWidget {
     final seatsGone = open && (seatsLeft <= 0 || (gradeSeatsLeft ?? 1) <= 0);
     final excludedResubmit =
         ledger?.grade == DirectoryGrade.normal && !application.fromNetwork;
+    // 이 지원에 붙은 계약 — 있으면 계약 확정 문서 보기 버튼을 보여 줍니다.
+    // (목업의 오래된 채용 건처럼 계약 행이 없는 경우 누를 수 없는 버튼을 두지 않습니다)
+    ContractMock? docContract;
+    if (application.status.isHired) {
+      for (final c in ref.watch(contractsProvider)) {
+        if (c.id == 'contract-${application.id}' ||
+            (application.jobId.isNotEmpty &&
+                c.jobId == application.jobId &&
+                c.workerName == application.workerName)) {
+          docContract = c;
+          break;
+        }
+      }
+    }
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
@@ -937,16 +951,18 @@ class _ApplicantCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xxs),
-            // 계약 방식·최종 확정 문서 한 장 (스펙 1.2, v1.10.0)
-            SizedBox(
-              height: AppSpacing.xxl - AppSpacing.xs,
-              child: OutlinedButton.icon(
-                key: Key('application-contract-doc-${application.id}'),
-                onPressed: () => context.push('/contract/${'contract-${application.id}'}'),
-                icon: const Icon(Icons.description_outlined, size: 16),
-                label: const Text('계약 문서 보기'),
+            // 계약 방식·최종 확정 문서 한 장 (스펙 1.2, v1.10.0) — 계약이 있을 때만
+            if (docContract != null)
+              SizedBox(
+                height: AppSpacing.xxl - AppSpacing.xs,
+                child: OutlinedButton.icon(
+                  key: Key('application-contract-doc-${application.id}'),
+                  onPressed: () =>
+                      context.push('/contract/${docContract!.id}'),
+                  icon: const Icon(Icons.description_outlined, size: 16),
+                  label: const Text('계약 문서 보기'),
+                ),
               ),
-            ),
           ],
           if (application.status == ApplicationStatus.expired) ...[
             const SizedBox(height: AppSpacing.xxs),
