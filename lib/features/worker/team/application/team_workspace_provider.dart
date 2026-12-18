@@ -231,16 +231,19 @@ TeamCalendarState initialTeamCalendar(DateTime now) {
   final contracts = <TeamContract>[
     TeamContract(
       id: 'team-contract-1',
-      siteName: '봉담 단독주택 목공',
+      siteId: 'site-t1',
+      siteName: '봉담 다가구주택 목공',
       trade: '목공',
       employerName: '봉담 인테리어',
       startDate: ongoingStart,
       endDate: ongoingEnd,
       headcount: 4,
-      dailyWage: 270000,
+      dailyWage: 260000,
       siteColorIndex: 18,
       placementConfirmed: true,
       leaderName: Mocks.myProfile.nickname,
+      // 실제 배치된 팀원(m1·m2 기공 / m3 준공 / m4 초공)과 **같은 등급별 인원**입니다.
+      // 어느 화면이든 이 숫자 하나만 봅니다 (2026-12-18 검수 1).
       gradeHeadcounts: const {'기공': 2, '준공': 1, '초공': 1},
     ),
     TeamContract(
@@ -289,7 +292,7 @@ TeamCalendarState initialTeamCalendar(DateTime now) {
         TeamAssignment(
           id: 'ta-${seq++}',
           jobId: 'team-contract-1',
-          siteName: '봉담 단독주택 목공',
+          siteName: '봉담 다가구주택 목공',
           date: d,
           memberId: ongoingMembers[i],
           siteColorIndex: 18,

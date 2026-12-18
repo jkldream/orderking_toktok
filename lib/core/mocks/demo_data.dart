@@ -335,6 +335,52 @@ abstract final class Mocks {
         acceptedContacts: 1,
         lifecycleBadge: '🏅 평가완료',
       ),
+      // ── 팀 계약 현장 — 기술자 '봉담 목수팀'이 체결한 팀 현장 ──
+      // 팀 달력(`initialTeamCalendar`)의 `team-contract-1`과 **같은 현장( siteId )**입니다.
+      // 그래야 업체 인력배치·현장 카드·기술자 팀 화면이 같은 팀장·같은 등급별 인원
+      // (기공 2 · 준공 1 · 초공 1)을 보여 줍니다 (스펙 3.3).
+      EmployerSiteMock(
+        id: 'site-t1',
+        siteName: '봉담 다가구주택 목공',
+        address: '화성시 봉담읍 수영리 21-3',
+        clientName: '윤소장',
+        clientPhone: '010-6622-4411',
+        startDate: _add(t, -3),
+        endDate: _add(t, 2),
+        rainbowIndex: 18,
+        processes: [
+          SiteProcessMock(
+            id: 'proc-t1a',
+            name: '목공',
+            startDate: _add(t, -3),
+            endDate: _add(t, 2),
+            seniorHeadcount: 2,
+            midHeadcount: 1,
+            juniorHeadcount: 1,
+            seniorWageWon: 260000,
+            midWageWon: 240000,
+            juniorWageWon: 200000,
+          ),
+        ],
+        progressPercent: 50,
+        elapsedDays: 4,
+        remainingDays: 2,
+        activeTrade: '목공',
+        headcountToday: 4,
+        seniorActual: 2,
+        seniorPlanned: 2,
+        midActual: 1,
+        midPlanned: 1,
+        juniorActual: 1,
+        juniorPlanned: 1,
+        budgetWon: 18600000,
+        spentWon: 7440000,
+        laborCostsByTrade: const [(trade: '목공', won: 7440000)],
+        topTradeShares: const [(trade: '목공', percent: 100)],
+        confirmedProcessNames: const ['목공'],
+        acceptedContacts: 1,
+        lifecycleBadge: '🚧 공종진행',
+      ),
       // ── 기술자 '봉담 목수'가 실제로 일한 현장 3곳 ─────────────────
       // 데모 계약([contracts])이 이 현장들을 가리킵니다. 그래서 업체 스케줄의
       // 현장 카드와 기술자 달력이 **같은 현장 이름**을 씁니다.
@@ -1100,7 +1146,7 @@ abstract final class Mocks {
     id: 'm4',
     name: '최민재',
     trade: '집기',
-    techTier: '준공',
+    techTier: '초공',
     memberColorIndex: 3,
     days: 5,
     poom: 1.0,

@@ -388,11 +388,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final first = tester.widget<Text>(
-        find.byKey(const ValueKey('contract-group-1차')),
-      );
       final second = tester.widget<Text>(
         find.byKey(const ValueKey('contract-group-2차 추가')),
+      );
+      // ListView는 화면 밖 항목을 나중에 만들므로, 1차 묶음까지 다시 올려서 읽습니다.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('contract-group-1차')),
+        -250,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      final first = tester.widget<Text>(
+        find.byKey(const ValueKey('contract-group-1차')),
       );
       expect(first.data, contains('1차 · '));
       expect(first.data, contains('10일'));

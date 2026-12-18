@@ -350,7 +350,11 @@ class _ShiftRow extends StatelessWidget {
   String _payStatusLine() {
     if (shift.paid) {
       final at = shift.paidConfirmedAt;
-      return at == null ? '입금 확인 완료' : '입금 확인 완료 · ${at.month}/${at.day} 확인';
+      final base = at == null
+          ? '입금 확인 완료'
+          : '입금 확인 완료 · ${at.month}/${at.day} 확인';
+      // 그 계약이 최종 확정(잠금)됐으면 이후 품수를 고칠 수 없다는 것을 함께 적습니다.
+      return shift.locked ? '$base · 최종 확정(수정 잠금)' : base;
     }
     if (shift.unpaidConfirmed) {
       return '미지불 · ${shift.unpaidOverdueDays}일 지남 · 3일 유예가 지났습니다';

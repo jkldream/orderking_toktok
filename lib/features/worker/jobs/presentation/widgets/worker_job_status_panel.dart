@@ -673,6 +673,14 @@ class _WorkerJobTile extends StatelessWidget {
                   runSpacing: AppSpacing.hairline,
                   children: [
                     _Badge(label: row.statusLabel, color: _badgeColor),
+                    // 스펙 1.4 ③ — 양쪽 확인(또는 3일 무응답 자동 확정)으로 **최종 확정(잠금)**
+                    // 상태입니다. 이후 품수·기간을 고칠 수 없다는 것을 기술자 화면에도 보입니다.
+                    if (row.settlement == ContractSettlement.done)
+                      _Badge(
+                        label: '최종 확정 · 수정 잠금',
+                        color: AppColors.success,
+                        icon: Icons.lock_outline,
+                      ),
                     if (highlighted)
                       _Badge(label: '체결 요청', color: AppColors.gold),
                     if (closed && row.jobStatusLabel.isNotEmpty)
@@ -858,10 +866,13 @@ class _WorkerJobTile extends StatelessWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge({required this.label, required this.color});
+  const _Badge({required this.label, required this.color, this.icon});
 
   final String label;
   final Color color;
+
+  /// 앞에 붙는 작은 표시 — 잠금(최종 확정)처럼 상태를 한눈에 보여야 할 때
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -876,12 +887,21 @@ class _Badge extends StatelessWidget {
         borderRadius: AppRadii.borderXs,
         border: Border.all(color: color.withValues(alpha: 0.6)),
       ),
-      child: Text(
-        label,
-        style: textTheme.labelSmall!.copyWith(
-          color: color,
-          fontWeight: FontWeight.w800,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: AppSpacing.xs + AppSpacing.hairline, color: color),
+            const SizedBox(width: AppSpacing.n3),
+          ],
+          Text(
+            label,
+            style: textTheme.labelSmall!.copyWith(
+              color: color,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
       ),
     );
   }

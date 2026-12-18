@@ -462,9 +462,15 @@ class TeamContract {
     this.placementConfirmed = false,
     this.leaderName = '',
     this.gradeHeadcounts = const <String, int>{},
+    this.siteId = '',
   });
 
   final String id;
+
+  /// 업체 화면의 현장 id (`order_projects.id`). 있으면 업체 인력배치·현장 카드가
+  /// 이 계약을 찾아 **팀장·등급별 인원수**를 같은 숫자로 보여 줍니다 (스펙 3.3).
+  final String siteId;
+
   final String siteName;
   final String trade;
   final String employerName;
@@ -504,6 +510,7 @@ class TeamContract {
     placementConfirmed: placementConfirmed ?? this.placementConfirmed,
     leaderName: leaderName,
     gradeHeadcounts: gradeHeadcounts,
+    siteId: siteId,
   );
 }
 

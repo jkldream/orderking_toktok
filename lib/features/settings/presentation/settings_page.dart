@@ -8,10 +8,14 @@ import 'package:order_king/core/constants/app_font_sizes.dart';
 import 'package:order_king/core/persistence/ok_local_store.dart';
 import 'package:order_king/features/admin/application/operator_role_provider.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
+import 'package:order_king/features/common/applications/application/contract_change_provider.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
+import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/poom_ledger_notifier.dart';
 import 'package:order_king/features/settings/application/job_alert_provider.dart';
+import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
+import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
 import 'package:order_king/shared/providers/theme_mode_provider.dart';
 
 /// My > 설정
@@ -234,12 +238,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
     if (ok != true || !context.mounted) return;
     await OkLocalStore.clearAll();
+    // 이 기기 저장소를 읽는 상태 + **메모리에만 있던 기록**까지 함께 처음으로
+    // 되돌립니다. 전에는 계약 변경 기록·알림·팀 달력·팀 정산이 남아 있어
+    // 초기화 뒤에도 계약 상태와 기록이 어긋났습니다 (2026-12-18 검수 5).
     ref.invalidate(employerSitesProvider);
     ref.invalidate(jobBoardJobsProvider);
     ref.invalidate(applicationsProvider);
     ref.invalidate(contractsProvider);
     ref.invalidate(workLogsProvider);
     ref.invalidate(poomLedgerProvider);
+    ref.invalidate(contractChangeProvider);
+    ref.invalidate(notificationCenterProvider);
+    ref.invalidate(teamCalendarProvider);
+    ref.invalidate(teamSettlementProvider);
+    ref.invalidate(teamInfoProvider);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('저장된 작업을 처음 상태로 되돌렸습니다.')),

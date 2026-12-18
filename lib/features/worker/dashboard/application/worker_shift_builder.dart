@@ -87,6 +87,7 @@ List<WorkerShiftMock> buildWorkerShifts({
           unpaidConfirmed: !paid && claimState == UnpaidClaimState.confirmed,
           unpaidGraceDaysLeft: contract.unpaidGraceDaysLeft(t),
           unpaidOverdueDays: contract.overdueDaysOn(t),
+          locked: contract.lockedAt(t),
         ),
       );
     }

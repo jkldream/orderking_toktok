@@ -5,10 +5,11 @@ import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/common/applications/application/application_models.dart';
-import 'package:order_king/features/common/applications/application/applications_notifier.dart';
+import 'package:order_king/features/employer/calendar/application/employer_site_contracts.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/input_check_table.dart';
 import 'package:order_king/features/employer/calendar/application/poom_ledger_notifier.dart';
+import 'package:order_king/features/employer/calendar/presentation/widgets/poom_adjust_sheet.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/ok_chip.dart';
 
@@ -19,6 +20,8 @@ import 'package:order_king/shared/widgets/ok_chip.dart';
 ///   변경이 생긴 날만 그 칸이 계획과 달라집니다(`2→1`처럼 원래 숫자와 함께).
 /// - **오늘 투입은 크게, 내일 예정은 미리** 보여 주고,
 ///   표 아래에 누적 품수·예상 정산액을 적습니다.
+/// - **칸을 누르면 그 날짜·등급 기술자의 품수 조정으로 바로 갑니다** (검수 3).
+///   팀 계약 인원은 업체가 품수를 고치지 않으므로(팀장 몫) 안내만 띄웁니다.
 class EmployerInputCheckTable extends ConsumerWidget {
   const EmployerInputCheckTable({
     super.key,
@@ -45,9 +48,10 @@ class EmployerInputCheckTable extends ConsumerWidget {
     }
     if (process == null) return const SizedBox.shrink();
 
+    // 개인 계약 + **팀원 배치(비공개 계약)** 를 함께 셉니다 — 현장 카드·인력배치와 같은 묶음.
     final contracts = ref
-        .watch(contractsProvider)
-        .where((c) => c.siteId == siteId && c.trade == process!.name)
+        .watch(employerSiteContractsProvider(siteId))
+        .where((c) => c.trade == process!.name)
         .toList();
     final poomState = ref.watch(poomLedgerProvider);
     final today = DateTime.now();
@@ -56,6 +60,11 @@ class EmployerInputCheckTable extends ConsumerWidget {
       contracts: contracts,
       poomValues: poomState.values,
       today: today,
+    );
+    final locked =
+        contracts.isNotEmpty && contracts.every((c) => c.lockedAt(today));
+    final hasTeam = contracts.any(
+      (c) => c.contractType == ContractType.teamMember,
     );
 
     return Container(
@@ -74,6 +83,12 @@ class EmployerInputCheckTable extends ConsumerWidget {
               Expanded(
                 child: Text('투입 체킹 표', style: textTheme.titleSmall),
               ),
+              if (locked)
+                OkChip(
+                  label: '최종 확정 · 수정 잠금',
+                  color: AppColors.success,
+                ),
+              const SizedBox(width: AppSpacing.xxs),
               OkChip(
                 label: '${table.days.length}일',
                 color: AppColors.textSecondary,
@@ -83,9 +98,40 @@ class EmployerInputCheckTable extends ConsumerWidget {
           const SizedBox(height: AppSpacing.hairline),
           Text(
             '계약 때 약속한 등급별 인원이 전 기간 기본으로 깔립니다. '
-            '바뀐 날만 그 칸을 고치고, 바뀐 날은 원래 숫자와 함께 보입니다.',
+            '바뀐 날만 그 칸이 달라지고(원래 숫자→바뀐 숫자), '
+            '칸을 누르면 그 날짜·등급 기술자의 품수 조정으로 갑니다.',
             style: textTheme.labelSmall!.copyWith(color: AppColors.textTertiary),
           ),
+          const SizedBox(height: AppSpacing.n5),
+          Text(
+            '기록 단계 — 예정 → 당일 기록 → 최종 확정(잠금)',
+            key: const Key('input-check-stage-legend'),
+            style: textTheme.labelSmall!.copyWith(
+              color: AppColors.textTertiary,
+            ),
+          ),
+          if (locked) ...[
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              '최종 확정됨 · 수정 잠금 — 양쪽 확인(또는 3일 무응답 자동 확정)으로 '
+              '품수·기간을 더 고칠 수 없습니다.',
+              key: const Key('input-check-locked'),
+              style: textTheme.labelSmall!.copyWith(
+                color: AppColors.success,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+          if (hasTeam) ...[
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              '팀 계약 인원은 팀장이 배치·품수를 맡습니다. '
+              '업체는 팀장과 등급별 인원수만 봅니다.',
+              style: textTheme.labelSmall!.copyWith(
+                color: AppColors.textTertiary,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
           _TodayCard(table: table, textTheme: textTheme),
           const SizedBox(height: AppSpacing.xs),
@@ -98,7 +144,15 @@ class EmployerInputCheckTable extends ConsumerWidget {
           const Divider(height: 1),
           _headerRow(textTheme),
           const Divider(height: 1),
-          for (final day in table.days) _dayRow(context, day),
+          for (final day in table.days)
+            _dayRow(
+              context,
+              ref,
+              day,
+              contracts: contracts,
+              today: today,
+              locked: locked,
+            ),
           const Divider(height: 1),
           const SizedBox(height: AppSpacing.xs),
           Text(
@@ -126,6 +180,95 @@ class EmployerInputCheckTable extends ConsumerWidget {
           ],
         ],
       ),
+    );
+  }
+
+  /// 칸을 눌렀을 때 — 그 날짜·등급 기술자의 품수 조정 시트로 (검수 3).
+  Future<void> _openCell(
+    BuildContext context,
+    WidgetRef ref, {
+    required InputCheckDay day,
+    required String grade,
+    required List<ContractMock> contracts,
+    required DateTime today,
+    required bool locked,
+  }) async {
+    if (locked) {
+      _say(context, '최종 확정(잠금)된 공종입니다. 품수를 더 고칠 수 없습니다.');
+      return;
+    }
+    final ledger = ref.read(poomLedgerProvider.notifier);
+    final onDay = contracts
+        .where((c) => c.coversDay(day.day) && _gradeOf(c) == grade)
+        .toList();
+    final editable = onDay
+        .where(
+          (c) =>
+              c.contractType != ContractType.teamMember &&
+              ledger.poomFor(c, day.day) > 0,
+        )
+        .toList();
+
+    if (editable.isEmpty) {
+      if (onDay.any((c) => c.contractType == ContractType.teamMember)) {
+        _say(context, '팀 계약 인원의 배치·품수는 팀장이 맡습니다.');
+      } else {
+        _say(
+          context,
+          '${day.monthDayLabel} $grade 칸에는 투입된 기술자가 없습니다. '
+          '기술자 줄에서 계약기간·품수를 확인해 주세요.',
+        );
+      }
+      return;
+    }
+
+    if (editable.length == 1) {
+      await showPoomAdjustSheet(context, editable.first, day: day.day);
+      return;
+    }
+
+    final picked = await showModalBottomSheet<ContractMock>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Text(
+                '${day.monthDayLabel} · $grade — 누구 품수를 고칠까요?',
+                style: Theme.of(sheetContext).textTheme.titleMedium,
+              ),
+            ),
+            for (final contract in editable)
+              ListTile(
+                key: Key('input-check-pick-${contract.id}'),
+                title: Text(contract.workerName),
+                subtitle: Text(
+                  '${_gradeOf(contract)} · '
+                  '${ledger.poomFor(contract, day.day).toStringAsFixed(1)}품 · '
+                  '${MoneyFormat.won(contract.dailyWage)}',
+                ),
+                trailing: const Icon(Icons.edit_note),
+                onTap: () => Navigator.of(sheetContext).pop(contract),
+              ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !context.mounted) return;
+    await showPoomAdjustSheet(context, picked, day: day.day);
+  }
+
+  static String _gradeOf(ContractMock contract) =>
+      contract.techTier.trim().isEmpty ? '기공' : contract.techTier.trim();
+
+  static void _say(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
     );
   }
 
@@ -229,7 +372,14 @@ class EmployerInputCheckTable extends ConsumerWidget {
     );
   }
 
-  Widget _dayRow(BuildContext context, InputCheckDay day) {
+  Widget _dayRow(
+    BuildContext context,
+    WidgetRef ref,
+    InputCheckDay day, {
+    required List<ContractMock> contracts,
+    required DateTime today,
+    required bool locked,
+  }) {
     final textTheme = Theme.of(context).textTheme;
     final base = day.isToday
         ? textTheme.bodySmall!.copyWith(
@@ -246,16 +396,34 @@ class EmployerInputCheckTable extends ConsumerWidget {
           Expanded(flex: 2, child: Text(day.monthDayLabel, style: base)),
           for (final grade in kInputCheckGrades)
             Expanded(
-              child: Text(
-                day.cells[grade]?.label ?? '-',
-                key: Key('input-check-cell-${day.monthDayLabel}-$grade'),
-                textAlign: TextAlign.center,
-                style: (day.cells[grade]?.changed ?? false)
-                    ? textTheme.bodySmall!.copyWith(
-                        color: AppColors.warning,
-                        fontWeight: FontWeight.w700,
-                      )
-                    : base,
+              child: InkWell(
+                key: Key('input-check-cell-tap-${day.monthDayLabel}-$grade'),
+                borderRadius: AppRadii.borderXs,
+                onTap: () => _openCell(
+                  context,
+                  ref,
+                  day: day,
+                  grade: grade,
+                  contracts: contracts,
+                  today: today,
+                  locked: locked,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.hairline,
+                  ),
+                  child: Text(
+                    day.cells[grade]?.label ?? '-',
+                    key: Key('input-check-cell-${day.monthDayLabel}-$grade'),
+                    textAlign: TextAlign.center,
+                    style: (day.cells[grade]?.changed ?? false)
+                        ? textTheme.bodySmall!.copyWith(
+                            color: AppColors.warning,
+                            fontWeight: FontWeight.w700,
+                          )
+                        : base,
+                  ),
+                ),
               ),
             ),
           Expanded(

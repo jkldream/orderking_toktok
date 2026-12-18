@@ -21,6 +21,11 @@ abstract final class OkLocalStore {
   static const workLogsKey = 'ok_local_worklogs_v1';
   static const poomKey = 'ok_local_poom_v1';
 
+  /// 계약 변경 통보·수락 기록 (`contract_events` 자리) — 2026-12-18 검수 5.
+  /// 계약 값은 저장되는데 변경 기록만 메모리에 있어, 새로고침하면 '기간이 줄었는데
+  /// 그 통보 기록은 사라지는' 어긋남이 생겼습니다. 이제 함께 남깁니다.
+  static const changesKey = 'ok_local_changes_v1';
+
   static const allKeys = [
     sitesKey,
     jobsKey,
@@ -28,6 +33,7 @@ abstract final class OkLocalStore {
     contractsKey,
     workLogsKey,
     poomKey,
+    changesKey,
   ];
 
   /// 저장된 값을 읽습니다. 없거나 깨졌으면 null (그때는 목업으로 시작).

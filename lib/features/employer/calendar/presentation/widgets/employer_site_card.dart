@@ -8,6 +8,7 @@ import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
+import 'package:order_king/features/employer/calendar/application/employer_site_contracts.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/poom_ledger_notifier.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/site_edit_bottom_sheet.dart';
@@ -238,9 +239,10 @@ class EmployerSiteCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
+    // 개인 계약 + **팀원 배치(비공개 계약)** — 인력배치·체킹 표와 같은 묶음이라
+    // 계획/실적 품수·오늘 투입이 화면마다 어긋나지 않습니다 (검수 5).
     final placements = ref
-        .watch(contractsProvider)
-        .where((c) => c.siteId == site.id)
+        .watch(employerSiteContractsProvider(site.id))
         .toList();
 
     // '오늘 투입'도 인력배치 화면과 **같은 계약**(contractsProvider)에서 셉니다.

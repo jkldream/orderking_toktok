@@ -354,7 +354,7 @@ void main() {
       expect(cellSize.height, lessThanOrEqualTo(60));
       expect(cellSize.height, greaterThanOrEqualTo(48));
       // 현장별 → 팀원별 토글
-      expect(find.text('봉담 단독주택 목공'), findsWidgets);
+      expect(find.text('봉담 다가구주택 목공'), findsWidgets);
       await tapAt(tester, find.byKey(const Key('team-calendar-member')));
       expect(find.byKey(const Key('team-member-row-m1')), findsOneWidget);
       expect(find.byKey(const Key('team-member-row-m4')), findsOneWidget);
@@ -545,7 +545,7 @@ void main() {
       await openTeamTab(tester, 'jobs');
 
       expect(find.byKey(const Key('team-leave-blockers')), findsOneWidget);
-      // 목업: 진행 중 팀 계약 2건(봉담 단독주택 · 영통 상가)
+      // 목업: 진행 중 팀 계약 2건(봉담 다가구주택 · 영통 상가)
       expect(find.textContaining('진행 중인 팀 계약 2건'), findsOneWidget);
       await tapAt(tester, find.byKey(const Key('team-leave-button')));
       expect(find.text('진행 중인 팀 계약이 있어요'), findsOneWidget);

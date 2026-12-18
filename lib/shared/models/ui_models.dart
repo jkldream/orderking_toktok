@@ -1234,6 +1234,7 @@ class WorkerShiftMock {
     this.unpaidConfirmed = false,
     this.unpaidGraceDaysLeft = 0,
     this.unpaidOverdueDays = 0,
+    this.locked = false,
   });
 
   final String id;
@@ -1298,6 +1299,10 @@ class WorkerShiftMock {
 
   /// 지급 기한이 지난 날 수 — 미지불로 확정된 건의 경과일
   final int unpaidOverdueDays;
+
+  /// 그 계약이 **최종 확정(잠금)** 됐는가 — 이 날 이후로 품수를 고칠 수 없습니다
+  /// (스펙 1.4 ③ · 양쪽 확인 또는 3일 무응답 자동 확정).
+  final bool locked;
 
   /// 그날 이 현장에서 받을 노임
   int get amount => (poom * dailyWage).round();

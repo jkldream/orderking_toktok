@@ -1,4 +1,5 @@
 import 'package:order_king/features/common/applications/application/application_models.dart';
+import 'package:order_king/features/common/applications/application/contract_change_models.dart';
 import 'package:order_king/features/employer/calendar/application/poom_ledger_notifier.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
@@ -626,5 +627,50 @@ abstract final class OkLocalCodec {
       }
     }
     return PoomLedgerState(values: values, logs: logs);
+  }
+
+  // ── 계약 변경 기록 (contract_events 자리) ──────────────────────
+  static Map<String, dynamic> changeToJson(ContractChange change) => {
+    'id': change.id,
+    'contractId': change.contractId,
+    'siteId': change.siteId,
+    'scopeLabel': change.scopeLabel,
+    'kind': change.kind.name,
+    'before': change.before,
+    'after': change.after,
+    'at': stamp(change.at),
+    'status': change.status.name,
+    'byLabel': change.byLabel,
+    'reason': change.reason,
+    'targetDate': change.targetDate == null ? null : day(change.targetDate!),
+  };
+
+  static ContractChange? changeFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = asString(raw['id']);
+    final at = parseStamp(raw['at']);
+    if (id.isEmpty || at == null) return null;
+    final kindName = asString(raw['kind']);
+    final statusName = asString(raw['status']);
+    return ContractChange(
+      id: id,
+      contractId: asString(raw['contractId']),
+      siteId: asString(raw['siteId']),
+      scopeLabel: asString(raw['scopeLabel']),
+      kind: ContractChangeKind.values
+              .where((k) => k.name == kindName)
+              .firstOrNull ??
+          ContractChangeKind.poomAdjust,
+      before: asString(raw['before']),
+      after: asString(raw['after']),
+      at: at,
+      status: ContractChangeStatus.values
+              .where((s) => s.name == statusName)
+              .firstOrNull ??
+          ContractChangeStatus.notified,
+      byLabel: asString(raw['byLabel'], '업체'),
+      reason: asString(raw['reason']),
+      targetDate: parseDay(raw['targetDate']),
+    );
   }
 }

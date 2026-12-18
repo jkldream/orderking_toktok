@@ -313,6 +313,8 @@ class ContractMock {
     this.teamLeaderName = '',
     this.unpaidClaimAt,
     this.autoConfirmedAt,
+    this.teamTaskId = '',
+    this.teamGradeHeadcounts = const <String, int>{},
   });
 
   final String id;
@@ -382,6 +384,23 @@ class ContractMock {
 
   /// 상대 무응답 3일로 **자동 확정**된 시각 (스펙 1.4 — 로그에 표시)
   final DateTime? autoConfirmedAt;
+
+  /// 팀 계약이 연결된 팀 작업 id (`teamCalendarProvider`의 `TeamContract.id`).
+  /// 팀 계약일 때만 채워집니다 — 업체 화면이 등급별 인원수·투입일을 여기서 씁니다.
+  final String teamTaskId;
+
+  /// 팀 계약의 **약속한 등급별 인원수** — `{'기공': 2, '준공': 1, '초공': 1}`.
+  /// 팀 계약이 아니면 비어 있고, 이때는 계약 1건 = 1명으로 셈합니다.
+  final Map<String, int> teamGradeHeadcounts;
+
+  /// 등급별 인원수를 쓰는 팀 계약인가 (스펙 3.3 — 업체에는 팀장+등급별 인원수만)
+  bool get isTeamContract => contractType == ContractType.team;
+
+  /// 사람 수 — 팀 계약이면 등급별 인원의 합, 개인 계약이면 1명
+  int get laborHeadcount {
+    if (!isTeamContract || teamGradeHeadcounts.isEmpty) return 1;
+    return teamGradeHeadcounts.values.fold<int>(0, (sum, v) => sum + v);
+  }
 
   bool get paymentSent => paymentSentAt != null;
 
@@ -541,6 +560,8 @@ class ContractMock {
     DateTime? unpaidClaimAt,
     bool clearUnpaidClaim = false,
     DateTime? autoConfirmedAt,
+    String? teamTaskId,
+    Map<String, int>? teamGradeHeadcounts,
   }) => ContractMock(
     id: id,
     jobId: jobId,
@@ -570,6 +591,8 @@ class ContractMock {
         ? null
         : (unpaidClaimAt ?? this.unpaidClaimAt),
     autoConfirmedAt: autoConfirmedAt ?? this.autoConfirmedAt,
+    teamTaskId: teamTaskId ?? this.teamTaskId,
+    teamGradeHeadcounts: teamGradeHeadcounts ?? this.teamGradeHeadcounts,
   );
 }
 

@@ -411,10 +411,11 @@ void main() {
     });
 
     test('탈퇴하면 일방향 해시만 남고, 30일 제한·1년 승계·해시 파기가 동작한다', () {
+      final withdrawAt = DateTime(2026, 12, 17, 9);
+      // 탈퇴 시각을 고정합니다 — 실행 날짜에 따라 '30일' 경계가 흔들리지 않게.
       final container = ProviderContainer();
       addTearDown(container.dispose);
-      final notifier = container.read(withdrawalProvider.notifier);
-      final withdrawAt = DateTime(2026, 12, 17, 9);
+      final notifier = WithdrawalNotifier(clock: () => withdrawAt);
       final record = notifier.withdraw(
         phone: '010-1234-5678',
         mistakeCount: 2,

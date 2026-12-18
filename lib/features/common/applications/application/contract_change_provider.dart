@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:order_king/core/persistence/ok_local_codec.dart';
+import 'package:order_king/core/persistence/ok_local_store.dart';
 import 'package:order_king/features/common/applications/application/application_models.dart';
 import 'package:order_king/features/common/applications/application/contract_change_models.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
@@ -14,8 +16,10 @@ export 'package:order_king/features/common/applications/application/contract_cha
 ///   (계약 값을 바꾸는 일은 부르는 쪽이 [ContractChangeStatus.accepted]를 보고 합니다)
 /// - 알림은 여기서만 [NotificationCenter.emit]으로 남깁니다.
 ///
-/// 목업 단계라 목록은 메모리에 있습니다(새로고침하면 사라짐). DB로 옮기면
-/// `contract_events`/`exception_log` 한 표가 되고, 알림은 `notifications`로 갑니다.
+/// 목업 단계라 목록은 이 기기 저장소([OkLocalStore])에 남깁니다. 계약 값(계약 목록)은
+/// 이미 저장되므로, **변경 기록도 함께 남겨야 새로고침 뒤에 상태와 기록이 어긋나지
+/// 않습니다** (2026-12-18 검수 5). DB로 옮기면 `contract_events`/`exception_log` 한 표가
+/// 되고, 알림은 `notifications`로 갑니다.
 final contractChangeProvider =
     StateNotifierProvider<ContractChangeNotifier, List<ContractChange>>((ref) {
       return ContractChangeNotifier(
@@ -28,12 +32,45 @@ class ContractChangeNotifier extends StateNotifier<List<ContractChange>> {
     this.notifications,
     List<ContractChange>? initial,
     DateTime Function()? clock,
+    bool persist = true,
   }) : _clock = clock ?? DateTime.now,
-       super(List<ContractChange>.from(initial ?? const <ContractChange>[]));
+       _persist = persist,
+       super(List<ContractChange>.from(initial ?? const <ContractChange>[])) {
+    if (_persist) {
+      addListener((_) => _saveSoon());
+      _hydrate();
+    }
+  }
 
   final NotificationCenter? notifications;
   final DateTime Function() _clock;
+
+  /// 이 기기에 남기는가 (새로고침 유지 — 검수 5). 테스트는 false로 끕니다.
+  final bool _persist;
+  bool _hydrated = false;
   int _seq = 0;
+
+  Future<void> _hydrate() async {
+    final raw = await OkLocalStore.read(OkLocalStore.changesKey);
+    if (!mounted) return;
+    if (raw is List) {
+      final restored = <ContractChange>[];
+      for (final row in raw) {
+        final change = OkLocalCodec.changeFromJson(row);
+        if (change != null) restored.add(change);
+      }
+      if (restored.isNotEmpty) state = restored;
+    }
+    _hydrated = true;
+  }
+
+  void _saveSoon() {
+    if (!_persist || !_hydrated) return;
+    OkLocalStore.write(
+      OkLocalStore.changesKey,
+      [for (final change in state) OkLocalCodec.changeToJson(change)],
+    );
+  }
 
   static String _poom(double value) => value == value.roundToDouble()
       ? value.toStringAsFixed(0)
