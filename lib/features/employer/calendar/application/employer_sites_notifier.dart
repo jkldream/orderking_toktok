@@ -334,7 +334,16 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
             site,
       ];
       if (restored.isNotEmpty) {
-        state = state.copyWith(sites: restored);
+        // 기기에 남은 현장에 **새 목업 현장이 빠져 있으면** 함께 넣습니다.
+        // (전에는 저장 값이 목업을 통째로 가려, 새로 만든 데모 현장·공종이
+        //  기존 사용자 화면에는 영원히 안 보였습니다 — 2026-12-18 검수 5)
+        final known = {for (final site in restored) site.id};
+        final merged = <EmployerSiteMock>[
+          ...restored,
+          for (final site in Mocks.sites)
+            if (!known.contains(site.id)) site,
+        ];
+        state = state.copyWith(sites: merged);
       }
     }
     _hydrated = true;

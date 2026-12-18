@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:order_king/core/persistence/ok_local_store.dart';
+import 'dart:convert';
+
 import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/core/persistence/ok_local_codec.dart';
 import 'package:order_king/core/theme/app_theme.dart';
 import 'package:order_king/features/common/applications/application/application_models.dart';
 import 'package:order_king/features/common/applications/application/contract_change_provider.dart';
@@ -281,6 +284,29 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(reopened.read(contractChangeProvider), hasLength(1));
       expect(reopened.read(contractChangeProvider).single.contractId, 'contract-w2');
+    });
+
+    test('기기에 남은 현장에 새 목업 현장이 빠져 있으면 함께 보인다', () async {
+      // 예전에 저장한 현장 목록에 '봉담 다가구주택 목공'(site-t1)이 없는 상황.
+      final saved = Mocks.sites
+          .where((s) => s.id != 'site-t1')
+          .map(OkLocalCodec.siteToJson)
+          .toList();
+      SharedPreferences.setMockInitialValues({
+        OkLocalStore.sitesKey: jsonEncode(saved),
+      });
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(employerSitesProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      final sites = container.read(employerSitesProvider).sites;
+      expect(sites.any((s) => s.id == 'site-t1'), isTrue);
+      expect(
+        sites.firstWhere((s) => s.id == 'site-t1').siteName,
+        '봉담 다가구주택 목공',
+      );
     });
 
     test('초기화 키 목록에 변경 기록이 들어 있다 (같이 지워짐)', () async {
