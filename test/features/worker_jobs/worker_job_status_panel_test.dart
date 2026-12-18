@@ -242,6 +242,11 @@ void main() {
     await pumpApp(tester, size: const Size(360, 740));
     await goWorkerJobs(tester);
     expect(tester.takeException(), isNull, reason: '일감 게시판(정렬 줄 + 현황 버튼)');
+    // 360dp에서도 현황 버튼 라벨이 두 줄로 꺾이지 않고 한 줄로 오른쪽 끝에 붙는다.
+    expect(
+      tester.getSize(find.byKey(const Key('job-board-my-status'))).height,
+      lessThan(44),
+    );
     await tester.tap(find.byKey(const Key('job-board-my-status')));
     await tester.pumpAndSettle();
 

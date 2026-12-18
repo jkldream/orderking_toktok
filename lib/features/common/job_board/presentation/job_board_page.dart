@@ -333,6 +333,9 @@ class JobBoardPage extends ConsumerWidget {
       icon: const Icon(Icons.assignment_outlined, size: AppSpacing.iconSm),
       label: Text(
         isWorker ? '내 일감 현황' : '내 구인 현황',
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontWeight: FontWeight.w700),
       ),
     );
@@ -500,8 +503,12 @@ class _SortBar extends StatelessWidget {
                 onSelected: (_) => onChanged(value),
               ),
             ),
-          const Spacer(),
-          if (trailing != null) Flexible(child: trailing!),
+          // 남은 폭을 전부 오른쪽 진입 버튼 자리에 주어, 360dp에서도 라벨이
+          // 두 줄로 꺾이지 않고 한 줄로 오른쪽 끝에 붙습니다 (2026-12-19).
+          if (trailing != null)
+            Expanded(
+              child: Align(alignment: Alignment.centerRight, child: trailing!),
+            ),
         ],
       ),
     );
