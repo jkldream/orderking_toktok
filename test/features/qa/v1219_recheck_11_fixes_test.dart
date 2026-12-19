@@ -119,7 +119,7 @@ void main() {
   // 1. 360px `체결 마감` 도장 — 카드 메타 줄을 덮지 않는다
   // ────────────────────────────────────────────────────────────────
   group('1. 체결 마감 도장 360px', () {
-    testWidgets('청담 빌라 전기 360px 카드 — 도장이 메타 줄(기간)을 덮지 않고 우측 상단에 붙는다', (
+    testWidgets('청담 빌라 전기 360px 카드 — 도장이 메타 줄(기간)과 일당을 덮지 않고 체결자 줄 오른쪽에 붙는다', (
       tester,
     ) async {
       final base = Mocks.jobPostings.firstWhere((j) => j.id == 'job-4');
@@ -162,7 +162,7 @@ void main() {
 
       // 메타 줄(지역·등급·기간)과 겹치지 않습니다.
       expect(stamp.overlaps(meta), isFalse, reason: 'stamp=$stamp meta=$meta');
-      // 우측 상단 모서리 여백 안에 들어갑니다 (카드 밖으로 나가지 않음).
+      // 도장은 카드 안 오른쪽 끝(체결자 줄 오른쪽)에 들어갑니다 (카드 밖으로 나가지 않음).
       expect(stamp.right, lessThanOrEqualTo(card.right));
       expect(stamp.left, greaterThan(card.left + card.width / 2));
       expect(stamp.top, greaterThan(card.top));

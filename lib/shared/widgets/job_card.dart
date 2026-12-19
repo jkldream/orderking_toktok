@@ -282,15 +282,33 @@ class JobCard extends ConsumerWidget {
                           color: AppColors.error.withValues(alpha: 0.55),
                         ),
                       ),
-                      child: Text(
-                        filledNamesLabel(filledNames),
-                        key: Key('job-filled-names-text-${job.id}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.labelMedium!.copyWith(
-                          color: AppColors.error,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          // 360px 폰에서는 도장을 체결자 줄의 빈 오른쪽에 작게 넣어
+                          // 메타 줄(지역·등급·기간)과 일당을 가리지 않게 합니다
+                          // (2026-12-19 재검수 1). 카드 폭 480 미만 = 줄 폭 448 미만.
+                          final compact = box.maxWidth < 448;
+                          return Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  filledNamesLabel(filledNames),
+                                  key: Key('job-filled-names-text-${job.id}'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.labelMedium!.copyWith(
+                                    color: AppColors.error,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              if (compact) ...[
+                                const SizedBox(width: AppSpacing.xs),
+                                _FilledStamp(jobId: job.id, compact: true),
+                              ],
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ],
@@ -315,14 +333,14 @@ class JobCard extends ConsumerWidget {
           ),
         ),
         // 도장형 `체결 마감` 워터마크 — 카드 위에 반투명으로 찍습니다.
-        // 폰 폭(480 미만)에서는 작은 도장을 우측 상단 모서리 여백 안에 붙여
-        // 카드 메타 줄(지역·등급·기간)을 덮지 않게 합니다 (2026-12-19 재검수 1).
-        if (filledNow)
+        // 폰 폭(480 미만)에서는 도장이 체결자 줄 안에 들어가므로 겹쳐 찍지 않습니다.
+        // (체결자 줄이 없을 때만 예외로 우측 상단에 작게 찍습니다)        if (filledNow)
           Positioned.fill(
             child: IgnorePointer(
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   if (constraints.maxWidth < 480) {
+                    if (filledNames.isNotEmpty) return const SizedBox.shrink();
                     return Align(
                       alignment: Alignment.topRight,
                       child: Padding(
