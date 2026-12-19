@@ -296,12 +296,15 @@ class _ApplicantManagementPageState
         : (job.headcount - hired) < 0
         ? 0
         : job.headcount - hired;
-    // 업체가 모집을 마감한 공고·근무일이 지나 자동 마감된 공고 — 마감 표시를 분명히 하고
-    // 남은 지원자 액션을 막습니다 (2026-12-19 조민2 검수 3). 마감 시 미확정 지원은
-    // `만료 · 모집 마감`으로 정리됩니다.
+    // 업체가 모집을 마감한 공고·정원이 차 자동 마감된 공고·근무일이 지나 자동 마감된
+    // 공고 — 마감 표시를 분명히 하고 남은 지원자 액션을 막습니다
+    // (2026-12-19 조민2 검수 3 · 팀장 확정: 정원 충족 자동 마감 통일).
+    // 마감·정원 충족 시 미확정 지원은 `만료 · 모집 마감`으로 정리됩니다.
     final jobClosed =
         job != null &&
-        (job.status == JobPostStatus.closed || job.isPastOn(DateTime.now()));
+        (job.status == JobPostStatus.closed ||
+            job.status == JobPostStatus.filled ||
+            job.isPastOn(DateTime.now()));
 
     final networkApplications =
         applications.where((a) => a.fromNetwork).toList()

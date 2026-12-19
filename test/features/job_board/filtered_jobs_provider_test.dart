@@ -11,13 +11,14 @@ void main() {
 
     final today = DateTime.now();
     final jobs = container.read(filteredJobsProvider);
-    // 목업 7건 중 '영통 상가 목공'(team-job-2)은 이틀 전에 시작해 모집이 끝났습니다.
-    expect(jobs.length, 6);
+    // 목업 7건 중 '영통 상가 목공'(team-job-2)은 이틀 전에 시작해 모집이 끝났고,
+    // '망원동 오피스텔 인테리어'(job-1)는 정원 충족(확정 2/2) 자동 마감(filled)입니다.
+    expect(jobs.length, 5);
     expect(jobs.every((j) => j.isRecruitActiveOn(today)), isTrue);
 
-    // 지난 공고는 '마감·지난 공고' 목록에서 다시 볼 수 있습니다.
+    // 마감·지난 공고는 '마감·지난 공고' 목록에서 다시 볼 수 있습니다.
     final archived = container.read(archivedJobsProvider);
-    expect(archived.map((j) => j.id), contains('team-job-2'));
+    expect(archived.map((j) => j.id), containsAll(['team-job-2', 'job-1']));
   });
 
   test('trade 필터 시 해당 공정만 남는다', () {
@@ -26,11 +27,11 @@ void main() {
 
     container
         .read(jobBoardFilterProvider.notifier)
-        .update(const JobBoardFilter(trade: '목공'));
+        .update(const JobBoardFilter(trade: '타일'));
 
     final jobs = container.read(filteredJobsProvider);
     expect(jobs, isNotEmpty);
-    expect(jobs.every((j) => j.tradeName == '목공'), isTrue);
+    expect(jobs.every((j) => j.tradeName == '타일'), isTrue);
   });
 
   test('region 필터 시 해당 지역만 남는다', () {

@@ -182,7 +182,7 @@ void main() {
       expect(center.items.first.title, contains(job.siteName));
     });
 
-    test('정원이 차면 남은 지원·제안은 그대로 두고 자리만 닫힌다', () {
+    test('정원이 차면 공고가 자동 마감(filled)되고 남은 지원·제안은 만료 · 모집 마감이 된다', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
@@ -194,22 +194,21 @@ void main() {
         HireOutcome.hired,
       );
 
-      // 남의 제안을 함부로 내리지 않습니다 — 자리만 0이 됩니다.
-      // (늦게 누른 사람에게는 그때 '이미 체결된 건입니다'로 답합니다)
-      expect(notifier.byId('app-2')!.status, ApplicationStatus.offered);
+      // 정원 충족 자동 마감 — closeJob과 똑같이 공고를 `filled`로 닫고,
+      // 남은 제안(app-2)도 `만료 · 모집 마감`으로 조용히 정리합니다
+      // (2026-12-19 팀장 확정: 정원 충족 자동 마감 통일).
+      expect(jobOf(container, 'job-3').status, JobPostStatus.filled);
+      final left = notifier.byId('app-2')!;
+      expect(left.status, ApplicationStatus.expired);
+      expect(left.expireReason, ApplicationExpireReason.headcountFilled);
+      expect(left.expireReason!.label, '모집 마감');
       expect(notifier.seatsLeftForJob('job-3'), 0);
-      expect(notifier.hire('app-2'), HireOutcome.full);
+      // 이미 만료로 정리됐으니 채용·수락을 할 수 없습니다.
+      expect(notifier.hire('app-2'), HireOutcome.notHireable);
+      expect(notifier.acceptOffer('app-2'), OfferAcceptOutcome.notOfferable);
       expect(
         container.read(contractsProvider).where((c) => c.jobId == 'job-3'),
         hasLength(1),
-      );
-
-      // 늦게 누르면 그 순간 만료(이미 체결된 건)로 답합니다.
-      expect(notifier.acceptOffer('app-2'), OfferAcceptOutcome.alreadyFilled);
-      expect(notifier.byId('app-2')!.status, ApplicationStatus.expired);
-      expect(
-        notifier.byId('app-2')!.expireReason,
-        ApplicationExpireReason.alreadyFilled,
       );
     });
 
@@ -396,12 +395,16 @@ void main() {
       await tester.tap(find.byKey(const Key('grade-mismatch-hire-confirm')));
       await tester.pumpAndSettle();
       expect(find.text('채용 확정 · 스케줄의 이 현장에 배치했습니다'), findsOneWidget);
-      expect(find.text('제안 보냄'), findsOneWidget);
-      expect(
-        find.text('모집이 끝났습니다 · 남은 자리가 없어 제안·채용을 할 수 없습니다'),
-        findsOneWidget,
-      );
-      expect(find.text('지원 2명 · 확정 1명'), findsOneWidget);
+      // 정원이 다 차 자동 마감(filled) — 남은 제안은 `만료 · 모집 마감`으로 정리되고
+      // 마감 배지가 뜨며 액션 버튼이 사라집니다 (2026-12-19 팀장 확정).
+      expect(find.text('제안 보냄'), findsNothing);
+      expect(find.text('만료 · 모집 마감'), findsWidgets);
+      expect(find.byKey(const Key('applicant-job-closed-badge')), findsOneWidget);
+      expect(find.text('모집 마감'), findsOneWidget);
+      expect(find.text('지원 2명 · 확정 1명 · 정리 1명'), findsOneWidget);
+      expect(find.text('제안'), findsNothing);
+      expect(find.text('채용'), findsNothing);
+      expect(find.text('거절'), findsNothing);
     });
 
     testWidgets('갤럭시 폭(360)에서 지원 현황·지원자 관리가 넘치지 않는다', (tester) async {

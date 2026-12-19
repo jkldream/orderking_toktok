@@ -680,6 +680,10 @@ abstract final class Mocks {
         equipmentNeeded: const ['우마', '전동드릴'],
         paymentMethods: const ['마감 후'],
         employer: myEmployerBundle,
+        // 정원 충족(확정 2명/정원 2명) 자동 마감 — 시드부터 `filled`로 두고,
+        // 남은 미확정 지원(app-10)도 `만료 · 모집 마감`으로 정리합니다
+        // (2026-12-19 팀장 확정: 정원 충족 자동 마감 통일 + 시드 정리).
+        status: JobPostStatus.filled,
         // 급구 공고 기능은 삭제됐습니다(2026-12-18 팀장 검수 24) — 목업도 일반 공고입니다.
         isUrgent: false,
         viewCount: 186,
@@ -926,12 +930,41 @@ abstract final class Mocks {
   /// 기술 등급 — 초공 / 준공 / 기공 (문서 통일)
   static const registerSkillLevels = ['초공', '준공', '기공'];
 
-  static const registerEquipmentOptions = [
-    '우마(발판)',
-    '타카 세트',
-    '레벨기',
-    '장비일체(장비비 별도지급)',
-  ];
+  /// 전 공종 공통 준비물 — 공종별 3개 줄과 별도로 단독 1줄에 고정 배치합니다.
+  static const commonEquipmentChip = '장비일체(장비대 별도)';
+
+  /// 18개 공종별 1줄 컷 추천 준비물 3개 (2026-12-19 팀장 확정).
+  /// 360px 모바일 폭에서도 절대 2줄로 넘지 않도록 공종마다 3개만 둡니다.
+  static const registerEquipmentByTrade = <String, List<String>>{
+    '철거': ['오함마·빠루', '방진마스크', '보안경'],
+    '샷시': ['실리콘건', '레벨기', '임팩트드릴'],
+    '설비': ['파이프커터', '파이프렌치', '레벨기'],
+    '금속': ['그라인더', '용접장갑', '차광마스크'],
+    '유리': ['실리콘건', '유리흡착기', '레벨기'],
+    '목공': ['우마(발판)', '타카 세트', '레벨기'],
+    '전기': ['테스터기', '절연드라이버', '전동드릴'],
+    '에어컨': ['플레어툴', '동관커터', '해머드릴'],
+    '소방': ['줄자', '파이프커터', '전동드릴'],
+    '타일': ['타일절단기', '레벨기', '톱니헤라'],
+    '필름': ['시공칼', '헤라', '히팅건'],
+    '도장': ['롤러', '평붓', '퍼티·헤라'],
+    '도배': ['도배칼', '정배솔', '우마(발판)'],
+    '바닥재': ['톱니헤라', '고무망치', '레벨기'],
+    '싱크대': ['임팩트드릴', '홀커터', '실리콘건'],
+    '간판': ['해머드릴', '실리콘건', '레벨기'],
+    '준공청소': ['유리스크래퍼', '고무장갑', '사다리'],
+    '기타': ['우마(발판)', '타카 세트', '레벨기'],
+  };
+
+  /// 고른 공종의 추천 준비물 3개 — 공종을 아직 고르지 않았으면 빈 목록.
+  static List<String> registerEquipmentForTrade(String? trade) =>
+      trade == null ? const [] : (registerEquipmentByTrade[trade] ?? const []);
+
+  /// 공종별 추천 + 공통 칩을 모두 더한 목록 — `기존 준비물` 분류에 씁니다.
+  static Set<String> get allRegisterEquipment => {
+    commonEquipmentChip,
+    for (final chips in registerEquipmentByTrade.values) ...chips,
+  };
 
   /// 지급 방식 5종 — 단일 선택 (스펙 1.1.1)
   static const registerPaymentOptions = ['당일', '익일', '마감 후', '주급', '월말'];
@@ -1338,7 +1371,11 @@ abstract final class Mocks {
   /// **같은 목록**을 봅니다. 그리고 제안에는 유효 시간이 없습니다.
   ///
   /// 상태를 골고루 둡니다: 확정 2 · 제안 보냄(답 기다리는 중) 1 · 지원 3 ·
-  /// 거절 1 · 만료 2(이미 체결된 건 1, 모집 마감 1).
+  /// 거절 1 · 만료 3(이미 체결된 건 1, 모집 마감 2).
+  ///
+  /// 마감·정원 충족(`filled`)·근무일이 지난 공고에는 미확정 지원(`지원`·`제안 보냄`)을
+  /// 두지 않습니다 — 모두 `만료 · 모집 마감`으로 맞춥니다
+  /// (2026-12-19 팀장 확정: 정원 충족 자동 마감 통일 + 시드 정리).
   /// app-2 는 이틀 전에 보낸 제안인데도 아직 살아 있습니다 — 자리가 남아 있는 한
   /// 제안은 그대로 유효하기 때문입니다(먼저 수락한 사람이 확정).
   /// 공고는 [jobPostings], 지원자 이름·등급은 [workerContacts]·
@@ -1390,8 +1427,8 @@ abstract final class Mocks {
         offerSentAt: ago(days: 3, hours: 4),
         expireReason: ApplicationExpireReason.alreadyFilled,
       ),
-      // 정원이 찬 뒤에 들어온 지원 — 화면의 '모집이 끝났습니다'(버튼 비활성) 상태를
-      // 보여 주려고 남겨 둔 목업 한 건입니다. (서버에서는 채용 순간 만료로 내려갑니다)
+      // 정원이 찬 공고(job-1 · filled)에 남은 대기 지원 — 정원 충족 자동 마감으로
+      // `만료 · 모집 마감`이 되어 있습니다 (2026-12-19 팀장 확정 — 자동 마감 통일 + 시드 정리).
       JobApplication(
         id: 'app-10',
         jobId: 'job-1',
@@ -1401,7 +1438,8 @@ abstract final class Mocks {
         phone: '010-9090-1122',
         intro: '몰딩·걸레받이 위주로 합니다. 이번 주 바로 가능합니다.',
         appliedAt: ago(hours: 9),
-        status: ApplicationStatus.applied,
+        status: ApplicationStatus.expired,
+        expireReason: ApplicationExpireReason.headcountFilled,
       ),
       // 공고 3 (도배 1명) — 한 명에게 체결 제안을 보냈고 답을 기다리는 중
       JobApplication(

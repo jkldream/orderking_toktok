@@ -9,6 +9,7 @@ import 'package:order_king/features/common/job_board/application/job_board_jobs_
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/features/worker/jobs/presentation/job_seeking_history_page.dart';
+import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/app_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -141,10 +142,15 @@ void main() {
       addTearDown(container.dispose);
 
       final notifier = container.read(applicationsProvider.notifier);
-      // job-1 은 목공 2명 모집에 확정 2명 — 자리가 없습니다.
+      // job-1 은 목공 2명 모집에 확정 2명 — 정원 충족 자동 마감(filled)입니다.
       expect(notifier.seatsLeftForJob('job-1'), 0);
       expect(notifier.sendOffers('job-1', ['app-10']), isEmpty);
-      expect(notifier.byId('app-10')!.status, ApplicationStatus.applied);
+      // 남은 대기 지원(app-10)도 시드부터 `만료 · 모집 마감`으로 정리되어 있습니다.
+      expect(notifier.byId('app-10')!.status, ApplicationStatus.expired);
+      expect(
+        notifier.byId('app-10')!.expireReason,
+        ApplicationExpireReason.headcountFilled,
+      );
     });
 
     test('개별 채용(바로 확정)은 그대로 남아 있다', () {
@@ -162,10 +168,20 @@ void main() {
         container.read(contractsProvider).where((c) => c.jobId == 'job-4'),
         hasLength(1),
       );
-      // 정원(1명)이 찼으니 남은 지원은 그대로 — 버튼만 닫힙니다.
-      expect(notifier.byId('app-6')!.status, ApplicationStatus.applied);
+      // 정원(1명)이 찼으니 공고는 자동 마감(filled)되고, 남은 지원(app-6)도
+      // `만료 · 모집 마감`으로 조용히 정리됩니다 (2026-12-19 팀장 확정).
+      expect(
+        container
+            .read(jobBoardJobsProvider)
+            .firstWhere((j) => j.id == 'job-4')
+            .status,
+        JobPostStatus.filled,
+      );
+      final left = notifier.byId('app-6')!;
+      expect(left.status, ApplicationStatus.expired);
+      expect(left.expireReason, ApplicationExpireReason.headcountFilled);
       expect(notifier.seatsLeftForJob('job-4'), 0);
-      expect(notifier.hire('app-6'), HireOutcome.full);
+      expect(notifier.hire('app-6'), HireOutcome.notHireable);
     });
   });
 
@@ -226,13 +242,13 @@ void main() {
       expect(notifier.acceptOffer('app-3'), OfferAcceptOutcome.confirmed);
       expect(notifier.byId('app-3')!.status, ApplicationStatus.hired);
 
-      // 늦게 누른 사람 — '이미 체결된 건입니다'.
-      expect(notifier.acceptOffer('app-2'), OfferAcceptOutcome.alreadyFilled);
-      expect(notifier.byId('app-2')!.status, ApplicationStatus.expired);
-      expect(
-        notifier.byId('app-2')!.expireReason,
-        ApplicationExpireReason.alreadyFilled,
-      );
+      // 정원이 찬 순간 공고는 자동 마감(filled)되고, 늦게 남은 제안(app-2)도
+      // `만료 · 모집 마감`으로 조용히 정리됩니다 (2026-12-19 팀장 확정).
+      final left = notifier.byId('app-2')!;
+      expect(left.status, ApplicationStatus.expired);
+      expect(left.expireReason, ApplicationExpireReason.headcountFilled);
+      expect(left.expireReason!.label, '모집 마감');
+      expect(notifier.acceptOffer('app-2'), OfferAcceptOutcome.notOfferable);
 
       // 이 공고의 계약은 한 건뿐 — 늦게 누른 사람에게는 계약·배치가 없습니다.
       expect(
@@ -240,11 +256,14 @@ void main() {
         hasLength(1),
       );
 
-      final closed = container
-          .read(notificationCenterProvider)
-          .items
-          .firstWhere((n) => n.kind == AlertKind.offerClosed);
-      expect(closed.title, '이미 체결된 건입니다');
+      // 이미 만료로 정리됐으므로 '이미 체결된 건입니다' 알림은 따로 보내지 않습니다.
+      expect(
+        container
+            .read(notificationCenterProvider)
+            .items
+            .where((n) => n.kind == AlertKind.offerClosed),
+        isEmpty,
+      );
     });
 
     test('제안 후 12시간이 지나도 자리가 있으면 확정된다', () {
@@ -368,32 +387,33 @@ void main() {
       );
     });
 
-    testWidgets('정원이 찬 공고는 채용·제안 버튼이 비활성이고 모집이 끝났다고 알린다', (tester) async {
+    testWidgets('정원이 찬 공고(정원 충족 자동 마감)는 모집 마감으로 보이고 액션 버튼이 없다', (tester) async {
       final container = await pumpApp(tester);
       await tester.tap(navLabel('구인'));
       await tester.pumpAndSettle();
 
-      // 망원동 오피스텔 — 목공 2명 모집에 확정 2명(정원 참) + 늦은 지원 1명
-      await openApplicants(tester, '지원자 4명');
-      expect(find.text('모집이 끝났습니다'), findsOneWidget);
-      expect(
-        find.text('모집이 끝났습니다 · 남은 자리가 없어 제안·채용을 할 수 없습니다'),
-        findsOneWidget,
-      );
+      // 망원동 오피스텔 — 목공 2명 모집에 확정 2명(정원 충족 자동 마감 filled + 늦은 지원 1명).
+      // 활성 게시판에서는 빠지고 `내 구인 현황`(마감·지난 공고 묶음)에서 들어갑니다.
+      await tester.tap(find.byKey(const Key('job-board-employer-status')));
+      await tester.pumpAndSettle();
+      expect(find.text('마감·지난 공고 1건'), findsOneWidget);
 
-      final hire = tester.widget<ElevatedButton>(
-        find.widgetWithText(ElevatedButton, '채용'),
+      final applicantsButton = find.byKey(
+        const Key('employer-status-applicants-job-1'),
       );
-      expect(hire.onPressed, isNull);
-      final offer = tester.widget<OutlinedButton>(
-        find.widgetWithText(OutlinedButton, '제안'),
-      );
-      expect(offer.onPressed, isNull);
-      // 거절은 막지 않습니다.
-      final reject = tester.widget<OutlinedButton>(
-        find.widgetWithText(OutlinedButton, '거절'),
-      );
-      expect(reject.onPressed, isNotNull);
+      await tester.ensureVisible(applicantsButton);
+      await tester.pumpAndSettle();
+      await tester.tap(applicantsButton);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('applicant-job-closed-badge')), findsOneWidget);
+      expect(find.text('모집 마감'), findsOneWidget);
+      // 남은 대기 지원(남기훈)도 `만료 · 모집 마감`으로 정리되어 있습니다.
+      expect(find.text('만료 · 모집 마감'), findsWidgets);
+      // 제안·채용·거절 버튼은 내지 않습니다.
+      expect(find.text('제안'), findsNothing);
+      expect(find.text('채용'), findsNothing);
+      expect(find.text('거절'), findsNothing);
       expect(
         container.read(applicationsProvider.notifier).seatsLeftForJob('job-1'),
         0,

@@ -343,6 +343,8 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                               key: ValueKey(
                                 'job-site-picker-$selectedId-${sites.length}',
                               ),
+                              // 360dp·긴 이름에서도 넘치지 않게 선택 칸을 폭에 맞춰 줄입니다.
+                              isExpanded: true,
                               initialValue: selectedId.isEmpty
                                   ? _newSiteValue
                                   : (sites.any((s) => s.id == selectedId)
@@ -354,7 +356,11 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                               items: [
                                 const DropdownMenuItem(
                                   value: _newSiteValue,
-                                  child: Text('＋ 새 현장 (아래에 이름 입력)'),
+                                  child: Text(
+                                    '＋ 새 현장 (아래에 이름 입력)',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                                 for (final site in sites)
                                   DropdownMenuItem(
@@ -690,6 +696,11 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                         const SizedBox(height: AppSpacing.xs),
                         Consumer(
                           builder: (context, ref, _) {
+                            final trade = ref.watch(
+                              jobRegistrationProvider.select(
+                                (s) => s.tradeName,
+                              ),
+                            );
                             final selected = ref.watch(
                               jobRegistrationProvider.select(
                                 (s) => s.equipmentSelected,
@@ -698,33 +709,88 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                             final notifier = ref.read(
                               jobRegistrationProvider.notifier,
                             );
-                            // 요청 장비 칩에 없는 준비물 — 기존 공고의 준비물(실리콘건,
-                            // 도배칼 · 솔 등)을 그대로 보여 주고 고치고 뺍니다
+                            // 18개 공종별 1줄 컷 추천 준비물 3개 (2026-12-19 팀장 확정).
+                            final tradeChips = Mocks.registerEquipmentForTrade(
+                              trade,
+                            );
+                            // 추천 칩(공종별 3개 + 공통 1개)에 없는 준비물 — 기존 공고의
+                            // 준비물(실리콘건, 도배칼 · 솔 등)을 그대로 보여 주고 고치고 뺍니다
                             // (2026-12-19 조민2 검수 2).
+                            final recommended = {
+                              Mocks.commonEquipmentChip,
+                              ...tradeChips,
+                            };
                             final custom =
                                 selected
-                                    .where(
-                                      (e) => !Mocks.registerEquipmentOptions
-                                          .contains(e),
-                                    )
+                                    .where((e) => !recommended.contains(e))
                                     .toList()
                                   ..sort();
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Wrap(
-                                  spacing: AppSpacing.xs,
-                                  runSpacing: AppSpacing.xs,
-                                  children: Mocks.registerEquipmentOptions
-                                      .map(
-                                        (e) => RegisterSelectChip(
-                                          label: e,
-                                          selected: selected.contains(e),
-                                          onSelected: (_) =>
-                                              notifier.toggleEquipment(e),
-                                        ),
-                                      )
-                                      .toList(),
+                                // 공종별 추천 3개 — 360px 폰 폭에서도 절대 2줄로 넘기지
+                                // 않고 1줄 안에 들어가게 FittedBox로 한 줄을 고정합니다.
+                                if (tradeChips.isEmpty)
+                                  Text(
+                                    '02 모집 요건에서 공종을 고르면 그 공종의 추천 준비물 3개가 여기에 나옵니다.',
+                                    key: const Key('job-equipment-trade-hint'),
+                                    style: textTheme.labelSmall!.copyWith(
+                                      color: AppColors.textTertiary,
+                                    ),
+                                  )
+                                else
+                                  SizedBox(
+                                    key: const Key('job-equipment-trade-row'),
+                                    width: double.infinity,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          for (
+                                            var i = 0;
+                                            i < tradeChips.length;
+                                            i++
+                                          ) ...[
+                                            if (i > 0)
+                                              const SizedBox(
+                                                width: AppSpacing.xs,
+                                              ),
+                                            RegisterSelectChip(
+                                              key: Key(
+                                                'job-equipment-trade-${tradeChips[i]}',
+                                              ),
+                                              label: tradeChips[i],
+                                              selected: selected.contains(
+                                                tradeChips[i],
+                                              ),
+                                              onSelected: (_) => notifier
+                                                  .toggleEquipment(
+                                                    tradeChips[i],
+                                                  ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                const SizedBox(height: AppSpacing.xs),
+                                // 전 공종 공통 — 별도 단독 1줄로 고정 배치.
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: RegisterSelectChip(
+                                    key: const Key(
+                                      'job-equipment-common-chip',
+                                    ),
+                                    label: Mocks.commonEquipmentChip,
+                                    selected: selected.contains(
+                                      Mocks.commonEquipmentChip,
+                                    ),
+                                    onSelected: (_) => notifier.toggleEquipment(
+                                      Mocks.commonEquipmentChip,
+                                    ),
+                                  ),
                                 ),
                                 if (custom.isNotEmpty) ...[
                                   const SizedBox(height: AppSpacing.xs),

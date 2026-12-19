@@ -571,7 +571,23 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
   /// 식사 제공은 항상 켜져 있습니다 (검수 28 — 끄는 옵션 없음).
   void setMeal(bool value) => state = state.copyWith(mealProvided: value);
 
-  void setTrade(String trade) => state = state.copyWith(tradeName: trade);
+  /// 공종 변경 — 18개 공종별 추천 준비물 칩이 통째로 바뀝니다.
+  /// 앞 공종에서 고른 추천 칩 중 새 공종 추천에 없는 것은 함께 걼어냅니다
+  /// (`장비일체(장비대 별도)` 공통 칩과 직접 입력한 기존 준비물은 유지).
+  void setTrade(String trade) {
+    final previous = state.tradeName;
+    if (previous == trade) return;
+    final previousChips = Mocks.registerEquipmentForTrade(previous).toSet();
+    final nextChips = Mocks.registerEquipmentForTrade(trade).toSet();
+    final drop = previousChips.difference(nextChips);
+    final nextEquipment = drop.isEmpty
+        ? null
+        : state.equipmentSelected.where((e) => !drop.contains(e)).toSet();
+    state = state.copyWith(
+      tradeName: trade,
+      equipmentSelected: nextEquipment,
+    );
+  }
 
   /// 현장 목록에서 고른 현장 — 이름·위치·기간을 그 현장 값으로 채웁니다.
   /// (2026-12-18 팀장 직접 검수 26·27)

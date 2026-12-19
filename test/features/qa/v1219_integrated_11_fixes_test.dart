@@ -395,10 +395,12 @@ void main() {
       );
       await tapAt(tester, navLabel('구인'));
 
-      expect(find.textContaining('구인공고 6건'), findsOneWidget);
-      expect(find.textContaining('마감 1건'), findsOneWidget);
+      // 목업 7건 − 정원 충족 자동 마감(job-1 · filled) − 지난 공고(team-job-2) = 모집 중 5건,
+      // 마감으로 빠진 공고는 job-1과 team-job-2 두 건입니다.
+      expect(find.textContaining('구인공고 5건'), findsOneWidget);
+      expect(find.textContaining('마감 2건'), findsOneWidget);
 
-      // 도배 필터 — 활성 1건(job-3), 마감은 없음(마감 1건은 목공 team-job-2)
+      // 도배 필터 — 활성 1건(job-3), 마감은 없음(마감 2건은 목공 job-1·team-job-2)
       container
           .read(jobBoardFilterProvider.notifier)
           .update(const JobBoardFilter(trade: '도배'));
@@ -474,7 +476,13 @@ void main() {
               'employer-status-job-job-',
             ),
       );
-      expect(rows, findsNWidgets(openCount));
+      // 모집중 탭 카드 = 모집 중 openCount개 + 아래 `마감·지난 공고` 묶음(정원 충족 job-1) 1건
+      expect(rows, findsNWidgets(myJobs.length));
+      expect(
+        find.byKey(const Key('employer-status-closed-header')),
+        findsOneWidget,
+      );
+      expect(find.text('마감·지난 공고 1건'), findsOneWidget);
       // 단계 이름은 숫자와 다른 Text라 이름 그대로 찾을 수 있다
       expect(find.text('모집중·지원'), findsOneWidget);
     });

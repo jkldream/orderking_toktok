@@ -10,6 +10,7 @@ class JobBoardJobsNotifier extends StateNotifier<List<JobPostingMock>> {
     List<JobPostingMock>? initialJobs,
     bool persist = true,
     this.onJobClosed,
+    this.onHydrated,
   }) : _persist = persist && initialJobs == null,
        super(List<JobPostingMock>.from(initialJobs ?? Mocks.jobPostings)) {
     if (_persist) {
@@ -22,6 +23,10 @@ class JobBoardJobsNotifier extends StateNotifier<List<JobPostingMock>> {
   /// 만료로 정리합니다 (2026-12-19 조민2 검수 3). provider가 이 자리에
   /// `applicationsProvider.notifier.expireOpenForJob`을 연결합니다.
   final void Function(String jobId)? onJobClosed;
+
+  /// 저장값 복원이 끝난 뒤 한 번 부르는 창구 — 정원을 다 채운 채 `open`으로
+  /// 남은 저장 공고까지 함께 정리하려고 provider가 `normalizeInactiveJobs`를 연결합니다.
+  final void Function()? onHydrated;
 
   final bool _persist;
   bool _hydrated = false;
@@ -53,9 +58,22 @@ class JobBoardJobsNotifier extends StateNotifier<List<JobPostingMock>> {
       }
     }
     _hydrated = true;
+    // 기기에 남은 저장값 정리 — 이미 마감(`closed`)·정원 충족(`filled`)·근무일이 지난
+    // 공고에 미확정 지원이 남아 있으면 `만료 · 모집 마감`으로 맞춥니다
+    // (2026-12-19 팀장 확정: 자동 마감 통일 + 시드 정리. 알림 없음).
+    _expireOpenForInactiveJobs();
+    onHydrated?.call();
     if (_dirtyBeforeHydrate) {
       _dirtyBeforeHydrate = false;
       _saveSoon();
+    }
+  }
+
+  void _expireOpenForInactiveJobs() {
+    final today = DateTime.now();
+    for (final job in state) {
+      if (job.status == JobPostStatus.open && !job.isPastOn(today)) continue;
+      onJobClosed?.call(job.id);
     }
   }
 
@@ -93,6 +111,18 @@ class JobBoardJobsNotifier extends StateNotifier<List<JobPostingMock>> {
     return true;
   }
 
+  /// [정원 충족 자동 마감] — 채용·수락으로 모집 정원이 다 차면 공고를 `filled`로
+  /// 닫습니다. [closeJob]과 똑같이 그 공고의 **남은 미확정 지원·제안을 전부**
+  /// `만료 · 모집 마감`으로 조용히 정리합니다 (별도 알림 없음).
+  /// (2026-12-19 팀장 확정 — 정원 충족 자동 마감 통일)
+  bool fillJob(String jobId) {
+    final job = byId(jobId);
+    if (job == null || job.status != JobPostStatus.open) return false;
+    update(job.copyWith(status: JobPostStatus.filled));
+    onJobClosed?.call(jobId);
+    return true;
+  }
+
   JobPostingMock? byId(String id) {
     for (final job in state) {
       if (job.id == id) return job;
@@ -118,5 +148,7 @@ final jobBoardJobsProvider =
         onJobClosed: (jobId) => ref
             .read(applicationsProvider.notifier)
             .expireOpenForJob(jobId),
+        onHydrated: () =>
+            ref.read(applicationsProvider.notifier).normalizeInactiveJobs(),
       );
     });

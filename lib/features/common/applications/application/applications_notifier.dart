@@ -68,6 +68,10 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
       if (restored.isNotEmpty) state = restored;
     }
     _hydrated = true;
+    // 기기에 남은 저장값 정리 — 이미 마감·정원 충족·근무일이 지난 공고에
+    // 미확정 지원(`지원`·`제안 보냄`)이 남아 있으면 `만료 · 모집 마감`으로 맞춥니다
+    // (2026-12-19 팀장 확정: 자동 마감 통일 + 시드 정리. 알림 없음).
+    normalizeInactiveJobs();
     if (_dirtyBeforeHydrate) {
       _dirtyBeforeHydrate = false;
       _saveSoon();
@@ -250,8 +254,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     int offerOrder = 1,
   }) {
     if (seatsLeftForJob(job.id) <= 0) return null;
-    // 모집 마감된 공고에는 제안할 수 없습니다 (2026-12-19 조민2 검수 3).
-    if (job.status == JobPostStatus.closed) return null;
+    // 모집 마감(또는 정원 충족 자동 마감)된 공고에는 제안할 수 없습니다
+    // (2026-12-19 조민2 검수 3 · 자동 마감 통일).
+    if (job.status != JobPostStatus.open) return null;
     // 모집하지 않는 등급의 인맥에게는 제안하지 않습니다 (등급 불일치 — 검수 3).
     if (isGradeMismatch(job, techTier)) return null;
     if (state.any(
@@ -423,8 +428,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     final job = _jobOf(jobId);
     if (job == null) return const <JobApplication>[];
     if (seatsLeftForJob(jobId) <= 0) return const <JobApplication>[];
-    // 모집 마감된 공고에는 제안을 보낼 수 없습니다 (2026-12-19 조민2 검수 3).
-    if (job.status == JobPostStatus.closed) return const <JobApplication>[];
+    // 모집 마감(또는 정원 충족 자동 마감)된 공고에는 제안을 보낼 수 없습니다
+    // (2026-12-19 조민2 검수 3 · 자동 마감 통일).
+    if (job.status != JobPostStatus.open) return const <JobApplication>[];
 
     final ids = applicationIds.toSet();
     final now = _clock();
@@ -500,9 +506,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
       return OfferAcceptOutcome.alreadyFilled;
     }
 
-    // 업체가 모집을 마감한 공고 — 제안도 만료로 정리됐으니 확정하지 않습니다
-    // (2026-12-19 조민2 검수 3).
-    if (job.status == JobPostStatus.closed) {
+    // 업체가 모집을 마감했거나 정원이 차 자동 마감된 공고 — 제안도 `만료 · 모집 마감`으로
+    // 정리됐으니 확정하지 않습니다 (2026-12-19 조민2 검수 3 · 자동 마감 통일).
+    if (job.status != JobPostStatus.open) {
       return OfferAcceptOutcome.notOfferable;
     }
 
@@ -589,9 +595,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
 
     final job = _jobOf(application.jobId);
     if (job == null) return HireOutcome.jobMissing;
-    // 업체가 모집을 마감한 공고 — 남은 지원은 만료로 정리되고 채용하지 않습니다
-    // (2026-12-19 조민2 검수 3).
-    if (job.status == JobPostStatus.closed) return HireOutcome.jobClosed;
+    // 업체가 모집을 마감했거나 정원이 차 자동 마감된 공고 — 남은 지원은 만료·모집 마감으로
+    // 정리되고 채용하지 않습니다 (2026-12-19 조민2 검수 3 · 자동 마감 통일).
+    if (job.status != JobPostStatus.open) return HireOutcome.jobClosed;
     if (hiredCountForJob(job.id) >= job.headcount) return HireOutcome.full;
     // 모집하지 않는 등급의 지원자 — 화면이 확인 경고를 띄운 뒤
     // allowGradeMismatch로 다시 부릅니다 (2026-12-19 조민2 검수 8 팀장 확정).
@@ -753,11 +759,13 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
           ),
         );
 
-    // 정원이 찼으면 공고는 자동 마감 (스펙 1.1)
+    // 정원이 찼으면 공고는 자동 마감 (스펙 1.1) — `closeJob`과 똑같이
+    // 남은 미확정 지원·제안을 `만료 · 모집 마감`으로 조용히 정리합니다
+    // (2026-12-19 팀장 확정 — 정원 충족 자동 마감 통일).
     if (hiredCountForJob(job.id) >= job.headcount) {
-      _ref
-          .read(jobBoardJobsProvider.notifier)
-          .update(job.copyWith(status: JobPostStatus.filled));
+      _ref.read(jobBoardJobsProvider.notifier).fillJob(job.id);
+      // onJobClosed가 비어 있는 테스트 주입에서도 똑같이 정리되도록 직접 한 번 더.
+      expireOpenForJob(job.id);
     }
 
     // 기술자에게 — 채용 확정 한 줄.
@@ -824,6 +832,32 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
             : a,
     ];
     return ids.length;
+  }
+
+  /// 저장값·초기 시드 정리 — 마감(`closed`)·정원 충족(`filled`)·근무일이 지난 공고,
+  /// 그리고 이미 정원을 다 채운 공고의 미확정 지원·제안을 `만료 · 모집 마감`으로
+  /// 맞춥니다 (2026-12-19 팀장 확정 — 자동 마감 통일 + 시드 정리).
+  ///
+  /// - 정원을 다 채웠는데 아직 `open`인 공고는 `filled`로 닫습니다
+  /// - 확정·거절·이미 만료된 지원은 건드리지 않습니다
+  /// - 조용히 정리합니다 — 별도 알림을 보내지 않습니다
+  int normalizeInactiveJobs() {
+    final today = DateTime.now();
+    final jobsNotifier = _ref.read(jobBoardJobsProvider.notifier);
+    var expired = 0;
+    for (final job in List<JobPostingMock>.from(_ref.read(jobBoardJobsProvider))) {
+      final full = job.headcount > 0 && hiredCountForJob(job.id) >= job.headcount;
+      final inactive =
+          job.status == JobPostStatus.closed ||
+          job.status == JobPostStatus.filled ||
+          job.isPastOn(today);
+      if (!inactive && !full) continue;
+      if (full && job.status == JobPostStatus.open) {
+        jobsNotifier.update(job.copyWith(status: JobPostStatus.filled));
+      }
+      expired += expireOpenForJob(job.id);
+    }
+    return expired;
   }
 
   JobPostingMock? _jobOf(String jobId) {

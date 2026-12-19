@@ -14,6 +14,7 @@ import 'package:order_king/features/employer/company/application/company_profile
 import 'package:order_king/features/employer/job_manage/presentation/applicant_management_page.dart';
 import 'package:order_king/features/employer/job_register/application/job_registration_notifier.dart';
 import 'package:order_king/features/employer/job_register/presentation/job_registration_page.dart';
+import 'package:order_king/features/employer/job_register/presentation/widgets/register_select_chip.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -256,13 +257,22 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      for (final item in ['실리콘건', '도배칼', '솔']) {
+      for (final item in ['실리콘건', '솔']) {
         expect(
           find.byKey(Key('job-equipment-custom-$item')),
           findsOneWidget,
-          reason: '$item 준비물이 보여야 한다',
+          reason: '$item 준비물이 기존 준비물로 보여야 한다',
         );
       }
+      // 도배 공종의 추천 칩(도배칼)으로 보이고, 선택된 상태로 기본 채워져 있다.
+      expect(
+        find.byKey(const Key('job-equipment-custom-도배칼')),
+        findsNothing,
+      );
+      final tradeChip = tester.widget<RegisterSelectChip>(
+        find.byKey(const Key('job-equipment-trade-도배칼')),
+      );
+      expect(tradeChip.selected, isTrue, reason: '기존 준비물 도배칼이 선택 상태로 보인다');
 
       // 하나 빼기 — 칩을 누르면 빠진다.
       await tester.tap(find.byKey(const Key('job-equipment-custom-솔')));
@@ -324,8 +334,11 @@ void main() {
       final apps = container.read(applicationsProvider.notifier);
       final notesBefore = container.read(notificationCenterProvider).items.length;
 
-      // job-1: 확정 2(app-1·app-8) + 이미 체결된 건 만료(app-9) + 대기 지원(app-10)
-      expect(container.read(jobBoardJobsProvider.notifier).closeJob('job-1'), isTrue);
+      // job-1: 확정 2(app-1·app-8) + 이미 체결된 건 만료(app-9) + 정원 충족 모집 마감(app-10).
+      // 시드부터 정원 충족 자동 마감(filled)이라 closeJob은 다시 닫히지 않습니다.
+      final jobs = container.read(jobBoardJobsProvider.notifier);
+      expect(jobs.byId('job-1')!.status, JobPostStatus.filled);
+      expect(jobs.closeJob('job-1'), isFalse);
 
       expect(apps.byId('app-1')!.status, ApplicationStatus.hired);
       expect(apps.byId('app-8')!.status, ApplicationStatus.hired);
@@ -333,6 +346,14 @@ void main() {
       expect(apps.byId('app-9')!.expireReason, ApplicationExpireReason.alreadyFilled);
       expect(apps.byId('app-10')!.status, ApplicationStatus.expired);
       expect(apps.byId('app-10')!.expireReason, ApplicationExpireReason.headcountFilled);
+      expect(apps.byId('app-10')!.expireReason!.label, '모집 마감');
+
+      // 공고 마감(job-4) — 거절된 지원은 그대로 두고 대기 지원만 정리하며 알림은 보내지 않는다.
+      expect(jobs.closeJob('job-4'), isTrue);
+      expect(apps.byId('app-4')!.status, ApplicationStatus.rejected);
+      expect(apps.byId('app-6')!.status, ApplicationStatus.expired);
+      expect(apps.byId('app-6')!.expireReason, ApplicationExpireReason.headcountFilled);
+      expect(apps.byId('app-7')!.status, ApplicationStatus.expired);
       expect(
         container.read(notificationCenterProvider).items.length,
         notesBefore,

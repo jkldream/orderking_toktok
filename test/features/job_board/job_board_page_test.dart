@@ -29,8 +29,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 모집 중인 공고 6건 — 근무일이 지난 공고(team-job-2)는 활성 목록에서 빠집니다.
-    expect(find.textContaining('구인공고 6건'), findsOneWidget);
+    // 모집 중인 공고 5건 — 근무일이 지난 공고(team-job-2)와 정원 충족 자동 마감(filled, job-1)은
+    // 활성 목록에서 빠집니다.
+    expect(find.textContaining('구인공고 5건'), findsOneWidget);
     expect(find.byType(JobCard), findsWidgets);
     expect(find.textContaining('분당'), findsOneWidget);
   });

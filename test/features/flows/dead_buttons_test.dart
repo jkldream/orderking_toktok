@@ -157,7 +157,9 @@ void main() {
         confirmedProcessNames: const ['목공'],
         acceptedContacts: 2,
         lifecycleBadge: '🚧 공정진행',
-        jobId: 'job-1',
+        // 대기 지원이 있는 모집 중 공고 — job-4(청담 빌라 전기: 지원 2명 대기).
+        // (job-1은 정원 충족 자동 마감으로 대기 지원이 없습니다)
+        jobId: 'job-4',
       );
 
       final container = ProviderContainer(
@@ -182,11 +184,11 @@ void main() {
 
       await tapVisible(tester, siteExpandToggle('봉담 중문 교체'));
 
-      final waiting = openApplicants(container, 'job-1');
-      expect(waiting, greaterThan(0), reason: 'job-1 에 답을 기다리는 지원이 있어야 합니다');
+      final waiting = openApplicants(container, 'job-4');
+      expect(waiting, greaterThan(0), reason: 'job-4 에 답을 기다리는 지원이 있어야 합니다');
       // 칩은 **전체 지원자 수 + 대기 수**를 함께 찍습니다 (숫자가 어긋나 보이지 않게).
       final counts = JobApplicantCounts.of(
-        'job-1',
+        'job-4',
         container.read(applicationsProvider),
       );
       expect(
@@ -200,7 +202,7 @@ void main() {
       );
 
       expect(find.text('지원자 관리'), findsOneWidget);
-      expect(find.text('망원동 오피스텔 인테리어'), findsOneWidget);
+      expect(find.text('청담 빌라 전기'), findsOneWidget);
     });
 
     testWidgets('공고가 없는 현장에는 지원자 칩을 남기지 않는다 (누를 수 없는 칩 없음)',

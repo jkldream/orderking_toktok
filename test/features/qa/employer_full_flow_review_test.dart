@@ -140,13 +140,14 @@ void main() {
       final counts = container.read(applicationsProvider.notifier).countsForJob(
         'job-1',
       );
-      // job-1 — 확정 2 · 만료 1 · 지원 1 = 4명 (목업 supportCount 4와 같음)
+      // job-1 — 확정 2 · 만료 2(이미 체결된 건 1 + 정원 충족 모집 마감 1) = 4명 (목업 supportCount 4와 같음)
+      // 정원 충족 자동 마감 통일로 남은 대기 지원(app-10)도 시드부터 `만료 · 모집 마감`입니다.
       expect(counts.total, 4);
       expect(counts.hired, 2);
-      expect(counts.closed, 1);
-      expect(counts.waiting, 1);
+      expect(counts.closed, 2);
+      expect(counts.waiting, 0);
       expect(counts.cardLabel, '지원자 4명');
-      expect(counts.siteChipLabel, '지원자 4명 · 대기 1');
+      expect(counts.siteChipLabel, '지원자 4명');
 
       final job = container.read(jobBoardJobsProvider).firstWhere(
         (j) => j.id == 'job-1',
@@ -430,7 +431,8 @@ void main() {
       addTearDown(container.dispose);
 
       final jobs = container.read(jobBoardJobsProvider.notifier);
-      expect(container.read(filteredJobsProvider).length, 6);
+      // 목업 7건 − 정원 충족 자동 마감(job-1) − 지난 공고(team-job-2) = 모집 중 5건
+      expect(container.read(filteredJobsProvider).length, 5);
 
       expect(jobs.closeJob('job-2'), isTrue);
       final active = container.read(filteredJobsProvider).map((j) => j.id);
