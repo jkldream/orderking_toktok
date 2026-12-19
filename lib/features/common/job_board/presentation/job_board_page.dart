@@ -272,7 +272,10 @@ class JobBoardPage extends ConsumerWidget {
         // 360px에서 FAB(`구인공고 추가`)가 어느 스크롤 위치에서도 카드를 덮지
         // 않도록 FAB가 서는 자리만큼 목록 아래 빈 띠를 둡니다
         // (2026-12-19 조민2 검수 12 — 하단 패딩만으로는 중간 카드가 가려졌습니다).
-        if (isEmployer) const SizedBox(height: 84),
+        if (isEmployer)
+          const SizedBox(
+            height: AppSpacing.iconHero + AppSpacing.md + AppSpacing.xxs,
+          ),
       ],
     );
   }
