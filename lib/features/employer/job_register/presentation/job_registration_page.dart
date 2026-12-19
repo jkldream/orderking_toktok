@@ -73,31 +73,22 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
         prefill.addressDetail.trim().isNotEmpty ||
         prefill.region.trim().isNotEmpty;
     final sites = ref.read(employerSitesProvider).sites;
-    EmployerSiteMock? matched;
-    // 1) 현장 id(프로젝트 id) 일치
-    if (hasJobAddress && prefill.siteId.isNotEmpty) {
-      for (final s in sites) {
-        if (s.id == prefill.siteId) {
-          matched = s;
-          break;
-        }
-      }
-    }
-    // 2) 현장명 + 기본 주소 일치
-    if (hasJobAddress && matched == null) {
-      final name = prefill.siteName.trim();
-      final address = prefill.addressDetail.trim();
-      if (name.isNotEmpty && address.isNotEmpty) {
-        for (final s in sites) {
-          if (s.siteName.trim() == name && s.address.trim() == address) {
-            matched = s;
-            break;
-          }
-        }
-      }
-    }
+    final matched = hasJobAddress
+        ? matchSavedSiteForPrefill(prefill, sites)
+        : null;
     if (matched != null) {
       notifier.linkSavedSite(matched.id);
+      // 저장 현장에 연결했으면 그 현장의 기본 주소·좌표를 그대로 씁니다.
+      final siteAddress = matched.address.trim();
+      if (siteAddress.isNotEmpty) {
+        final option = Mocks.addressOptionForAddress(siteAddress);
+        notifier.setAddress(
+          region: Mocks.regionForSiteAddress(siteAddress),
+          addressDetail: siteAddress,
+          latitude: matched.latitude ?? option?.latitude ?? prefill.latitude,
+          longitude: matched.longitude ?? option?.longitude ?? prefill.longitude,
+        );
+      }
     } else if (hasJobAddress && prefill.siteId.isNotEmpty) {
       // 목록에 없는 현장 id가 남아 저장된 현장 선택 칸이 빈 채로 뜨지 않게 합니다.
       notifier.unlinkMissingSite();
@@ -288,6 +279,11 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
           juniorWageWon: wageOf(SkillLevel.junior) > 0
               ? wageOf(SkillLevel.junior)
               : 150000,
+          // 공고의 기본 주소·좌표를 현장에도 함께 저장합니다 (2026-12-19 재검수).
+          address: job.addressDetail,
+          latitude: job.latitude,
+          longitude: job.longitude,
+          jobId: job.id,
         );
     job = job.copyWith(siteId: siteId);
     job = job.copyWith(
@@ -610,6 +606,13 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                       Mocks.addressOptionForAddress(
                                         siteAddress,
                                       );
+                                  // 저장 현장에 좌표가 있으면 그 좌표를 먼저 씁니다
+                                  // (2026-12-19 재검수 — 시드 주소·좌표 1:1 저장).
+                                  final siteLat =
+                                      picked.latitude ?? addressOption?.latitude;
+                                  final siteLng =
+                                      picked.longitude ??
+                                      addressOption?.longitude;
                                   final region = siteAddress.isEmpty
                                       ? ref.read(jobRegistrationProvider).region
                                       : Mocks.regionForSiteAddress(siteAddress);
@@ -626,12 +629,14 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                     startDate: picked.startDate,
                                     endDate: picked.endDate,
                                   );
-                                  if (addressOption != null) {
+                                  if (siteAddress.isNotEmpty ||
+                                      siteLat != null ||
+                                      siteLng != null) {
                                     notifier.setAddress(
                                       region: region,
                                       addressDetail: addressDetail,
-                                      latitude: addressOption.latitude,
-                                      longitude: addressOption.longitude,
+                                      latitude: siteLat,
+                                      longitude: siteLng,
                                     );
                                   }
                                   final trade = picked.processes.isEmpty
@@ -1483,4 +1488,33 @@ class _SiteModeButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 공고 prefill(공고 수정·복제·최근 공고)에 맞는 **저장 현장**을 찾습니다
+/// (2026-12-19 재검수 — `청담 빌라 전기`까지 빠짐없이 `기존 현장 불러오기`로 자동 연결).
+///
+/// ① 현장 id(projectId·siteId) 일치 → ② 현장명 + 기본 주소 일치 →
+/// ③ 현장명 일치. 옛 저장 현장은 주소가 비어 있을 수 있어 마지막에 이름으로 잇습니다.
+EmployerSiteMock? matchSavedSiteForPrefill(
+  JobPrefillData prefill,
+  List<EmployerSiteMock> sites,
+) {
+  if (prefill.siteId.isNotEmpty) {
+    for (final s in sites) {
+      if (s.id == prefill.siteId) return s;
+    }
+  }
+  final name = prefill.siteName.trim();
+  final address = prefill.addressDetail.trim();
+  if (name.isNotEmpty && address.isNotEmpty) {
+    for (final s in sites) {
+      if (s.siteName.trim() == name && s.address.trim() == address) return s;
+    }
+  }
+  if (name.isNotEmpty) {
+    for (final s in sites) {
+      if (s.siteName.trim() == name) return s;
+    }
+  }
+  return null;
 }

@@ -446,7 +446,7 @@ class JobBoardPage extends ConsumerWidget {
         message: '지금은 올라온 일감이 없습니다.',
         hint:
             '업체가 구인글을 올리면 여기에 보입니다.\n'
-            '내 지원 현황은 [개인] 탭의 구인구직에서 언제든 볼 수 있습니다.',
+            '내 지원 현황은 [개인] 탭의 구인·구직에서 언제든 볼 수 있습니다.',
         icon: Icons.work_outline_rounded,
       );
     }

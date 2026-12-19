@@ -1027,6 +1027,8 @@ class EmployerSiteMock {
     required this.endDate,
     required this.rainbowIndex,
     this.address = '',
+    this.latitude,
+    this.longitude,
     this.clientName = '',
     this.clientPhone = '',
     this.processes = const [],
@@ -1072,6 +1074,13 @@ class EmployerSiteMock {
   int get colorIndex => rainbowIndex;
 
   final String address;
+
+  /// 현장 대표 좌표 — 저장 현장을 불러오거나 복제·최근 공고를 매칭할 때
+  /// 주소와 함께 그대로 채웁니다 (2026-12-19 재검수 — 스펙 2.1.4).
+  /// (스키마 후보: order_projects.latitude / longitude)
+  final double? latitude;
+  final double? longitude;
+
   final String clientName;
   final String clientPhone;
 
@@ -1242,6 +1251,8 @@ class EmployerSiteMock {
     DateTime? startDate,
     DateTime? endDate,
     String? address,
+    double? latitude,
+    double? longitude,
     String? clientName,
     String? clientPhone,
     List<SiteProcessMock>? processes,
@@ -1270,6 +1281,8 @@ class EmployerSiteMock {
     endDate: endDate ?? this.endDate,
     rainbowIndex: rainbowIndex ?? this.rainbowIndex,
     address: address ?? this.address,
+    latitude: latitude ?? this.latitude,
+    longitude: longitude ?? this.longitude,
     clientName: clientName ?? this.clientName,
     clientPhone: clientPhone ?? this.clientPhone,
     processes: processes ?? this.processes,

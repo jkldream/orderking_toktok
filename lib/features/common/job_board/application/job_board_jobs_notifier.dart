@@ -51,7 +51,13 @@ class JobBoardJobsNotifier extends StateNotifier<List<JobPostingMock>> {
         state = [
           for (final job in restored)
             if (mockById[job.id] case final fresh?)
-              job.copyWith(employer: fresh.employer)
+              job.copyWith(
+                employer: fresh.employer,
+                // 2026-12-19 재검수 — 목업 공고 시드에 현장 id(siteId)가 생겼으니,
+                // 기기에 남은 목업 공고에 그 값이 비어 있으면 함께 채웁니다(공고 복제·
+                // 최근 공고 불러오기에서 저장 현장으로 자동 연결되는 열쇠).
+                siteId: job.siteId.isEmpty ? fresh.siteId : job.siteId,
+              )
             else
               job,
         ];

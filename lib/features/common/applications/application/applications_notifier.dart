@@ -531,7 +531,7 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
             body: '${job.siteName} · 자리가 먼저 찼습니다. 다른 일감을 확인해 보세요',
             targetRoute: 'jobs',
             targetPath: '/jobs/my-applications?jobId=${job.id}',
-            actionLabel: '구인구직',
+            actionLabel: '구인·구직',
           );
       return OfferAcceptOutcome.alreadyFilled;
     }
@@ -779,7 +779,7 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
               '일당 ${MoneyFormat.won(job.dailyWage)}',
           targetRoute: 'jobs',
           targetPath: '/jobs/my-applications?jobId=${job.id}',
-          actionLabel: '구인구직',
+          actionLabel: '구인·구직',
         );
 
     // 업체에게 — 기술자가 먼저 수락했다는 한 줄. (업체가 직접 채용하면 필요 없음)

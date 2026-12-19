@@ -337,11 +337,20 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
         // 기기에 남은 현장에 **새 목업 현장이 빠져 있으면** 함께 넣습니다.
         // (전에는 저장 값이 목업을 통째로 가려, 새로 만든 데모 현장·공종이
         //  기존 사용자 화면에는 영원히 안 보였습니다 — 2026-12-18 검수 5)
+        //
+        // 2026-12-19 재검수: 예전에 공고에서 만든 저장 현장(`ensureSiteFromJob`)은
+        // 주소·좌표가 비어 있었다 → 같은 이름의 시드 현장·공고에서 채우고, 같은 이름의
+        // 시드 현장은 중복으로 넣지 않습니다(기기에 남은 그 현장을 그대로 씁니다).
         final known = {for (final site in restored) site.id};
+        final restoredNames = {
+          for (final site in restored) site.siteName.trim(),
+        };
         final merged = <EmployerSiteMock>[
-          ...restored,
+          for (final site in restored) _backfillFromSeed(site),
           for (final site in Mocks.sites)
-            if (!known.contains(site.id)) site,
+            if (!known.contains(site.id) &&
+                !restoredNames.contains(site.siteName.trim()))
+              site,
         ];
         state = state.copyWith(sites: merged);
       }
@@ -351,6 +360,50 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
       _dirtyBeforeHydrate = false;
       _saveSoon();
     }
+  }
+
+  /// 기기에 남은 현장 중 **주소·좌표가 비어 있는 현장**을 시드에서 채웁니다
+  /// (2026-12-19 재검수 — 저장 현장 시드 주소 보완).
+  ///
+  /// ① 같은 이름의 시드 현장(`Mocks.sites`) → ② 같은 이름의 시드 공고
+  /// (`Mocks.jobPostings`)의 상세 주소·좌표 → ③ 주소에 맞는 주소 목업의 좌표.
+  /// 세 곳 어디에도 없으면 그대로 둩니다.
+  static EmployerSiteMock _backfillFromSeed(EmployerSiteMock site) {
+    final name = site.siteName.trim();
+    var address = site.address;
+    var lat = site.latitude;
+    var lng = site.longitude;
+    if (address.trim().isEmpty) {
+      for (final seed in Mocks.sites) {
+        if (seed.siteName.trim() == name && seed.address.trim().isNotEmpty) {
+          address = seed.address;
+          lat ??= seed.latitude;
+          lng ??= seed.longitude;
+          break;
+        }
+      }
+    }
+    if (address.trim().isEmpty) {
+      for (final job in Mocks.jobPostings) {
+        if (job.siteName.trim() == name && job.addressDetail.trim().isNotEmpty) {
+          address = job.addressDetail;
+          lat ??= job.latitude;
+          lng ??= job.longitude;
+          break;
+        }
+      }
+    }
+    if (address.trim().isNotEmpty && (lat == null || lng == null)) {
+      final option = Mocks.addressOptionForAddress(address.trim());
+      if (option != null) {
+        lat ??= option.latitude;
+        lng ??= option.longitude;
+      }
+    }
+    if (address == site.address && lat == site.latitude && lng == site.longitude) {
+      return site;
+    }
+    return site.copyWith(address: address, latitude: lat, longitude: lng);
   }
 
   void _saveSoon() {
@@ -545,12 +598,25 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     int mid = 0,
     int junior = 0,
   }) {
-    for (final site in state.sites) {
-      if (site.siteName == siteName) return site.id;
-    }
-
     final start = _dateOnly(startDate);
     final end = _dateOnly(endDate);
+    for (final site in state.sites) {
+      if (site.siteName == siteName) {
+        // 이미 있는 현장(공고 시드 현장 포함)이면 그 현장·날짜로 달력을 펴고 펼칩니다
+        // (2026-12-19 재검수 — 공고와 1:1인 시드 현장이 있어도 체결 뒤 그 현장이 보이게).
+        final day = _todayInRange(start, end);
+        final sel = day.isBefore(site.startDate)
+            ? site.startDate
+            : (day.isAfter(site.endDate) ? site.endDate : day);
+        state = state.copyWith(
+          focusedMonth: DateTime(sel.year, sel.month),
+          selectedDate: sel,
+          expandedSiteId: site.id,
+        );
+        return site.id;
+      }
+    }
+
     final days = end.difference(start).inDays + 1;
     final monthSites = _sitesOverlappingMonth(start);
     final id =
@@ -835,10 +901,27 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
     int seniorWageWon = 250000,
     int midWageWon = 200000,
     int juniorWageWon = 150000,
+    // 2026-12-19 재검수 — 공고의 기본 주소·좌표를 현장에도 함께 저장합니다.
+    // 전에는 주소·좌표 없이 현장만 만들어, `기존 현장 불러오기`에서 골라도
+    // 주소·좌표가 비어 있었습니다.
+    String address = '',
+    double? latitude,
+    double? longitude,
+    String jobId = '',
   }) {
     final name = siteName.trim().isEmpty ? '새 현장' : siteName.trim();
     final start = _dateOnly(startDate);
     final end = _dateOnly(endDate.isBefore(startDate) ? startDate : endDate);
+
+    // 공고에 좌표가 비어 있으면 주소 목업에서 찾아 채웁니다.
+    final trimmedAddress = address.trim();
+    var lat = latitude;
+    var lng = longitude;
+    if (trimmedAddress.isNotEmpty && (lat == null || lng == null)) {
+      final option = Mocks.addressOptionForAddress(trimmedAddress);
+      lat ??= option?.latitude;
+      lng ??= option?.longitude;
+    }
 
     EmployerSiteMock? target;
     if (siteId.isNotEmpty) target = state.siteById(siteId);
@@ -881,6 +964,13 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
           endDate: siteEnd,
           activeTrade: trade,
           remainingDays: siteEnd.difference(siteStart).inDays + 1,
+          // 예전에 주소·좌표 없이 만들어진 현장이면 공고 값으로 채워 줍니다.
+          address: target.address.trim().isEmpty && trimmedAddress.isNotEmpty
+              ? trimmedAddress
+              : null,
+          latitude: target.latitude ?? lat,
+          longitude: target.longitude ?? lng,
+          jobId: target.jobId.isEmpty && jobId.isNotEmpty ? jobId : null,
         ),
         processes,
       );
@@ -896,6 +986,9 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
       EmployerSiteMock(
         id: id,
         siteName: name,
+        address: trimmedAddress,
+        latitude: lat,
+        longitude: lng,
         startDate: start,
         endDate: end,
         rainbowIndex: _nextSiteColorIndex(monthSites),
@@ -904,6 +997,7 @@ class EmployerSitesNotifier extends StateNotifier<EmployerSitesState> {
         elapsedDays: 0,
         remainingDays: end.difference(start).inDays + 1,
         activeTrade: trade,
+        jobId: jobId,
         lifecycleBadge: '🚧 공종진행',
       ),
       [process],
