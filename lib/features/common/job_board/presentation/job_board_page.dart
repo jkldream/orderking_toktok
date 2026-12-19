@@ -85,7 +85,7 @@ class JobBoardPage extends ConsumerWidget {
       ApplyOutcome.applied =>
         proposal.hasProposal
             ? '지원했습니다 · 제안 등급 구성으로 지원했습니다'
-            : '지원했습니다 · 개인 구인구직에 바로 올라갑니다',
+            : '지원했습니다 · 구인·구직 현황에 바로 올라갑니다',
       ApplyOutcome.alreadyApplied => '이미 지원한 공고입니다',
       ApplyOutcome.full => '정원이 차서 지원할 수 없습니다',
       ApplyOutcome.closed => '근무일이 지나 모집이 끝난 공고입니다',
@@ -236,6 +236,9 @@ class JobBoardPage extends ConsumerWidget {
               '${isEmployer && archived.isNotEmpty ? ' · 마감 ${archived.length}건' : ''}',
           actionLabel: !readOnly ? resetLabel : null,
           onAction: resetAll,
+          // 360px 폰에서 `체결 마감 1건 · 마감 5건`이 `마` / `감` 으로 쪼개지지
+          // 않도록 ` · ` 토막 단위로만 줄을 바꿉니다 (2026-12-19 재검수 2).
+          tokenWrap: true,
         ),
         Expanded(
           child:
@@ -250,13 +253,14 @@ class JobBoardPage extends ConsumerWidget {
                 )
               : ListView(
                   key: const ValueKey('job-board-list'),
-                  // 아래 FAB('구인공고 추가')가 카드 텍스트를 가리지 않게 여유를 둡니다
-                  // (2026-12-19 조민2 검수 12 — 360px에서 92dp 이상 확보).
+                  // 아래 FAB('구인공고 추가')가 카드 텍스트·마감·지난 공고 행을
+                  // 가리지 않게 여유를 둡니다 (2026-12-19 조민2 검수 12, 재검수 5
+                  // — 360px에서 맨 아래 행 우측 화살표까지 FAB 위로 올라오게 확보).
                   padding: EdgeInsets.fromLTRB(
                     AppSpacing.md,
                     0,
                     AppSpacing.md,
-                    isEmployer ? 120 : AppSpacing.xxl,
+                    isEmployer ? 184 : AppSpacing.xxl,
                   ),
                   children: [
                     for (final job in jobs) ...[
@@ -300,9 +304,15 @@ class JobBoardPage extends ConsumerWidget {
         // 360px에서 FAB(`구인공고 추가`)가 어느 스크롤 위치에서도 카드를 덮지
         // 않도록 FAB가 서는 자리만큼 목록 아래 빈 띠를 둡니다
         // (2026-12-19 조민2 검수 12 — 하단 패딩만으로는 중간 카드가 가려졌습니다).
+        // 재검수 5: 맨 아래 `마감·지난 공고` 행 우측 화살표가 FAB에 닿지 않도록
+        // 띠 높이에 여유를 더합니다.
         if (isEmployer)
           const SizedBox(
-            height: AppSpacing.iconHero + AppSpacing.md + AppSpacing.xxs,
+            height:
+                AppSpacing.iconHero +
+                AppSpacing.md +
+                AppSpacing.xs +
+                AppSpacing.xxs,
           ),
       ],
     );
@@ -710,7 +720,7 @@ class _ArchivedJobsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -718,7 +728,12 @@ class _ArchivedJobsSection extends StatelessWidget {
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
               key: const ValueKey('archived-jobs-section'),
-              tilePadding: EdgeInsets.zero,
+              // 행 위아래 여유 — 맨 아래 행의 우측 화살표가 FAB에 닿지 않게 하고
+              // 누르기 쉬운 높이를 둡니다 (2026-12-19 재검수 5).
+              tilePadding: const EdgeInsets.symmetric(
+                vertical: AppSpacing.xs,
+                horizontal: AppSpacing.xxs,
+              ),
               childrenPadding: EdgeInsets.zero,
               title: Text(
                 '마감·지난 공고 ${jobs.length}건',

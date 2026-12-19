@@ -865,6 +865,24 @@ class DirectoryContactMock {
   );
 }
 
+/// 인맥 장부 정렬 — 1순위 최우선 → 예비 → 제외, 2순위 기공 → 준공 → 초공,
+/// 3순위 최근 함께 일한 순 (2026-12-19 찬우 님 확정 — 인맥 `전체` 책갈피).
+///
+/// 업체 인맥·기술자 인맥이 같은 순서를 쓰도록 한 곳에 둡니다.
+int compareDirectoryContacts(DirectoryContactMock a, DirectoryContactMock b) {
+  final byGrade = a.grade.code.compareTo(b.grade.code);
+  if (byGrade != 0) return byGrade;
+  const tierRank = {'기공': 0, '준공': 1, '초공': 2};
+  final at = tierRank[a.techTier.trim()] ?? 3;
+  final bt = tierRank[b.techTier.trim()] ?? 3;
+  if (at != bt) return at.compareTo(bt);
+  final ad = a.lastWorked, bd = b.lastWorked;
+  if (ad == null && bd == null) return 0;
+  if (ad == null) return 1;
+  if (bd == null) return -1;
+  return bd.compareTo(ad);
+}
+
 /// 캘린더 팝오버용 가용/배정 날짜
 class ScheduleDayMark {
   const ScheduleDayMark({required this.date, required this.isAvailable});

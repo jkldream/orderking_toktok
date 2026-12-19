@@ -208,7 +208,7 @@ class TeamJobsSection extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.xs),
                   if (readOnly)
                     Text(
-                      '팀원 화면에서는 팀장 오더 일정과 내 일정만 보이고 지원·배치 버튼은 팀장 전용입니다.',
+                      '팀원 화면에서는 팀장 현장 일정과 내 일정만 보이고 지원·배치 버튼은 팀장 전용입니다.',
                       style: textTheme.labelSmall!.copyWith(
                         color: AppColors.textTertiary,
                       ),

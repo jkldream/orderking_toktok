@@ -148,7 +148,7 @@ class _TeamScopeSummary extends ConsumerWidget {
     final String detail;
     if (role == WorkerTeamRole.none) {
       title = '팀 미소속';
-      detail = '아직 팀에 속해 있지 않습니다 · [팀] 탭에서 팀을 만들거나 초대를 수락하면 팀 구인구직이 채워집니다.';
+      detail = '아직 팀에 속해 있지 않습니다 · [팀] 탭에서 팀을 만들거나 초대를 수락하면 팀 구인·구직 현황이 채워집니다.';
     } else {
       title = '${info.name} · ${role.label}';
       detail =

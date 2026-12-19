@@ -515,7 +515,7 @@ void main() {
       await tester.tap(find.text('체결 요청 · 분당 아파트 도배').first);
       await tester.pumpAndSettle();
 
-      expect(find.text('개인 구인구직'), findsWidgets);
+      expect(find.text('구인·구직 현황'), findsWidgets);
       expect(find.text('체결 요청'), findsWidgets); // 강조 배지
       expect(find.text('체결하기'), findsOneWidget);
 

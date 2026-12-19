@@ -523,15 +523,15 @@ void main() {
       container.read(cachedTeamLeaderIdProvider.notifier).becomeMember('한빛소장');
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('팀원 화면 — 팀장 오더 일정과 내 일정·내 정산은 보이고'),
+        find.textContaining('팀원 화면 — 팀장 현장 일정과 내 일정·내 정산은 보이고'),
         findsOneWidget,
       );
       await tapAt(tester, find.byKey(const Key('team-tab-jobs')));
       expect(
-        find.textContaining('팀원 화면에서는 팀장 오더 일정과 내 일정만 보이고'),
+        find.textContaining('팀원 화면에서는 팀장 현장 일정과 내 일정만 보이고'),
         findsWidgets,
       );
-      expect(find.textContaining('팀장 오더 일정만 보이고'), findsNothing);
+      expect(find.textContaining('팀장 현장 일정만 보이고'), findsNothing);
       // 팀원에게는 공고 `지원 가능` 대신 `팀장 지원 가능`.
       expect(find.text('지원 가능'), findsNothing);
       expect(find.text('팀장 지원 가능'), findsWidgets);

@@ -288,7 +288,7 @@ void main() {
         container.read(applicationsProvider.notifier).hasApplied('job-5'),
         isTrue,
       );
-      expect(find.text('지원했습니다 · 개인 구인구직에 바로 올라갑니다'), findsOneWidget);
+      expect(find.text('지원했습니다 · 구인·구직 현황에 바로 올라갑니다'), findsOneWidget);
 
       // 개인 구인구직은 `개인` 탭 제목 줄 오른쪽 `구인구직` 버튼으로 여는
       // 별도 전체 화면이다 (2026-12-19 확정).
@@ -296,7 +296,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('personal-jobseeking-button')));
       await tester.pumpAndSettle();
-      expect(find.text('개인 구인구직'), findsWidgets);
+      expect(find.text('구인·구직 현황'), findsWidgets);
       expect(find.text('송도 카페 샷시'), findsOneWidget);
     });
 
@@ -421,7 +421,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('personal-jobseeking-button')));
       await tester.pumpAndSettle();
-      expect(find.text('개인 구인구직'), findsWidgets);
+      expect(find.text('구인·구직 현황'), findsWidgets);
       expect(tester.takeException(), isNull, reason: '개인 구인구직');
 
       await tester.tap(find.byTooltip('뒤로'));

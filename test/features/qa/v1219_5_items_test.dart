@@ -176,7 +176,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(JobSeekingHistoryPage), findsOneWidget);
       expect(find.byType(WorkerJobStatusPanel), findsOneWidget);
-      expect(find.text('개인 구인구직'), findsWidgets);
+      expect(find.text('구인·구직 현황'), findsWidgets);
     });
 
     testWidgets('업체 구인 게시판 — 내 구인글만 보기 체크박스 제거, 내 구인 현황 → 단계별 페이지', (

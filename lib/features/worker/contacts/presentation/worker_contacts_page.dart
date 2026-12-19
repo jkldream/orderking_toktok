@@ -204,17 +204,10 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
         .where((c) => _tradeFilter == null || c.tradeCode == _tradeFilter)
         .toList();
 
-    // 기본 정렬 A→B→C (스펙 1.8), 같은 등급 안에서는 최근 함께 일한 순
+    // 기본 정렬 — 1순위 최우선→예비→제외, 2순위 기공→준공→초공,
+    // 3순위 최근 함께 일한 순 (2026-12-19 확정, 업체 인맥과 같은 함수).
     final sorted = [...(_showHidden ? byTradeHidden : byTradeVisible)]
-      ..sort((a, b) {
-        final byGrade = a.grade.code.compareTo(b.grade.code);
-        if (byGrade != 0) return byGrade;
-        final ad = a.lastWorked, bd = b.lastWorked;
-        if (ad == null && bd == null) return 0;
-        if (ad == null) return 1;
-        if (bd == null) return -1;
-        return bd.compareTo(ad);
-      });
+      ..sort(compareDirectoryContacts);
 
     final list = sorted.where((c) {
       if (_gradeFilter != null && c.grade != _gradeFilter) return false;

@@ -802,7 +802,7 @@ void main() {
       container.read(cachedTeamLeaderIdProvider.notifier).becomeMember('한빛소장');
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('team-member-view-banner')), findsOneWidget);
-      expect(find.textContaining('팀원 화면 — 팀장 오더 일정과 내 일정'), findsOneWidget);
+      expect(find.textContaining('팀원 화면 — 팀장 현장 일정과 내 일정'), findsOneWidget);
       // 공고·초대 탭 — 단가·총액 비공개, 지원·초대 버튼 숨김
       expect(find.textContaining('단가·총액 비공개'), findsWidgets);
       expect(find.textContaining('270,000원'), findsNothing);

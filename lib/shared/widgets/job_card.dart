@@ -314,13 +314,31 @@ class JobCard extends ConsumerWidget {
             ),
           ),
         ),
-        // 도장형 `체결 마감` 워터마크 — 카드 위에 크게, 반투명으로 찍습니다.
+        // 도장형 `체결 마감` 워터마크 — 카드 위에 반투명으로 찍습니다.
+        // 폰 폭(480 미만)에서는 작은 도장을 우측 상단 모서리 여백 안에 붙여
+        // 카드 메타 줄(지역·등급·기간)을 덮지 않게 합니다 (2026-12-19 재검수 1).
         if (filledNow)
           Positioned.fill(
             child: IgnorePointer(
-              child: Align(
-                alignment: const Alignment(0.45, -0.1),
-                child: _FilledStamp(jobId: job.id),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth < 480) {
+                    return Align(
+                      alignment: Alignment.topRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(
+                          top: AppSpacing.xs,
+                          right: AppSpacing.xs + AppSpacing.hairline,
+                        ),
+                        child: _FilledStamp(jobId: job.id, compact: true),
+                      ),
+                    );
+                  }
+                  return Align(
+                    alignment: const Alignment(0.45, -0.1),
+                    child: _FilledStamp(jobId: job.id),
+                  );
+                },
               ),
             ),
           ),
@@ -330,15 +348,44 @@ class JobCard extends ConsumerWidget {
 }
 
 /// 카드 위에 찍는 도장형 `체결 마감` 워터마크 (반투명).
+///
+/// [compact] — 360px 폰 카드용. 작은 글자·옅은 기울기로 줄여 우측 상단
+/// 모서리에 붙여도 카드 메타 줄(지역·등급·기간)을 덮지 않습니다.
 class _FilledStamp extends StatelessWidget {
-  const _FilledStamp({required this.jobId});
+  const _FilledStamp({required this.jobId, this.compact = false});
 
   final String jobId;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final color = AppColors.error.withValues(alpha: 0.55);
+    if (compact) {
+      return Transform.rotate(
+        angle: -0.08,
+        child: Container(
+          key: Key('job-filled-stamp-$jobId'),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.n7,
+            vertical: AppSpacing.hairline,
+          ),
+          decoration: BoxDecoration(
+            border: Border.all(color: color, width: 2),
+            borderRadius: AppRadii.borderSm,
+          ),
+          child: Text(
+            '체결 마감',
+            style: textTheme.labelLarge!.copyWith(
+              color: color,
+              fontWeight: FontWeight.w900,
+              letterSpacing: AppSpacing.hairline,
+              height: 1.1,
+            ),
+          ),
+        ),
+      );
+    }
     return Transform.rotate(
       angle: -0.16,
       child: Container(

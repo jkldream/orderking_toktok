@@ -396,7 +396,7 @@ void main() {
       // `마감·지난 공고`로 따로 보여 줍니다 (2026-12-19 워터마크 개편).
       expect(find.textContaining('구인공고 5건'), findsOneWidget);
       expect(find.textContaining('체결 마감 1건'), findsOneWidget);
-      expect(find.textContaining('· 마감 1건'), findsOneWidget);
+      expect(find.text('마감 1건'), findsOneWidget);
 
       // 도배 필터 — 활성 1건(job-3), 마감은 없음(마감 공고는 목공 job-1·team-job-2)
       container

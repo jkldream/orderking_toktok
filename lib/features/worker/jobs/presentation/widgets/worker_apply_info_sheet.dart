@@ -371,8 +371,13 @@ class _WorkerApplyConfirmSheetState extends State<_WorkerApplyConfirmSheet> {
                   onPressed: () =>
                       setState(() => _proposalExpanded = !_proposalExpanded),
                   style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
+                    // 20px 남짓이던 터치 영역을 최소 44px 높이로 넓힙니다
+                    // (2026-12-19 재검수 9).
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xxs,
+                      vertical: AppSpacing.n10,
+                    ),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   icon: Icon(

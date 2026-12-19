@@ -11,14 +11,14 @@ import 'package:order_king/shared/models/ui_models.dart';
 /// - [team]: **우리 팀**으로 지원·체결·입금대기·완료한 건과 팀 계약 현황
 ///   (`팀` 탭 → 구인구직)
 ///
-/// 버튼 라벨은 둘 다 `구인구직`, 페이지 제목만 범위가 드러나게 가릅니다.
+/// 버튼 라벨 `구인·구직 현황`과 같은 이름을 씁니다 (2026-12-19 재검수 8).
 enum JobSeekingScope {
-  personal('개인 구인구직'),
-  team('팀 구인구직');
+  personal('구인·구직 현황'),
+  team('팀 구인·구직 현황');
 
   const JobSeekingScope(this.title);
 
-  /// 화면 제목 — `개인 구인구직` / `팀 구인구직`
+  /// 화면 제목 — `구인·구직 현황` / `팀 구인·구직 현황`
   final String title;
 }
 
@@ -372,8 +372,7 @@ WorkerJobBoard buildWorkerJobBoard({
       workDays: facts.workDays,
       paidAmount: facts.paidAmount,
       pendingAmount: facts.pendingAmount,
-      overdueDays:
-          settlement == ContractSettlement.paymentDue
+      overdueDays: settlement == ContractSettlement.paymentDue
           ? contract.overdueDaysOn(today)
           : 0,
       payDueNote: settlement == ContractSettlement.paymentDue

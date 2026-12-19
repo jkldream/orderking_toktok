@@ -276,7 +276,7 @@ void main() {
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(find.byType(JobSeekingHistoryPage), findsOneWidget);
-      expect(find.text('개인 구인구직'), findsWidgets);
+      expect(find.text('구인·구직 현황'), findsWidgets);
 
       // 입금대기 — 개인 계약(영통종합인테리어)만.
       await tester.tap(find.byKey(const ValueKey('worker-stage-paymentDue')));
@@ -323,7 +323,7 @@ void main() {
       await tapAt(tester, button);
 
       expect(find.byType(JobSeekingHistoryPage), findsOneWidget);
-      expect(find.text('팀 구인구직'), findsWidgets);
+      expect(find.text('팀 구인·구직 현황'), findsWidgets);
       // 팀 관련 현황 한 줄 — 우리 팀 이름·팀원 수·팀 계약·팀 공고.
       expect(find.byKey(const Key('team-jobseek-summary')), findsOneWidget);
       expect(find.textContaining('봉담 목수팀 · 팀장'), findsOneWidget);
@@ -409,7 +409,7 @@ void main() {
 
       // 팀 구인구직 — 팀 계약이 보이고 단가·총액은 가려진다.
       await tapAt(tester, find.byKey(const Key('team-status-button')));
-      expect(find.text('팀 구인구직'), findsWidgets);
+      expect(find.text('팀 구인·구직 현황'), findsWidgets);
       await tester.tap(find.byKey(const ValueKey('worker-stage-hired')));
       await tester.pumpAndSettle();
       expect(find.textContaining('봉담 다가구주택 목공'), findsWidgets);

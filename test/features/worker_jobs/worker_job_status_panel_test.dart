@@ -85,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(JobSeekingHistoryPage), findsOneWidget);
     expect(find.byType(WorkerJobStatusPanel), findsOneWidget);
-    expect(find.text('개인 구인구직'), findsWidgets);
+    expect(find.text('구인·구직 현황'), findsWidgets);
     for (final label in ['지원·제안', '체결확정', '입금대기', '완료']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
@@ -233,7 +233,7 @@ void main() {
     await tester.tap(find.byKey(const Key('worker-apply-confirm-submit')));
     await tester.pumpAndSettle();
 
-    expect(find.text('지원했습니다 · 개인 구인구직에 바로 올라갑니다'), findsOneWidget);
+    expect(find.text('지원했습니다 · 구인·구직 현황에 바로 올라갑니다'), findsOneWidget);
     final application = container
         .read(applicationsProvider)
         .firstWhere((a) => a.jobId == 'job-5');

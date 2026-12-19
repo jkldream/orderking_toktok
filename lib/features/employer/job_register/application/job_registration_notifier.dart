@@ -197,6 +197,7 @@ class JobRegistrationState {
     this.longitude,
     this.siteId = '',
     this.savedSiteMode = false,
+    this.savedSiteFromPicker = false,
     this.entryPath = JobEntryPath.board,
     this.editingJobId = '',
   });
@@ -244,6 +245,12 @@ class JobRegistrationState {
   /// 01 현장 선택 방식 — `false` = 새 현장 입력, `true` = 기존 현장 불러오기
   /// (2026-12-19 찬우 님 확정: 드롭다운 혼재 대신 두 버튼으로 분리).
   final bool savedSiteMode;
+
+  /// `기존 현장 불러오기` 목록에서 **직접 고른** 현장인가 — 목록에서 고른 현장이면
+  /// `[새 현장 입력]`으로 바꿀 때 그 현장이 채웠던 값(현장명·공종·일당·기간·주소)을
+  /// 모두 비웁니다. 인력배치·공고 수정처럼 넘어온 초기값은 보존합니다
+  /// (2026-12-19 재검수 3).
+  final bool savedSiteFromPicker;
 
   /// 공고 입구 — 게시판에서 쓰면 `BOARD`(무조건 공개), 인력배치에서 넘어오면
   /// `SCHEDULE` (스펙 0.4·1.1, v1.9.0). 어느 쪽이든 공개 공고입니다.
@@ -419,6 +426,7 @@ class JobRegistrationState {
     double? longitude,
     String? siteId,
     bool? savedSiteMode,
+    bool? savedSiteFromPicker,
     JobEntryPath? entryPath,
     String? editingJobId,
     bool clearTrade = false,
@@ -449,6 +457,7 @@ class JobRegistrationState {
       longitude: clearAddress ? null : (longitude ?? this.longitude),
       siteId: siteId ?? this.siteId,
       savedSiteMode: savedSiteMode ?? this.savedSiteMode,
+      savedSiteFromPicker: savedSiteFromPicker ?? this.savedSiteFromPicker,
       entryPath: entryPath ?? this.entryPath,
       editingJobId: editingJobId ?? this.editingJobId,
     );
@@ -530,6 +539,9 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
           prefill.siteId.isNotEmpty &&
           (prefill.addressDetail.trim().isNotEmpty ||
               prefill.region.trim().isNotEmpty),
+      // prefill로 채운 값은 사용자가 목록에서 고른 현장이 아닙니다 — 새 현장 입력으로
+      // 바꿔도 초기값을 지우지 않습니다 (2026-12-19 재검수 3).
+      savedSiteFromPicker: false,
       entryPath: prefill.entryPath,
       tradeName: prefill.trade,
       region: prefill.region.isEmpty ? state.region : prefill.region,
@@ -611,6 +623,7 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
     state = state.copyWith(
       siteId: siteId,
       savedSiteMode: true,
+      savedSiteFromPicker: true,
       siteName: siteName,
       region: region,
       addressDetail: addressDetail,
@@ -619,13 +632,55 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
     );
   }
 
+  /// 공고 복제·최근 공고 불러오기에서 저장된 현장이 확인되면 그 현장에 연결합니다
+  /// (2026-12-19 재검수 4 — 중복 현장 생성 방지).
+  void linkSavedSite(String siteId) {
+    state = state.copyWith(
+      siteId: siteId,
+      savedSiteMode: true,
+      savedSiteFromPicker: false,
+    );
+  }
+
+  /// prefill의 현장 id가 저장된 현장 목록에 없으면 연결을 끊고 `새 현장 입력`으로 둡니다.
+  void unlinkMissingSite() {
+    state = state.copyWith(siteId: '', savedSiteMode: false);
+  }
+
   /// `[새 현장 입력]`으로 전환 — 현장 연결을 끊고 현장 주소도 비웁니다.
-  /// (이름은 남겨 두어 사용자가 이어서 새 현장 이름을 적을 수 있습니다)
-  void useNewSite() => state = state.copyWith(
-    siteId: '',
-    savedSiteMode: false,
-    clearAddress: true,
-  );
+  ///
+  /// 사용자가 `기존 현장 불러오기` 목록에서 고른 현장이었다면 그 현장이 채웠던
+  /// 현장명·공종·일당·기간·준비물까지 초기값으로 되돌립니다 (2026-12-19 재검수 3).
+  /// (인력배치·공고 수정처럼 넘어온 초기값은 주소만 비우고 보존합니다)
+  void useNewSite() {
+    if (state.savedSiteFromPicker) {
+      final reset = JobRegistrationState.initial(
+        employerName: state.employerName,
+        employerPhone: state.employerPhone,
+      );
+      state = state.copyWith(
+        siteId: '',
+        savedSiteMode: false,
+        savedSiteFromPicker: false,
+        clearAddress: true,
+        siteName: '',
+        clearTrade: true,
+        gradeSlots: reset.gradeSlots,
+        totalHeadcount: reset.totalHeadcount,
+        workStartDate: reset.workStartDate,
+        workEndDate: reset.workEndDate,
+        workStartTime: reset.workStartTime,
+        workEndTime: reset.workEndTime,
+        equipmentSelected: const {},
+      );
+      return;
+    }
+    state = state.copyWith(
+      siteId: '',
+      savedSiteMode: false,
+      clearAddress: true,
+    );
+  }
 
   /// `[기존 현장 불러오기]`로 전환 — 목록에서 현장을 고르기 전까지는 지금 값을 둡니다.
   void switchToSavedSiteMode() {

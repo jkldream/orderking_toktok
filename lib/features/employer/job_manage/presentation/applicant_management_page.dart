@@ -439,8 +439,12 @@ class _ApplicantManagementPageState
                                         key: const Key(
                                           'applicant-closed-grade-chip',
                                         ),
+                                        // `모집 마감 · 기공 1명` 은 확정된 워커 등급처럼
+                                        // 읽혀 모집 기준임이 드러나게 `모집:`을 붙입니다
+                                        // (2026-12-19 재검수 6).
                                         label:
-                                            '모집 마감 · ${job.recruitGradeLabel} '
+                                            '모집 마감 · 모집: '
+                                            '${job.recruitGradeLabel} '
                                             '${job.headcount}명',
                                         color: AppColors.textSecondary,
                                       ),

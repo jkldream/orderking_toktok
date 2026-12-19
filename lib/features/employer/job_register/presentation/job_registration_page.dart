@@ -55,16 +55,59 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
     if (prefill != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        ref.read(jobRegistrationProvider.notifier).applyPrefill(prefill);
+        _applyPrefill(prefill);
         ref.read(jobRegistrationPrefillProvider.notifier).state = null;
-        final filled = ref.read(jobRegistrationProvider);
-        _siteController.text = filled.siteName;
-        _addressDetailController.text = filled.addressDetail;
-        _descriptionController.text = filled.description;
-        _employerNameController.text = filled.employerName;
-        _employerPhoneController.text = filled.employerPhone;
       });
     }
+  }
+
+  /// prefill(인력배치·공고 수정·공고 복제·최근 공고)을 적용하고, 저장된 현장이
+  /// 있으면 `기존 현장 불러오기` 상태로 연결합니다 (2026-12-19 재검수 4).
+  void _applyPrefill(JobPrefillData prefill) {
+    final notifier = ref.read(jobRegistrationProvider.notifier);
+    notifier.applyPrefill(prefill);
+    // 공고에서 넘어온 prefill(수정·복제·최근 공고)에만 저장된 현장을 자동 매칭합니다.
+    // 인력배치 팔레트에서 넘어온 prefill은 주소가 비어 있어 사용자가 주소를 고르는
+    // `새 현장 입력` 상태를 그대로 둡니다.
+    final hasJobAddress =
+        prefill.addressDetail.trim().isNotEmpty ||
+        prefill.region.trim().isNotEmpty;
+    final sites = ref.read(employerSitesProvider).sites;
+    EmployerSiteMock? matched;
+    // 1) 현장 id(프로젝트 id) 일치
+    if (hasJobAddress && prefill.siteId.isNotEmpty) {
+      for (final s in sites) {
+        if (s.id == prefill.siteId) {
+          matched = s;
+          break;
+        }
+      }
+    }
+    // 2) 현장명 + 기본 주소 일치
+    if (hasJobAddress && matched == null) {
+      final name = prefill.siteName.trim();
+      final address = prefill.addressDetail.trim();
+      if (name.isNotEmpty && address.isNotEmpty) {
+        for (final s in sites) {
+          if (s.siteName.trim() == name && s.address.trim() == address) {
+            matched = s;
+            break;
+          }
+        }
+      }
+    }
+    if (matched != null) {
+      notifier.linkSavedSite(matched.id);
+    } else if (hasJobAddress && prefill.siteId.isNotEmpty) {
+      // 목록에 없는 현장 id가 남아 저장된 현장 선택 칸이 빈 채로 뜨지 않게 합니다.
+      notifier.unlinkMissingSite();
+    }
+    final filled = ref.read(jobRegistrationProvider);
+    _siteController.text = filled.siteName;
+    _addressDetailController.text = filled.addressDetail;
+    _descriptionController.text = filled.description;
+    _employerNameController.text = filled.employerName;
+    _employerPhoneController.text = filled.employerPhone;
   }
 
   @override
@@ -265,16 +308,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
   /// 최근(내) 공고 하나를 그대로 불러와 새 공고 폼을 채웁니다 — 날짜만 바꿔 재등록
   /// (2026-12-19 v1 기능 — 기존 공고 복제·최근 공고 빠른 재등록).
   void _applyRecentJob(JobPostingMock job) {
-    final prefill = JobPrefillData.fromJob(job);
-    ref.read(jobRegistrationProvider.notifier).applyPrefill(prefill);
-    final filled = ref.read(jobRegistrationProvider);
-    setState(() {
-      _siteController.text = filled.siteName;
-      _addressDetailController.text = filled.addressDetail;
-      _descriptionController.text = filled.description;
-      _employerNameController.text = filled.employerName;
-      _employerPhoneController.text = filled.employerPhone;
-    });
+    _applyPrefill(JobPrefillData.fromJob(job));
   }
 
   Future<void> _openRecentJobs() async {
@@ -471,8 +505,14 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                             jobRegistrationProvider.notifier,
                                           )
                                           .useNewSite();
+                                      final form = ref.read(
+                                        jobRegistrationProvider,
+                                      );
                                       setState(() {
-                                        _addressDetailController.text = '';
+                                        _siteController.text = form.siteName;
+                                        _addressDetailController.text =
+                                            form.addressDetail;
+                                        _siteNameTouched = false;
                                       });
                                     },
                                   ),

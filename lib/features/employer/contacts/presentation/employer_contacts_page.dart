@@ -14,6 +14,7 @@ import 'package:order_king/features/employer/calendar/application/employer_sites
 import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/nickname_bundle.dart';
+import 'package:order_king/shared/widgets/ok_chip.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 import 'package:order_king/core/utils/tel_launcher.dart';
 
@@ -41,6 +42,11 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
 
   /// 팀 / 개인 구분 필터 (스펙 1.8·2.3, v1.9.0) — null이면 전체
   DirectoryKind? _kindFilter;
+
+  /// 여러 명 선택 모드 — 체크박스로 고른 인맥에게 한 번에 일 제안
+  /// (2026-12-19 찬우 님 확정).
+  bool _selecting = false;
+  final Set<String> _selected = {};
 
   /// 전화 버튼 — 열 수 없는 환경(웹·인앱 브라우저)에서도 번호 안내 다이얼로그가
   /// 반드시 뜹니다. (전에는 예외를 삼켜 버튼이 무반응처럼 보였습니다)
@@ -87,8 +93,53 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _DirectProposalSheet(contact: fresh),
+      builder: (_) => _DirectProposalSheet(contacts: [fresh]),
     );
+  }
+
+  void _toggleSelecting() {
+    setState(() {
+      _selecting = !_selecting;
+      _selected.clear();
+    });
+  }
+
+  void _toggleSelected(DirectoryContactMock contact) {
+    if (_isExcluded(contact)) {
+      _showExcludedNotice();
+      return;
+    }
+    setState(() {
+      if (!_selected.remove(contact.workerId)) {
+        _selected.add(contact.workerId);
+      }
+    });
+  }
+
+  /// 고른 여러 인맥에게 한 번에 제안 — 기존 1명 `일 보내기`와 같은 시트를
+  /// 여러 명 모드로 열어 공고를 고르거나 새 비공개 공고로 보냅니다.
+  Future<void> _openBatchProposal(List<DirectoryContactMock> selected) async {
+    final fresh = [
+      for (final c in selected)
+        ref.read(employerDirectoryProvider).byId(c.workerId) ?? c,
+    ].where((c) => !_isExcluded(c)).toList();
+    if (fresh.isEmpty) {
+      _showExcludedNotice();
+      return;
+    }
+    final sent = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _DirectProposalSheet(contacts: fresh),
+    );
+    if (!mounted) return;
+    if (sent != null && sent > 0) {
+      setState(() {
+        _selecting = false;
+        _selected.clear();
+      });
+    }
   }
 
   Color _gradeColor(DirectoryGrade grade) => switch (grade) {
@@ -115,17 +166,9 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
       if (!trades.contains(c.tradeCode)) trades.add(c.tradeCode);
     }
 
-    // 기본 정렬 A→B→C (스펙 1.8), 같은 등급 안에서는 최근 함께 일한 순
-    final sorted = [...all]
-      ..sort((a, b) {
-        final byGrade = a.grade.code.compareTo(b.grade.code);
-        if (byGrade != 0) return byGrade;
-        final ad = a.lastWorked, bd = b.lastWorked;
-        if (ad == null && bd == null) return 0;
-        if (ad == null) return 1;
-        if (bd == null) return -1;
-        return bd.compareTo(ad);
-      });
+    // 기본 정렬 — 1순위 최우선→예비→제외, 2순위 기공→준공→초공,
+    // 3순위 최근 함께 일한 순 (2026-12-19 찬우 님 확정).
+    final sorted = [...all]..sort(compareDirectoryContacts);
 
     // 공종 필터만 먼저 적용한 목록 — 분류별 인원 수를 여기서 셉니다 (검수 33)
     final byTrade = sorted
@@ -139,6 +182,14 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
     final list = byKind
         .where((c) => _gradeFilter == null || c.grade == _gradeFilter)
         .toList();
+    // 선택한 뒤 필터·분류가 바뀌어 화면에서 빠진 사람은 선택에서도 뺍니다.
+    _selected.removeWhere(
+      (id) => !all.any((c) => c.workerId == id && !_isExcluded(c)),
+    );
+    final selectedContacts = [
+      for (final c in all)
+        if (_selected.contains(c.workerId) && !_isExcluded(c)) c,
+    ];
     // 상단 저장 인원 — 필터를 걸면 **지금 보이는 인원 / 전체 저장 인원**을 같이 적어
     // 숫자가 그대로라 헷갈리지 않게 합니다 (2026-12-19 구름이 검수 7).
     final hasAnyFilter =
@@ -159,7 +210,7 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
             AppSpacing.xs,
           ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text(
                 '인맥',
@@ -167,11 +218,53 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const Spacer(),
-              Text(
-                countLabel,
-                key: const Key('contact-count-label'),
-                style: textTheme.bodySmall,
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (all.isNotEmpty)
+                      Flexible(
+                        child: TextButton.icon(
+                          key: const Key('contact-multi-select-toggle'),
+                          onPressed: _toggleSelecting,
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.gold,
+                            minimumSize: const Size(0, AppSpacing.xl),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xxs,
+                            ),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          icon: Icon(
+                            _selecting
+                                ? Icons.close_rounded
+                                : Icons.checklist_rounded,
+                            size: AppSpacing.iconSm,
+                          ),
+                          label: Text(
+                            _selecting ? '선택 취소' : '여러 명 선택',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelSmall!.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: AppSpacing.xxs),
+                    Flexible(
+                      child: Text(
+                        countLabel,
+                        key: const Key('contact-count-label'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -228,6 +321,16 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
               ),
           ],
         ),
+        // 선택 모드일 때만 보이지만 자리는 항상 두어(빈 칸일 때 SizedBox.shrink)
+        // 목록(ListView)의 스크롤 위치가 선택 모드 진입 때 초기화되지 않게 합니다.
+        _selecting
+            ? _ContactSelectionBar(
+                selectedCount: selectedContacts.length,
+                onSend: selectedContacts.isEmpty
+                    ? null
+                    : () => _openBatchProposal(selectedContacts),
+              )
+            : const SizedBox.shrink(),
         Expanded(
           child: list.isEmpty
               ? OkEmptyState(
@@ -296,6 +399,9 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                           c,
                           availability: availability,
                           eventCount: factored.length,
+                          selecting: _selecting,
+                          selected: _selected.contains(c.workerId),
+                          onToggleSelect: () => _toggleSelected(c),
                         );
                       },
                     );
@@ -324,6 +430,9 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
     DirectoryContactMock c, {
     required List<ScheduleDayMark> availability,
     required int eventCount,
+    bool selecting = false,
+    bool selected = false,
+    VoidCallback? onToggleSelect,
   }) {
     final textTheme = Theme.of(context).textTheme;
     final color = _gradeColor(c.grade);
@@ -335,7 +444,7 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
       child: InkWell(
         key: Key('contact-card-${c.workerId}'),
         borderRadius: AppRadii.borderMd,
-        onTap: () => _openDetail(c),
+        onTap: selecting ? () => onToggleSelect?.call() : () => _openDetail(c),
         child: Container(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.sm,
@@ -345,7 +454,10 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
           ),
           decoration: BoxDecoration(
             borderRadius: AppRadii.borderMd,
-            border: Border.all(color: AppColors.divider),
+            border: Border.all(
+              color: selected ? AppColors.gold : AppColors.divider,
+              width: selected ? 2 : 1,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -353,6 +465,23 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (selecting) ...[
+                    SizedBox(
+                      width: AppSpacing.xl,
+                      height: AppSpacing.xl,
+                      child: Checkbox(
+                        key: Key('contact-select-${c.workerId}'),
+                        value: selected,
+                        // 제외 인맥 — 일 보내기 대상이 아니라 선택할 수 없습니다.
+                        onChanged: _isExcluded(c)
+                            ? null
+                            : (_) => onToggleSelect?.call(),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xxs),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -804,11 +933,68 @@ class _ContactDetailSheetState extends ConsumerState<_ContactDetailSheet> {
   }
 }
 
-/// 인맥에서 바로 1건 일 제안 — 공고 선택 또는 비공개 공고 자동 생성 (스펙 1.2·1.8·2.3).
-class _DirectProposalSheet extends ConsumerStatefulWidget {
-  const _DirectProposalSheet({required this.contact});
+/// 여러 명 선택 줄 — 고른 인맥 수 + `선택한 N명에게 제안` 버튼.
+/// (지원자 관리의 여러 명 선택 줄과 같은 패턴 — 2026-12-19 찬우 님 확정)
+class _ContactSelectionBar extends StatelessWidget {
+  const _ContactSelectionBar({
+    required this.selectedCount,
+    required this.onSend,
+  });
 
-  final DirectoryContactMock contact;
+  final int selectedCount;
+  final VoidCallback? onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      key: const Key('contact-selection-bar'),
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppColors.navyElevated,
+        borderRadius: AppRadii.borderMd,
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            selectedCount == 0 ? '제안할 인맥을 고르세요' : '$selectedCount명 선택',
+            key: const Key('contact-selection-count'),
+            style: textTheme.labelMedium!.copyWith(
+              fontWeight: FontWeight.w700,
+              color: selectedCount == 0
+                  ? AppColors.textSecondary
+                  : AppColors.gold,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          ElevatedButton(
+            key: const Key('contact-batch-propose'),
+            onPressed: onSend,
+            child: Text('선택한 $selectedCount명에게 제안'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 인맥에서 바로 일 제안 — 한 명(공고 선택 또는 비공개 공고 자동 생성)과
+/// 여러 명 선택 일괄 제안이 같은 시트를 씁니다 (스펙 1.2·1.8·2.3, 2026-12-19 확정).
+class _DirectProposalSheet extends ConsumerStatefulWidget {
+  const _DirectProposalSheet({required this.contacts});
+
+  final List<DirectoryContactMock> contacts;
+
+  /// 한 명일 때는 기존 1명 `일 보내기`, 여러 명이면 일괄 제안 화면.
+  bool get isBatch => contacts.length > 1;
 
   @override
   ConsumerState<_DirectProposalSheet> createState() =>
@@ -823,7 +1009,8 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
   String _payMethod = Mocks.employerDefaultPayMethod;
   String? _error;
 
-  DirectoryContactMock get contact => widget.contact;
+  DirectoryContactMock get contact => widget.contacts.first;
+  bool get isBatch => widget.isBatch;
 
   @override
   void initState() {
@@ -832,7 +1019,12 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
     final today = DateTime(now.year, now.month, now.day);
     _start = today.add(const Duration(days: 1));
     _end = _start;
-    final manwon = Mocks.defaultDailyWageManwonByLevel[contact.techTier] ?? 25;
+    // 일괄 제안은 고른 사람들 중 기본 일당이 가장 높은 등급으로 채웁니다.
+    var manwon = 0;
+    for (final c in widget.contacts) {
+      final v = Mocks.defaultDailyWageManwonByLevel[c.techTier] ?? 25;
+      if (v > manwon) manwon = v;
+    }
     _wageController = TextEditingController(text: '${manwon * 10000}');
   }
 
@@ -875,32 +1067,48 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
   }
 
   bool _sendExisting(JobPostingMock job) {
-    final application = ref
-        .read(applicationsProvider.notifier)
-        .offerToNetwork(
-          job: job,
-          workerName: contact.nickname,
-          trade: contact.tradeCode,
-          techTier: contact.techTier,
-          phone: contact.phone,
-          gradeCode: contact.grade.code,
-          offerOrder: 1,
-        );
-    if (application == null) {
-      setState(() => _error = '이미 제안했거나 남은 자리가 없는 공고입니다.');
+    final applications = ref.read(applicationsProvider.notifier);
+    final directory = ref.read(employerDirectoryProvider.notifier);
+    final offered = <DirectoryContactMock>[];
+    final skipped = <String>[];
+    for (final c in widget.contacts) {
+      final application = applications.offerToNetwork(
+        job: job,
+        workerName: c.nickname,
+        trade: c.tradeCode,
+        techTier: c.techTier,
+        phone: c.phone,
+        gradeCode: c.grade.code,
+        offerOrder: 1,
+      );
+      if (application == null) {
+        skipped.add(c.nickname);
+        continue;
+      }
+      offered.add(c);
+      directory.recordProposal(
+        c.workerId,
+        jobTitle: '${job.siteName} · ${job.tradeName}',
+      );
+    }
+    if (offered.isEmpty) {
+      setState(
+        () => _error = isBatch
+            ? '제안할 수 있는 인맥이 없습니다 · 자리나 등급을 확인해 주세요.'
+            : '이미 제안했거나 남은 자리가 없는 공고입니다.',
+      );
       return false;
     }
-    ref
-        .read(employerDirectoryProvider.notifier)
-        .recordProposal(
-          contact.workerId,
-          jobTitle: '${job.siteName} · ${job.tradeName}',
-        );
     final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(offered.length);
     messenger.showSnackBar(
       SnackBar(
-        content: Text('${contact.nickname} 님에게 체결 제안을 보냈습니다 · 먼저 수락하면 확정됩니다'),
+        content: Text(
+          isBatch
+              ? '${offered.length}명에게 체결 제안을 보냈습니다 · 먼저 수락한 사람이 확정됩니다'
+                    '${skipped.isEmpty ? '' : ' (${skipped.length}명 제외)'}'
+              : '${contact.nickname} 님에게 체결 제안을 보냈습니다 · 먼저 수락하면 확정됩니다',
+        ),
       ),
     );
     return true;
@@ -916,6 +1124,10 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
     }
     if (_end.isBefore(_start)) {
       setState(() => _error = '종료일은 시작일보다 빠를 수 없습니다.');
+      return;
+    }
+    if (isBatch) {
+      _submitNewBatch(wage);
       return;
     }
 
@@ -1008,7 +1220,7 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
         );
 
     final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(1);
     messenger.showSnackBar(
       SnackBar(
         content: Text('비공개 공고를 만들고 ${contact.nickname} 님에게 체결 제안을 보냈습니다'),
@@ -1016,14 +1228,153 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
     );
   }
 
+  /// 여러 명 일괄 제안 — 공종별로 비공개 공고를 하나씩 만들고 고른 사람 전원에게
+  /// 체결 제안을 보냅니다 (등급 구성은 고른 사람들의 등급별 인원 그대로).
+  void _submitNewBatch(int wage) {
+    final company = ref.read(companyProfileProvider);
+    final now = DateTime.now();
+    final companyName = company.companyName.trim().isEmpty
+        ? Mocks.myProfile.companyName
+        : company.companyName.trim();
+    final region = company.region.trim().isEmpty
+        ? Mocks.myProfile.region
+        : company.region.trim();
+    final groups = <String, List<DirectoryContactMock>>{};
+    for (final c in widget.contacts) {
+      groups.putIfAbsent(c.tradeCode, () => []).add(c);
+    }
+    final applications = ref.read(applicationsProvider.notifier);
+    final directory = ref.read(employerDirectoryProvider.notifier);
+    final sites = ref.read(employerSitesProvider.notifier);
+    var sent = 0;
+    var skipped = 0;
+    var groupIndex = 0;
+    for (final entry in groups.entries) {
+      groupIndex++;
+      final trade = entry.key;
+      final group = entry.value;
+      final counts = <SkillLevel, int>{};
+      for (final c in group) {
+        final level = _levelForTier(c.techTier);
+        counts[level] = (counts[level] ?? 0) + 1;
+      }
+      final repLevel = [
+        SkillLevel.senior,
+        SkillLevel.mid,
+        SkillLevel.junior,
+      ].firstWhere((l) => (counts[l] ?? 0) > 0, orElse: () => SkillLevel.mid);
+      final siteName =
+          '${group.first.nickname}'
+          '${group.length > 1 ? ' 외 ${group.length - 1}명' : ''} · '
+          '$trade (비공개)';
+      final siteId = sites.ensureSiteFromJob(
+        siteName: siteName,
+        trade: trade,
+        startDate: _start,
+        endDate: _end,
+        senior: counts[SkillLevel.senior] ?? 0,
+        mid: counts[SkillLevel.mid] ?? 0,
+        junior: counts[SkillLevel.junior] ?? 0,
+        seniorWageWon: (counts[SkillLevel.senior] ?? 0) > 0 ? wage : 250000,
+        midWageWon: (counts[SkillLevel.mid] ?? 0) > 0 ? wage : 200000,
+        juniorWageWon: (counts[SkillLevel.junior] ?? 0) > 0 ? wage : 150000,
+      );
+      final job = JobPostingMock(
+        id: 'job-private-${now.microsecondsSinceEpoch}-$groupIndex',
+        siteName: siteName,
+        siteId: siteId,
+        tradeName: trade,
+        region: region,
+        skillLevel: repLevel,
+        headcount: group.length,
+        dailyWage: wage,
+        gradeRequirements: [
+          for (final level in [
+            SkillLevel.senior,
+            SkillLevel.mid,
+            SkillLevel.junior,
+          ])
+            if ((counts[level] ?? 0) > 0)
+              GradeRequirement(
+                skillLevel: level,
+                headcount: counts[level]!,
+                dailyWageWon: wage,
+              ),
+        ],
+        workStartDate: _start,
+        workEndDate: _end,
+        workStartTime: '08:00',
+        workEndTime: '17:00',
+        description:
+            '인맥 바로 제안(여러 명)으로 자동 생성된 비공개 공고입니다. '
+            '품수 ${_poomLabel(_poom)} · 지급 방식 $_payMethod · '
+            '${group.map((c) => '${c.nickname}(${c.techTier})').join('·')}',
+        equipmentNeeded: const [],
+        paymentMethods: [_payMethod],
+        employerName: companyName,
+        employerPhone: company.phone,
+        employer: NicknameBundleData(
+          profileId: 'emp-me',
+          nickname: companyName,
+          role: BundleRole.employer,
+          paidCompletedCount: Mocks.myEmployerBundle.paidCompletedCount,
+          unpaidCount: Mocks.myEmployerBundle.unpaidCount,
+          totalRecruitCount: Mocks.myEmployerBundle.totalRecruitCount,
+          statsMonth: Mocks.myEmployerBundle.statsMonth,
+        ),
+        isPrivate: true,
+        entryPath: JobEntryPath.network,
+        round: 1,
+      );
+      ref.read(jobBoardJobsProvider.notifier).addJob(job);
+      for (final c in group) {
+        final application = applications.offerToNetwork(
+          job: job,
+          workerName: c.nickname,
+          trade: c.tradeCode,
+          techTier: c.techTier,
+          phone: c.phone,
+          gradeCode: c.grade.code,
+          offerOrder: 1,
+        );
+        if (application == null) {
+          skipped++;
+          continue;
+        }
+        sent++;
+        directory.recordProposal(
+          c.workerId,
+          jobTitle:
+              '비공개 공고 · ${_md(_start)}–${_md(_end)} · '
+              '일당 ${MoneyFormat.won(wage)} · ${_poomLabel(_poom)}',
+        );
+      }
+    }
+    if (sent == 0) {
+      setState(() => _error = '제안을 보낼 수 없습니다. 잠시 뒤 다시 시도해 주세요.');
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop(sent);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          '비공개 공고를 만들고 $sent명에게 체결 제안을 보냈습니다'
+          '${skipped == 0 ? '' : ' ($skipped명 제외)'}',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final trades = {for (final c in widget.contacts) c.tradeCode};
     final jobs = ref
         .watch(jobBoardJobsProvider)
         .where(
           (j) =>
-              j.tradeName == contact.tradeCode &&
+              trades.contains(j.tradeName) &&
               j.status == JobPostStatus.open &&
               !j.isPrivate &&
               !j.isHidden,
@@ -1044,25 +1395,48 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '일 보내기 · ${contact.nickname}',
+              isBatch
+                  ? '여러 명에게 일 보내기 · ${widget.contacts.length}명'
+                  : '일 보내기 · ${contact.nickname}',
+              key: const Key('proposal-sheet-title'),
               style: textTheme.titleMedium!.copyWith(
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: AppSpacing.xxs),
-            Text(
-              '공종 ${contact.tradeCode} · ${contact.techTier} · '
-              '${contact.grade.label}'
-              '${contact.isTeam ? ' · 팀 ${contact.teamMixLabel}' : ''}',
-              style: textTheme.bodySmall,
-            ),
+            if (isBatch)
+              Wrap(
+                spacing: AppSpacing.xxs,
+                runSpacing: AppSpacing.xxs,
+                children: [
+                  for (final c in widget.contacts)
+                    OkChip(
+                      key: Key('proposal-sheet-member-${c.workerId}'),
+                      label:
+                          '${c.nickname} · ${c.tradeCode} ${c.techTier} · '
+                          '${c.grade.label}',
+                    ),
+                ],
+              )
+            else
+              Text(
+                '공종 ${contact.tradeCode} · ${contact.techTier} · '
+                '${contact.grade.label}'
+                '${contact.isTeam ? ' · 팀 ${contact.teamMixLabel}' : ''}',
+                style: textTheme.bodySmall,
+              ),
             const SizedBox(height: AppSpacing.sm),
 
-            Text('이 공종의 공고에서 고르기', style: textTheme.titleSmall),
+            Text(
+              isBatch ? '공고에서 고르기' : '이 공종의 공고에서 고르기',
+              style: textTheme.titleSmall,
+            ),
             const SizedBox(height: AppSpacing.xxs),
             if (jobs.isEmpty)
               Text(
-                '이 공종의 열린 공고가 없습니다. 아래에서 새 비공개 공고로 바로 보낼 수 있습니다.',
+                isBatch
+                    ? '고른 인맥 공종의 열린 공고가 없습니다. 아래에서 새 비공개 공고로 바로 보낼 수 있습니다.'
+                    : '이 공종의 열린 공고가 없습니다. 아래에서 새 비공개 공고로 바로 보낼 수 있습니다.',
                 style: textTheme.bodySmall,
               )
             else
@@ -1127,7 +1501,10 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
                   child: Text('공종', style: textTheme.bodySmall),
                 ),
                 Expanded(
-                  child: Text(contact.tradeCode, style: textTheme.titleSmall),
+                  child: Text(
+                    isBatch ? trades.join(' · ') : contact.tradeCode,
+                    style: textTheme.titleSmall,
+                  ),
                 ),
               ],
             ),
@@ -1254,9 +1631,9 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
               child: ElevatedButton(
                 key: const Key('propose-submit'),
                 onPressed: _submitNew,
-                child: const Text(
-                  '일 보내기',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                child: Text(
+                  isBatch ? '${widget.contacts.length}명에게 일 보내기' : '일 보내기',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),

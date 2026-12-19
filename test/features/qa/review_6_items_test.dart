@@ -202,7 +202,7 @@ void main() {
       await tester.tap(teamButton);
       await tester.pumpAndSettle();
       expect(find.byType(WorkerJobStatusPanel), findsOneWidget);
-      expect(find.text('팀 구인구직'), findsWidgets);
+      expect(find.text('팀 구인·구직 현황'), findsWidgets);
     },
   );
 
