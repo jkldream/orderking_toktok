@@ -552,6 +552,16 @@ void main() {
         greaterThanOrEqualTo(92),
         reason: 'FAB가 하단 카드 텍스트를 덮지 않게 여유를 둔다',
       );
+      // 목록 뷰포트 자체가 FAB 위에서 끝나 어떤 스크롤 위치에서도 가리지 않는다.
+      final listRect = tester.getRect(
+        find.byKey(const ValueKey('job-board-list')),
+      );
+      final fabRect = tester.getRect(find.byType(FloatingActionButton));
+      expect(
+        listRect.bottom,
+        lessThanOrEqualTo(fabRect.top),
+        reason: '목록 아래 FAB 자리 띠 (list ${listRect.bottom} <= fab ${fabRect.top})',
+      );
     });
   });
 }
