@@ -523,6 +523,77 @@ void main() {
       expect(find.text('거절'), findsNothing);
       expect(find.byKey(const Key('applicant-job-closed-badge')), findsOneWidget);
     });
+
+    testWidgets('근무일이 지나 자동 마감된 지난 공고도 모집 마감으로 보이고 액션 버튼이 없다', (
+      tester,
+    ) async {
+      final now = DateTime.now();
+      final past = JobPostingMock(
+        id: 'job-past-ui',
+        siteName: '지난 현장',
+        tradeName: '도배',
+        region: '경기 성남',
+        addressDetail: '경기도 성남시 분당구 정자동 55-1',
+        skillLevel: SkillLevel.junior,
+        headcount: 1,
+        dailyWage: 180000,
+        workStartDate: now.subtract(const Duration(days: 2)),
+        workEndDate: now.subtract(const Duration(days: 1)),
+        description: '',
+        equipmentNeeded: const [],
+        paymentMethods: const ['당일'],
+        employer: Mocks.myEmployerBundle,
+      );
+      final waiting = JobApplication(
+        id: 'app-past-ui',
+        jobId: past.id,
+        workerName: '이현우',
+        trade: '도배',
+        techTier: '준공',
+        phone: '010-5590-1144',
+        appliedAt: now,
+        status: ApplicationStatus.applied,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          jobBoardJobsProvider.overrideWith(
+            (ref) => JobBoardJobsNotifier(initialJobs: [past], persist: false),
+          ),
+          applicationsProvider.overrideWith(
+            (ref) => ApplicationsNotifier(
+              ref,
+              initial: [waiting],
+              persist: false,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.binding.setSurfaceSize(const Size(900, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.dark,
+            home: const ApplicantManagementPage(jobId: 'job-past-ui'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('applicant-job-closed-badge')), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('applicant-job-status-label')))
+            .data,
+        '모집 마감',
+      );
+      expect(find.text('제안'), findsNothing);
+      expect(find.text('채용'), findsNothing);
+      expect(find.text('거절'), findsNothing);
+    });
   });
 
   // ─────────────────────────────────────────────────────────────────
