@@ -110,7 +110,8 @@ class JobBoardPage extends ConsumerWidget {
         title: const Text('공고를 마감할까요?'),
         content: Text(
           '${job.siteName} · ${job.tradeName} ${job.round}차 공고를 마감합니다.\n'
-          '마감한 공고는 활성 구인 목록에서 빠지고, 지원자에게는 새 지원을 받지 않습니다.',
+          '마감한 공고는 활성 구인 목록에서 빠지고, 지원자에게는 새 지원을 받지 않습니다.\n'
+          '대기 중인 지원·제안은 만료(모집 마감)로 정리됩니다.',
         ),
         actions: [
           TextButton(

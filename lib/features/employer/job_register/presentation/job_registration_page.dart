@@ -31,6 +31,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
   final _descriptionController = TextEditingController();
   final _employerNameController = TextEditingController();
   final _employerPhoneController = TextEditingController();
+  final _equipmentController = TextEditingController();
   final _dateFormat = DateFormat('yyyy.MM.dd');
   final _wageFormat = NumberFormat('#,###');
 
@@ -76,7 +77,21 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
     _descriptionController.dispose();
     _employerNameController.dispose();
     _employerPhoneController.dispose();
+    _equipmentController.dispose();
     super.dispose();
+  }
+
+  /// 요청 장비 칩에 없는 준비물을 직접 입력해 더합니다 (2026-12-19 조민2 검수 2).
+  /// 쉼표로 여러 개를 한 번에 적으면 나눠서 넣습니다.
+  void _addCustomEquipment() {
+    final text = _equipmentController.text.trim();
+    if (text.isEmpty) return;
+    final notifier = ref.read(jobRegistrationProvider.notifier);
+    for (final part in text.split(',')) {
+      final item = part.trim();
+      if (item.isNotEmpty) notifier.addEquipment(item);
+    }
+    _equipmentController.clear();
   }
 
   Future<void> _pickMockAddress() async {
@@ -250,6 +265,20 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     // 전체 watch 금지 — 섹션별 Consumer + select 로만 부분 갱신
+
+    // 업체 프로필 비동기 로드·prefill로 구인자 이름/연락처가 바뀌면 입력칸도 맞춥니다.
+    // (콜드 스타트 직후 `+ 구인공고 추가` — 2026-12-19 다현 검수 1)
+    ref.listen(
+      jobRegistrationProvider.select((s) => (s.employerName, s.employerPhone)),
+      (_, next) {
+        if (_employerNameController.text != next.$1) {
+          _employerNameController.text = next.$1;
+        }
+        if (_employerPhoneController.text != next.$2) {
+          _employerPhoneController.text = next.$2;
+        }
+      },
+    );
 
     return Scaffold(
       body: SafeArea(
@@ -669,19 +698,88 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                             final notifier = ref.read(
                               jobRegistrationProvider.notifier,
                             );
-                            return Wrap(
-                              spacing: AppSpacing.xs,
-                              runSpacing: AppSpacing.xs,
-                              children: Mocks.registerEquipmentOptions
-                                  .map(
-                                    (e) => RegisterSelectChip(
-                                      label: e,
-                                      selected: selected.contains(e),
-                                      onSelected: (_) =>
-                                          notifier.toggleEquipment(e),
+                            // 요청 장비 칩에 없는 준비물 — 기존 공고의 준비물(실리콘건,
+                            // 도배칼 · 솔 등)을 그대로 보여 주고 고치고 뺍니다
+                            // (2026-12-19 조민2 검수 2).
+                            final custom =
+                                selected
+                                    .where(
+                                      (e) => !Mocks.registerEquipmentOptions
+                                          .contains(e),
+                                    )
+                                    .toList()
+                                  ..sort();
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Wrap(
+                                  spacing: AppSpacing.xs,
+                                  runSpacing: AppSpacing.xs,
+                                  children: Mocks.registerEquipmentOptions
+                                      .map(
+                                        (e) => RegisterSelectChip(
+                                          label: e,
+                                          selected: selected.contains(e),
+                                          onSelected: (_) =>
+                                              notifier.toggleEquipment(e),
+                                        ),
+                                      )
+                                      .toList(),
+                                ),
+                                if (custom.isNotEmpty) ...[
+                                  const SizedBox(height: AppSpacing.xs),
+                                  Text(
+                                    '기존 준비물',
+                                    style: textTheme.labelSmall!.copyWith(
+                                      color: AppColors.textTertiary,
                                     ),
-                                  )
-                                  .toList(),
+                                  ),
+                                  const SizedBox(height: AppSpacing.xxs),
+                                  Wrap(
+                                    spacing: AppSpacing.xs,
+                                    runSpacing: AppSpacing.xs,
+                                    children: [
+                                      for (final item in custom)
+                                        RegisterSelectChip(
+                                          key: Key(
+                                            'job-equipment-custom-$item',
+                                          ),
+                                          label: '$item ✕',
+                                          selected: true,
+                                          onSelected: (_) =>
+                                              notifier.removeEquipment(item),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                                const SizedBox(height: AppSpacing.xs),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        key: const Key(
+                                          'job-equipment-custom-input',
+                                        ),
+                                        controller: _equipmentController,
+                                        decoration: const InputDecoration(
+                                          labelText: '준비물 직접 입력',
+                                          hintText: '예) 실리콘건, 도배칼',
+                                        ),
+                                        onSubmitted: (_) =>
+                                            _addCustomEquipment(),
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.xs),
+                                    OutlinedButton(
+                                      key: const Key(
+                                        'job-equipment-custom-add',
+                                      ),
+                                      onPressed: _addCustomEquipment,
+                                      child: const Text('추가'),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             );
                           },
                         ),

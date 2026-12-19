@@ -634,6 +634,28 @@ abstract final class Mocks {
   /// 지급 방식 5종 (스펙 1.1.1)
   static const payMethods = ['당일', '익일', '마감 후', '주급', '월말'];
 
+  /// 공고의 지급 방식이 비어 있을 때 안전하게 쓰는 기본값 — 스펙 1.1.1 `마감 후`
+  /// (마감일 + 3일, 마감 현장이 없는 공고는 작업 종료일 + 3일 = 작업 종료 후 3일 이내).
+  /// 2026-12-19 조민2 검수 1 — 시드 공고를 수정·복사할 때 지급 방식이 비어 저장이 막혔습니다.
+  static const defaultJobPayMethod = '마감 후';
+
+  /// 공고의 상세 주소가 비어 있을 때 쓰는 지역 기본 주소 — 주소 목업(`addressOptions`)에서
+  /// 같은 지역의 전체 주소를 찾고, 없으면 `{지역} 현장`으로 둡니다(빈칸 방지).
+  static MockAddressOption? addressOptionForRegion(String region) {
+    final target = region.trim();
+    for (final option in addressOptions) {
+      if (option.region == target) return option;
+    }
+    return null;
+  }
+
+  static String defaultAddressDetailForRegion(String region) {
+    final target = region.trim();
+    final option = addressOptionForRegion(target);
+    if (option != null) return option.fullAddress;
+    return target.isEmpty ? '현장 상세 주소 확인 필요' : '$target 현장';
+  }
+
   /// 구인공고 목록
   static List<JobPostingMock> get jobPostings =>
       kUseMockData ? _jobPostings() : const <JobPostingMock>[];
@@ -646,6 +668,9 @@ abstract final class Mocks {
         siteName: '망원동 오피스텔 인테리어',
         tradeName: '목공',
         region: '서울 마포',
+        addressDetail: '서울특별시 마포구 망원동 67-8',
+        latitude: 37.5560,
+        longitude: 126.9010,
         skillLevel: SkillLevel.senior,
         headcount: 2,
         dailyWage: 280000,
@@ -653,6 +678,7 @@ abstract final class Mocks {
         workEndDate: now.add(const Duration(days: 10)),
         description: '내부 붙박이장·몰딩 시공. 우마 준비 부탁드립니다. 점심 제공.',
         equipmentNeeded: const ['우마', '전동드릴'],
+        paymentMethods: const ['마감 후'],
         employer: myEmployerBundle,
         // 급구 공고 기능은 삭제됐습니다(2026-12-18 팀장 검수 24) — 목업도 일반 공고입니다.
         isUrgent: false,
@@ -676,6 +702,9 @@ abstract final class Mocks {
         siteName: '잠실 상가 리모델링',
         tradeName: '타일',
         region: '서울 송파',
+        addressDetail: '서울특별시 송파구 잠실동 101-2',
+        latitude: 37.5133,
+        longitude: 127.1000,
         skillLevel: SkillLevel.mid,
         headcount: 3,
         dailyWage: 250000,
@@ -683,6 +712,7 @@ abstract final class Mocks {
         workEndDate: now.add(const Duration(days: 12)),
         description: '화장실·주방 타일 교체. 자재는 현장 반입 완료.',
         equipmentNeeded: const ['컷터', '수평기'],
+        paymentMethods: const ['마감 후'],
         employer: myEmployerBundle,
         viewCount: 94,
         supportCount: 1,
@@ -706,6 +736,9 @@ abstract final class Mocks {
         siteName: '분당 아파트 도배',
         tradeName: '도배',
         region: '경기 성남',
+        addressDetail: '경기도 성남시 분당구 정자동 55-1',
+        latitude: 37.3670,
+        longitude: 127.1080,
         skillLevel: SkillLevel.junior,
         headcount: 1,
         dailyWage: 180000,
@@ -713,6 +746,7 @@ abstract final class Mocks {
         workEndDate: now.add(const Duration(days: 3)),
         description: '실크벽지 교체. 초공 가능, 팀장 동행.',
         equipmentNeeded: const ['도배칼', '솔'],
+        paymentMethods: const ['당일'],
         employer: myEmployerBundle,
         viewCount: 41,
         supportCount: 2,
@@ -722,6 +756,9 @@ abstract final class Mocks {
         siteName: '청담 빌라 전기',
         tradeName: '전기',
         region: '서울 강남',
+        addressDetail: '서울특별시 강남구 역삼동 123-45',
+        latitude: 37.5006,
+        longitude: 127.0366,
         skillLevel: SkillLevel.senior,
         headcount: 1,
         dailyWage: 320000,
@@ -729,6 +766,7 @@ abstract final class Mocks {
         workEndDate: now.add(const Duration(days: 9)),
         description: '조명·콘센트 추가 배선. 자격증 사본 지참.',
         equipmentNeeded: const ['테스터', '절단기'],
+        paymentMethods: const ['익일'],
         employer: myEmployerBundle,
         viewCount: 210,
         supportCount: 3,
@@ -748,6 +786,9 @@ abstract final class Mocks {
         siteName: '송도 카페 샷시',
         tradeName: '샷시',
         region: '인천 연수',
+        addressDetail: '인천광역시 연수구 송도동 88-9',
+        latitude: 37.3820,
+        longitude: 126.6570,
         skillLevel: SkillLevel.mid,
         headcount: 2,
         dailyWage: 240000,
@@ -755,6 +796,7 @@ abstract final class Mocks {
         workEndDate: now.add(const Duration(days: 6)),
         description: '전면 창호 교체. 주차 가능.',
         equipmentNeeded: const ['실리콘건'],
+        paymentMethods: const ['마감 후'],
         employer: myEmployerBundle,
         viewCount: 67,
         supportCount: 0,
@@ -764,6 +806,9 @@ abstract final class Mocks {
         siteName: '마포 주택 도장',
         tradeName: '도장',
         region: '서울 마포',
+        addressDetail: '서울특별시 마포구 망원동 67-8',
+        latitude: 37.5560,
+        longitude: 126.9010,
         skillLevel: SkillLevel.mid,
         headcount: 2,
         dailyWage: 220000,
@@ -771,6 +816,7 @@ abstract final class Mocks {
         workEndDate: now.add(const Duration(days: 11)),
         description: '외벽·내부 수성페인트. 비계 설치됨.',
         equipmentNeeded: const ['롤러', '보호구'],
+        paymentMethods: const ['주급'],
         employer: employers[1],
         isUrgent: false,
         viewCount: 112,
@@ -786,6 +832,9 @@ abstract final class Mocks {
         siteName: '영통 상가 목공',
         tradeName: '목공',
         region: '수원 영통',
+        addressDetail: '경기도 수원시 영통구 영통동 100-1',
+        latitude: 37.2510,
+        longitude: 127.0460,
         skillLevel: SkillLevel.senior,
         headcount: 3,
         dailyWage: 280000,
@@ -793,6 +842,7 @@ abstract final class Mocks {
         workEndDate: now.add(const Duration(days: 4)),
         description: '상가 목공 팀 단위 모집. 팀장이 팀원 일정을 잡아 옵니다.',
         equipmentNeeded: const ['우마'],
+        paymentMethods: const ['마감 후'],
         employer: employers[2],
         recruitAsTeam: true,
         employerName: '영통종합인테리어',
@@ -1982,7 +2032,9 @@ abstract final class Mocks {
       workStartDate: d(startInDays),
       workEndDate: d(endInDays),
       description: description,
+      addressDetail: defaultAddressDetailForRegion(region),
       equipmentNeeded: const ['우마', '전동드릴'],
+      paymentMethods: const [defaultJobPayMethod],
       employer: employer,
       isUrgent: urgent,
       viewCount: viewCount,

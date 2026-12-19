@@ -250,6 +250,8 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     int offerOrder = 1,
   }) {
     if (seatsLeftForJob(job.id) <= 0) return null;
+    // 모집 마감된 공고에는 제안할 수 없습니다 (2026-12-19 조민2 검수 3).
+    if (job.status == JobPostStatus.closed) return null;
     // 모집하지 않는 등급의 인맥에게는 제안하지 않습니다 (등급 불일치 — 검수 3).
     if (isGradeMismatch(job, techTier)) return null;
     if (state.any(
@@ -421,6 +423,8 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     final job = _jobOf(jobId);
     if (job == null) return const <JobApplication>[];
     if (seatsLeftForJob(jobId) <= 0) return const <JobApplication>[];
+    // 모집 마감된 공고에는 제안을 보낼 수 없습니다 (2026-12-19 조민2 검수 3).
+    if (job.status == JobPostStatus.closed) return const <JobApplication>[];
 
     final ids = applicationIds.toSet();
     final now = _clock();
@@ -494,6 +498,12 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     if (application.status == ApplicationStatus.expired &&
         application.expireReason == ApplicationExpireReason.alreadyFilled) {
       return OfferAcceptOutcome.alreadyFilled;
+    }
+
+    // 업체가 모집을 마감한 공고 — 제안도 만료로 정리됐으니 확정하지 않습니다
+    // (2026-12-19 조민2 검수 3).
+    if (job.status == JobPostStatus.closed) {
+      return OfferAcceptOutcome.notOfferable;
     }
 
     // 판정은 오직 '누른 순간의 남은 자리' — 시간 조건은 없습니다.
@@ -579,6 +589,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
 
     final job = _jobOf(application.jobId);
     if (job == null) return HireOutcome.jobMissing;
+    // 업체가 모집을 마감한 공고 — 남은 지원은 만료로 정리되고 채용하지 않습니다
+    // (2026-12-19 조민2 검수 3).
+    if (job.status == JobPostStatus.closed) return HireOutcome.jobClosed;
     if (hiredCountForJob(job.id) >= job.headcount) return HireOutcome.full;
     // 모집하지 않는 등급의 지원자 — 화면이 확인 경고를 띄운 뒤
     // allowGradeMismatch로 다시 부릅니다 (2026-12-19 조민2 검수 8 팀장 확정).
@@ -786,6 +799,31 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
               )
             : a,
     ];
+  }
+
+  /// 업체가 공고 모집을 마감하면(`closeJob`) 그 공고의 **미확정 지원을 모두**
+  /// `만료 · 모집 마감`으로 정리합니다 (2026-12-19 조민2 검수 3 — 분당 아파트 도배
+  /// 이현우·오세영 사례).
+  ///
+  /// - 대상은 아직 끝나지 않은 지원(`지원`·`제안 보냄`) 전부 — 인맥 제안 포함
+  /// - 확정(`hired`)·거절(`rejected`)·이미 만료된 건은 그대로 둡니다
+  /// - 마감은 조용히 정리합니다 — 지원자에게 별도 알림을 보내지 않습니다
+  int expireOpenForJob(
+    String jobId, {
+    ApplicationExpireReason reason = ApplicationExpireReason.headcountFilled,
+  }) {
+    final ids = state
+        .where((a) => a.jobId == jobId && a.status.isOpen)
+        .map((a) => a.id)
+        .toSet();
+    if (ids.isEmpty) return 0;
+    state = [
+      for (final a in state)
+        ids.contains(a.id)
+            ? a.copyWith(status: ApplicationStatus.expired, expireReason: reason)
+            : a,
+    ];
+    return ids.length;
   }
 
   JobPostingMock? _jobOf(String jobId) {

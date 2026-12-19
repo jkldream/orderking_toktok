@@ -341,7 +341,8 @@ void main() {
       expect(snapshot!.siteName, job.siteName);
       expect(snapshot.trade, job.tradeName);
       expect(snapshot.workStartDate, job.workStartDate);
-      expect(snapshot.payMethod, '당일');
+      // 공고에 적힌 지급 방식이 그대로 스냅샷에 담긴다 (시드 공고 job-5는 마감 후 — 2026-12-19).
+      expect(snapshot.payMethod, job.paymentMethods.first);
     });
   });
 }

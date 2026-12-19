@@ -58,6 +58,21 @@ class JobPrefillData {
     final open = levels.isEmpty
         ? <SkillLevel>{job.skillLevel}
         : levels.toSet();
+    // 2026-12-19 조민2 검수 1 — 상세 주소·지급 방식이 비어 있는 공고(시드 공고·옛 공고)를
+    // 수정·복사하면 필수 항목 누락으로 저장 버튼이 바로 막혔습니다. 진입 즉시 저장할 수
+    // 있도록 비어 있으면 현장 기본 주소·기본 지급 방식(`마감 후` = 작업 종료 후 3일 이내)으로
+    // 안전하게 폴백합니다.
+    final hasAddress = job.addressDetail.trim().isNotEmpty;
+    final regionOption = hasAddress
+        ? null
+        : Mocks.addressOptionForRegion(job.region);
+    final addressDetail = hasAddress
+        ? job.addressDetail
+        : (regionOption?.fullAddress ??
+              Mocks.defaultAddressDetailForRegion(job.region));
+    final paymentMethods = job.paymentMethods.isNotEmpty
+        ? job.paymentMethods
+        : const <String>[Mocks.defaultJobPayMethod];
     return JobPrefillData(
       siteName: job.siteName,
       trade: job.tradeName,
@@ -71,14 +86,14 @@ class JobPrefillData {
       entryPath: entryPath ?? job.entryPath,
       editingJobId: editingJobId,
       region: job.region,
-      addressDetail: job.addressDetail,
-      latitude: job.latitude,
-      longitude: job.longitude,
+      addressDetail: addressDetail,
+      latitude: job.latitude ?? regionOption?.latitude,
+      longitude: job.longitude ?? regionOption?.longitude,
       workStartTime: job.workStartTime,
       workEndTime: job.workEndTime,
       description: job.description,
       equipment: job.equipmentNeeded,
-      paymentMethods: job.paymentMethods,
+      paymentMethods: paymentMethods,
       employerName: job.employerName,
       employerPhone: job.employerPhone,
       parkingAvailable: job.parkingAvailable,
@@ -444,6 +459,35 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
          ),
        );
 
+  /// 구인자 이름·연락처를 사용자가 직접 고쳤는가 — 업체 프로필의 비동기 로드가
+  /// 늦게 끝나도 직접 고친 칸은 덮어쓰지 않습니다 (2026-12-19 다현 검수 1).
+  bool _employerNameEdited = false;
+  bool _employerPhoneEdited = false;
+
+  /// prefill(인력배치 시뮬레이션·공고 수정·마감 후 재게시)로 폼을 채웠는가 —
+  /// 이때는 기존 공고·현장의 값이 우선이라 업체 프로필 기본값으로 덮지 않습니다.
+  bool _prefilled = false;
+
+  /// 업체 프로필(`companyProfileProvider`)이 비동기 로드를 마쳤을 때 구인자 기본값을
+  /// 폼에 반영합니다. 사용자가 이름/전화 칸을 직접 고치지 않았고 prefill로 채운 폼이
+  /// 아닐 때만 채웁니다 (2026-12-19 다현 검수 1 — 콜드 스타트 직후 구인공고 추가).
+  void applyCompanyProfile({
+    required String managerName,
+    required String phone,
+  }) {
+    if (_prefilled) return;
+    final nextName = !_employerNameEdited && managerName.trim().isNotEmpty
+        ? managerName.trim()
+        : state.employerName;
+    final nextPhone = !_employerPhoneEdited && phone.trim().isNotEmpty
+        ? phone.trim()
+        : state.employerPhone;
+    if (nextName == state.employerName && nextPhone == state.employerPhone) {
+      return;
+    }
+    state = state.copyWith(employerName: nextName, employerPhone: nextPhone);
+  }
+
   void setSiteName(String value) => state = state.copyWith(siteName: value);
 
   void setAddress({
@@ -463,6 +507,7 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
   /// 팔레트 시뮬레이션에서 넘어온 인원·일당·기간을 채웁니다 (단가는 이후 수정 가능).
   /// 인원이 있는 등급을 모집 등급으로 열고, 그 합을 총 모집 인원으로 둡니다.
   void applyPrefill(JobPrefillData prefill) {
+    _prefilled = true;
     final selected =
         prefill.openGrades ??
         {
@@ -614,6 +659,24 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
     state = state.copyWith(equipmentSelected: next);
   }
 
+  /// 요청 장비 칩에 없는 **준비물 직접 입력** — 기존 공고의 준비물(`실리콘건`,
+  /// `도배칼 · 솔` 등)을 그대로 채워 두고 고치고 뺄 수 있게 합니다
+  /// (2026-12-19 조민2 검수 2).
+  void addEquipment(String item) {
+    final trimmed = item.trim();
+    if (trimmed.isEmpty) return;
+    if (state.equipmentSelected.contains(trimmed)) return;
+    state = state.copyWith(
+      equipmentSelected: {...state.equipmentSelected, trimmed},
+    );
+  }
+
+  void removeEquipment(String item) {
+    if (!state.equipmentSelected.contains(item)) return;
+    final next = Set<String>.from(state.equipmentSelected)..remove(item);
+    state = state.copyWith(equipmentSelected: next);
+  }
+
   void setDescription(String value) {
     state = state.copyWith(
       description: value,
@@ -626,11 +689,15 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
     state = state.copyWith(paymentMethods: {method});
   }
 
-  void setEmployerName(String value) =>
-      state = state.copyWith(employerName: value);
+  void setEmployerName(String value) {
+    _employerNameEdited = true;
+    state = state.copyWith(employerName: value);
+  }
 
-  void setEmployerPhone(String value) =>
-      state = state.copyWith(employerPhone: value);
+  void setEmployerPhone(String value) {
+    _employerPhoneEdited = true;
+    state = state.copyWith(employerPhone: value);
+  }
 
   /// 등록 폼 → JobPostingMock (application 레이어)
   ///
@@ -717,8 +784,17 @@ final jobRegistrationProvider =
     >((ref) {
       // 구인자 정보 기본값 — 내 업체 프로필(대표자명·대표 전화)과 연동.
       final company = ref.read(companyProfileProvider);
-      return JobRegistrationNotifier(
+      final notifier = JobRegistrationNotifier(
         employerName: company.managerName,
         employerPhone: company.phone,
       );
+      // 콜드 스타트에는 업체 프로필이 데모 값으로 시작해 저장된 값으로 비동기 로드됩니다.
+      // 로드가 끝나는 즉시 폼 기본값에 반영합니다 (2026-12-19 다현 검수 1).
+      ref.listen<CompanyProfile>(companyProfileProvider, (_, next) {
+        notifier.applyCompanyProfile(
+          managerName: next.managerName,
+          phone: next.phone,
+        );
+      });
+      return notifier;
     });

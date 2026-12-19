@@ -516,6 +516,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // 2026-12-19 잔여 5건 — 03 준비물 직접 입력 줄이 생겨 구인자 정보가 아래로 내려갔다.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('job-employer-name')),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
       final name = tester.widget<TextField>(
         find.byKey(const Key('job-employer-name')),
       );

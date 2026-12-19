@@ -286,7 +286,7 @@ class _WorkerApplyConfirmSheetState extends State<_WorkerApplyConfirmSheet> {
             ),
             if (showProposal)
               row(
-                '희망 구성',
+                '모집 등급',
                 _desiredLabel,
                 key: const Key('worker-apply-desired-mix'),
               ),
@@ -378,7 +378,7 @@ class _WorkerApplyConfirmSheetState extends State<_WorkerApplyConfirmSheet> {
                       ),
                       const Spacer(),
                       Text(
-                        '희망 ${_desired[grade] ?? 0}명',
+                        '모집 ${_desired[grade] ?? 0}명',
                         style: textTheme.labelSmall,
                       ),
                     ],
@@ -388,7 +388,7 @@ class _WorkerApplyConfirmSheetState extends State<_WorkerApplyConfirmSheet> {
               Text(
                 _changed
                     ? '제안 구성 — ${_mixLabel(_proposed)}'
-                    : '희망 구성 그대로 지원합니다',
+                    : '모집 등급 그대로 지원합니다',
                 key: const Key('apply-proposal-summary'),
                 style: textTheme.bodySmall!.copyWith(
                   color: _changed ? AppColors.gold : AppColors.textSecondary,

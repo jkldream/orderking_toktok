@@ -2,17 +2,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/persistence/ok_local_codec.dart';
 import 'package:order_king/core/persistence/ok_local_store.dart';
+import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
 class JobBoardJobsNotifier extends StateNotifier<List<JobPostingMock>> {
-  JobBoardJobsNotifier({List<JobPostingMock>? initialJobs, bool persist = true})
-    : _persist = persist && initialJobs == null,
-      super(List<JobPostingMock>.from(initialJobs ?? Mocks.jobPostings)) {
+  JobBoardJobsNotifier({
+    List<JobPostingMock>? initialJobs,
+    bool persist = true,
+    this.onJobClosed,
+  }) : _persist = persist && initialJobs == null,
+       super(List<JobPostingMock>.from(initialJobs ?? Mocks.jobPostings)) {
     if (_persist) {
       addListener((_) => _saveSoon());
       _hydrate();
     }
   }
+
+  /// [`closeJob`]으로 공고를 마감했을 때 부르는 창구 — 그 공고의 미확정 지원을
+  /// 만료로 정리합니다 (2026-12-19 조민2 검수 3). provider가 이 자리에
+  /// `applicationsProvider.notifier.expireOpenForJob`을 연결합니다.
+  final void Function(String jobId)? onJobClosed;
 
   final bool _persist;
   bool _hydrated = false;
@@ -72,10 +81,15 @@ class JobBoardJobsNotifier extends StateNotifier<List<JobPostingMock>> {
 
   /// [공고 마감] — 업체가 직접 모집을 끝냅니다 (스펙 1.1 공고 수정·마감).
   /// 지원자가 생긴 뒤에는 핵심 조건을 바꿀 수 없고, 마감한 뒤 새로 게시합니다.
+  ///
+  /// 마감하면 그 공고의 **미확정 지원 전부**(지원·제안 보냄 — 인맥 제안 포함)를
+  /// `만료 · 모집 마감`으로 정리합니다 (2026-12-19 조민2 검수 3).
+  /// 마감 후 재게시(`job_edit_actions.dart`)도 이 `closeJob`을 거칩니다.
   bool closeJob(String jobId) {
     final job = byId(jobId);
     if (job == null || job.status != JobPostStatus.open) return false;
     update(job.copyWith(status: JobPostStatus.closed));
+    onJobClosed?.call(jobId);
     return true;
   }
 
@@ -99,6 +113,10 @@ class JobBoardJobsNotifier extends StateNotifier<List<JobPostingMock>> {
 }
 
 final jobBoardJobsProvider =
-    StateNotifierProvider<JobBoardJobsNotifier, List<JobPostingMock>>(
-      (ref) => JobBoardJobsNotifier(),
-    );
+    StateNotifierProvider<JobBoardJobsNotifier, List<JobPostingMock>>((ref) {
+      return JobBoardJobsNotifier(
+        onJobClosed: (jobId) => ref
+            .read(applicationsProvider.notifier)
+            .expireOpenForJob(jobId),
+      );
+    });

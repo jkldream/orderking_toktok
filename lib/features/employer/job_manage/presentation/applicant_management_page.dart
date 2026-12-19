@@ -110,6 +110,7 @@ class _ApplicantManagementPageState
       HireOutcome.gradeNotRecruited =>
         '이 공고는 ${application.techTier} 등급을 모집하지 않습니다 · 채용하지 못했습니다',
       HireOutcome.offerPending => '수락 대기 중인 제안입니다 · 워커가 수락해야 확정됩니다',
+      HireOutcome.jobClosed => '모집 마감된 공고입니다 · 채용할 수 없습니다',
       HireOutcome.notHireable => '이미 정리된 지원입니다',
       HireOutcome.jobMissing => '공고를 찾을 수 없습니다',
     };
@@ -295,6 +296,9 @@ class _ApplicantManagementPageState
         : (job.headcount - hired) < 0
         ? 0
         : job.headcount - hired;
+    // 업체가 모집을 마감한 공고 — 마감 표시를 분명히 하고 남은 지원자 액션을 막습니다
+    // (2026-12-19 조민2 검수 3). 마감 시 미확정 지원은 `만료 · 모집 마감`으로 정리됩니다.
+    final jobClosed = job != null && job.status == JobPostStatus.closed;
 
     final networkApplications =
         applications.where((a) => a.fromNetwork).toList()
@@ -356,6 +360,40 @@ class _ApplicantManagementPageState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(job.siteName, style: textTheme.titleMedium),
+                      if (jobClosed) ...[
+                        const SizedBox(height: AppSpacing.xxs),
+                        Container(
+                          key: const Key('applicant-job-closed-badge'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xs,
+                            vertical: AppSpacing.xxs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.warning.withValues(alpha: 0.14),
+                            borderRadius: AppRadii.borderSm,
+                            border: Border.all(color: AppColors.warning),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.lock_outline_rounded,
+                                size: 16,
+                                color: AppColors.warning,
+                              ),
+                              const SizedBox(width: AppSpacing.xxs),
+                              Expanded(
+                                child: Text(
+                                  '모집 마감 · 마감된 공고는 제안·채용·거절을 할 수 없습니다',
+                                  style: textTheme.labelSmall!.copyWith(
+                                    color: AppColors.warning,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.hairline),
                       Text(
                         '${job.tradeName} · ${job.recruitGradeLabel} · '
@@ -372,7 +410,7 @@ class _ApplicantManagementPageState
                       Row(
                         children: [
                           Text(
-                            '희망 구성',
+                            '모집 등급',
                             key: const Key('applicant-desired-mix-label'),
                             style: textTheme.labelSmall!.copyWith(
                               color: AppColors.gold,
@@ -435,9 +473,14 @@ class _ApplicantManagementPageState
                             ),
                           ),
                           Text(
-                            seatsLeft > 0 ? '남은 자리 $seatsLeft명' : '모집이 끝났습니다',
+                            jobClosed
+                                ? '모집 마감'
+                                : (seatsLeft > 0
+                                      ? '남은 자리 $seatsLeft명'
+                                      : '모집이 끝났습니다'),
+                            key: const Key('applicant-job-status-label'),
                             style: textTheme.labelMedium!.copyWith(
-                              color: seatsLeft > 0
+                              color: seatsLeft > 0 && !jobClosed
                                   ? AppColors.info
                                   : AppColors.warning,
                               fontWeight: FontWeight.w700,
@@ -450,7 +493,7 @@ class _ApplicantManagementPageState
                         children: [
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: seatsLeft > 0
+                              onPressed: seatsLeft > 0 && !jobClosed
                                   ? _openNetworkProposal
                                   : null,
                               icon: const Icon(Icons.people_outline, size: 18),
@@ -461,7 +504,9 @@ class _ApplicantManagementPageState
                               ),
                             ),
                           ),
-                          if (openApplications.isNotEmpty && seatsLeft > 0) ...[
+                          if (openApplications.isNotEmpty &&
+                              seatsLeft > 0 &&
+                              !jobClosed) ...[
                             const SizedBox(width: AppSpacing.xs),
                             Expanded(
                               child: TextButton.icon(
@@ -556,6 +601,7 @@ class _ApplicantManagementPageState
                                   child: _ApplicantCard(
                                     application: application,
                                     seatsLeft: seatsLeft,
+                                    actionsClosed: jobClosed,
                                     gradeSeatsLeft: ref
                                         .read(applicationsProvider.notifier)
                                         .seatsLeftForGrade(
@@ -573,20 +619,22 @@ class _ApplicantManagementPageState
                                           ),
                                     onOffer: null,
                                     // 인맥 제안은 기술자 수락(=확정) 전에는 채용 불가
-                                    onHire:
-                                        application.status ==
-                                            ApplicationStatus.offered
+                                    onHire: jobClosed
+                                        ? null
+                                        : application.status ==
+                                              ApplicationStatus.offered
                                         ? null
                                         : application.status.isOpen &&
                                               seatsLeft > 0
                                         ? () => _hire(application)
                                         : null,
-                                    onReject: application.status.isOpen
+                                    onReject: !jobClosed && application.status.isOpen
                                         ? () => _reject(application)
                                         : null,
                                     onWithdraw:
-                                        application.status ==
-                                            ApplicationStatus.offered
+                                        !jobClosed &&
+                                            application.status ==
+                                                ApplicationStatus.offered
                                         ? () => _withdrawOffer(application)
                                         : null,
                                   ),
@@ -606,6 +654,7 @@ class _ApplicantManagementPageState
                                 child: _ApplicantCard(
                                   application: application,
                                   seatsLeft: seatsLeft,
+                                  actionsClosed: jobClosed,
                                   gradeSeatsLeft: ref
                                       .read(applicationsProvider.notifier)
                                       .seatsLeftForGrade(
@@ -636,21 +685,25 @@ class _ApplicantManagementPageState
                                           name: application.workerName,
                                         ),
                                   onOffer:
-                                      application.status ==
+                                      !jobClosed &&
+                                          application.status ==
                                               ApplicationStatus.applied &&
                                           seatsLeft > 0
                                       ? () => _sendOffers([application])
                                       : null,
                                   onHire:
-                                      application.status.isOpen && seatsLeft > 0
+                                      !jobClosed &&
+                                          application.status.isOpen &&
+                                          seatsLeft > 0
                                       ? () => _hire(application)
                                       : null,
-                                  onReject: application.status.isOpen
+                                  onReject: !jobClosed && application.status.isOpen
                                       ? () => _reject(application)
                                       : null,
                                   onWithdraw:
-                                      application.status ==
-                                          ApplicationStatus.offered
+                                      !jobClosed &&
+                                          application.status ==
+                                              ApplicationStatus.offered
                                       ? () => _withdrawOffer(application)
                                       : null,
                                 ),
@@ -728,6 +781,7 @@ class _ApplicantCard extends ConsumerWidget {
     required this.application,
     required this.seatsLeft,
     this.gradeSeatsLeft,
+    this.actionsClosed = false,
     this.selectable = false,
     this.selected = false,
     this.onToggleSelect,
@@ -740,6 +794,10 @@ class _ApplicantCard extends ConsumerWidget {
 
   final JobApplication application;
   final int seatsLeft;
+
+  /// 마감된 공고 — 대기 지원자에게 제안·채용·거절·제의 회수 버튼을 내지 않습니다
+  /// (2026-12-19 조민2 검수 3).
+  final bool actionsClosed;
 
   /// 그 지원자 등급의 남은 자리 (스펙 1.2 — 등급별 정원 체크)
   final int? gradeSeatsLeft;
@@ -953,7 +1011,8 @@ class _ApplicantCard extends ConsumerWidget {
             ],
           ),
           if (application.status == ApplicationStatus.offered &&
-              !pendingNetworkOffer) ...[
+              !pendingNetworkOffer &&
+              !actionsClosed) ...[
             const SizedBox(height: AppSpacing.xxs),
             Row(
               children: [
@@ -978,7 +1037,7 @@ class _ApplicantCard extends ConsumerWidget {
               ],
             ),
           ],
-          if (pendingNetworkOffer && onWithdraw != null) ...[
+          if (pendingNetworkOffer && onWithdraw != null && !actionsClosed) ...[
             const SizedBox(height: AppSpacing.xxs),
             Align(
               alignment: Alignment.centerRight,
@@ -1028,7 +1087,10 @@ class _ApplicantCard extends ConsumerWidget {
               ),
             ),
           ],
-          if (open && !selectable && !pendingNetworkOffer) ...[
+          if (open &&
+              !selectable &&
+              !pendingNetworkOffer &&
+              !actionsClosed) ...[
             const SizedBox(height: AppSpacing.xs),
             Row(
               children: [
@@ -1082,7 +1144,7 @@ class _ApplicantCard extends ConsumerWidget {
   };
 }
 
-/// 희망 구성과 다르게 낸 **제안 등급 구성** + 메모 (스펙 1.2, v1.10.0).
+/// 모집 등급과 다르게 낸 **제안 등급 구성** + 메모 (스펙 1.2, v1.10.0).
 ///
 /// 업체는 제안 구성을 보고 [제안 구성 수락]을 누르면 그 구성이 계약 확정 구성이
 /// 됩니다. 금액 차이 표시는 두지 않습니다.
@@ -1145,7 +1207,7 @@ class _ProposalBox extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '희망 구성과 다릅니다. 수락하면 이 구성이 계약 확정 구성이 됩니다. 금액 차이 표시는 없습니다.',
+                    '모집 등급과 다릅니다. 수락하면 이 구성이 계약 확정 구성이 됩니다. 금액 차이 표시는 없습니다.',
                     style: textTheme.labelSmall!.copyWith(
                       color: AppColors.textSecondary,
                     ),
