@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>오더킹 360dp 미리보기</title>
+<style>
+  html,body{margin:0;padding:0;background:#ffffff}
+  #w{width:360px;border:0;display:block}
+</style>
+</head>
+<body>
+<iframe id="w" width="360" height="740" src=""></iframe>
+<script>
+  var q = new URLSearchParams(location.search);
+  var r = q.get('r') || '';
+  var h = q.get('h');
+  var f = document.getElementById('w');
+  if (h) f.style.height = h + 'px';
+  f.src = 'https://jkldream.github.io/orderking_toktok/?v=65668e1' + (r ? '#' + r : '');
+</script>
+</body>
+</html>
