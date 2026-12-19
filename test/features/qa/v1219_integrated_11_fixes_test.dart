@@ -701,6 +701,11 @@ void main() {
         '봉담 인테리어',
       );
       expect(
+        jobs.firstWhere((j) => j.id == 'job-1').employer.totalRecruitCount,
+        Mocks.myEmployerBundle.totalRecruitCount,
+        reason: '옛 저장값에도 누적 구인 수가 새 목업과 맞게 채워진다',
+      );
+      expect(
         jobs.firstWhere((j) => j.id == 'job-6').employer.nickname,
         isNot('봉담 인테리어'),
         reason: '다른 회사 공고는 건드리지 않는다',
