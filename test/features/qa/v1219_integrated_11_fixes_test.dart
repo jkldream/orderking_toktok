@@ -291,6 +291,11 @@ void main() {
         find.descendant(of: card, matching: find.textContaining('기공 팀원')),
         findsWidgets,
       );
+      expect(
+        find.descendant(of: card, matching: find.textContaining('기공 팀원 2명')),
+        findsOneWidget,
+        reason: '같은 등급·같은 기간 팀원은 한 묶음으로',
+      );
       // 인원 숫자 기준 라벨
       expect(
         find.descendant(

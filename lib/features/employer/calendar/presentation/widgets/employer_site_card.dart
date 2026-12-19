@@ -224,6 +224,21 @@ class EmployerSiteCard extends ConsumerWidget {
     return tier.isEmpty ? '팀원' : '$tier 팀원';
   }
 
+  /// 배치 줄 문구 — 같은 이름·같은 기간이 겹치면 `기공 팀원 2명(12/16~12/21)`처럼 묶습니다.
+  static String _placementSummary(List<ContractMock> placements) {
+    final groups = <(String, DateTime, DateTime), int>{};
+    for (final c in placements) {
+      final key = (_placementName(c), c.startDate, c.endDate);
+      groups.update(key, (v) => v + 1, ifAbsent: () => 1);
+    }
+    return groups.entries.map((e) {
+      final (name, start, end) = e.key;
+      final count = e.value > 1 ? ' ${e.value}명' : '';
+      return '$name$count(${DateFormat('M/d').format(start)}'
+          '~${DateFormat('M/d').format(end)})';
+    }).join(', ');
+  }
+
   /// 이 현장의 구인 공고 — 현장이 들고 있는 공고 id 우선, 없으면 **같은 현장 이름**의
   /// 공고를 씁니다. (채용으로 현장이 생길 때 공고와 같은 이름으로 만들어집니다)
   JobPostingMock? _linkedJob(List<JobPostingMock> jobs) {
@@ -393,9 +408,7 @@ class EmployerSiteCard extends ConsumerWidget {
                 if (placements.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xxs),
                   Text(
-                    '배치 · ${placements.map((c) => '${_placementName(c)}'
-                        '(${DateFormat('M/d').format(c.startDate)}'
-                        '~${DateFormat('M/d').format(c.endDate)})').join(', ')}',
+                    '배치 · ${_placementSummary(placements)}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.labelSmall!.copyWith(
