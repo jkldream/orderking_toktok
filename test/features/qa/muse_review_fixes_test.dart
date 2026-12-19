@@ -18,6 +18,7 @@ import 'package:order_king/features/employer/job_register/application/job_regist
 import 'package:order_king/features/employer/job_register/presentation/job_registration_page.dart';
 import 'package:order_king/features/worker/dashboard/application/worker_schedule_notifier.dart';
 import 'package:order_king/shared/models/ui_models.dart';
+import 'package:order_king/shared/widgets/job_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 구름이(Muse) 모바일 검수에서 나온 중요 버그 5건의 회귀 테스트.
@@ -411,13 +412,18 @@ void main() {
         container: container,
       );
 
+      // 한 공종뿐이라 예상 공사 금액(계획) 카드에 한 번만 보입니다
+      // (2026-12-19 조민2 검수 3 — 공종 카드와 금액 중복 제거).
       expect(
         find.textContaining('인건비 1,300,000원 · 자재비 1,500,000원'),
         findsOneWidget,
       );
-      expect(find.textContaining('총 공사 금액 2,800,000원 (2일 기준)'), findsOneWidget);
-      // 현장명 아래 시뮬레이션 카드에도 같은 금액이 보입니다 (검수 11).
-      expect(find.byKey(const Key('dispatch-simulation-total')), findsOneWidget);
+      expect(find.textContaining('총 공사 금액 2,800,000원'), findsOneWidget);
+      // 현장명 아래 예상 공사 금액 카드에도 같은 금액이 보입니다 (검수 11).
+      expect(
+        find.byKey(const Key('dispatch-simulation-total')),
+        findsOneWidget,
+      );
     });
   });
 
@@ -508,7 +514,22 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.more_horiz).first);
+      // 내 공고에는 신고 메뉴가 없습니다 — 다른 업체 공고(`마포 주택 도장`)의 ⋯로 신고합니다
+      // (2026-12-19 조민2 검수 4).
+      final otherSite = find.text('마포 주택 도장');
+      await tester.scrollUntilVisible(
+        otherSite,
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      final otherCard = find.ancestor(
+        of: otherSite,
+        matching: find.byType(JobCard),
+      );
+      await tester.tap(
+        find.descendant(of: otherCard, matching: find.byIcon(Icons.more_horiz)),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('허위 공고 신고'));
       await tester.pumpAndSettle();
@@ -525,7 +546,9 @@ void main() {
       expect(container.read(jobReportsProvider), hasLength(before));
 
       // 다시 골라 [신고 접수]를 누르면 그때 접수됩니다.
-      await tester.tap(find.byIcon(Icons.more_horiz).first);
+      await tester.tap(
+        find.descendant(of: otherCard, matching: find.byIcon(Icons.more_horiz)),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('허위 공고 신고'));
       await tester.pumpAndSettle();
@@ -674,10 +697,7 @@ void main() {
       final registration = container.read(jobRegistrationProvider.notifier);
       registration.applyPrefill(prefill);
       registration.setSiteName('등급보존현장');
-      registration.setAddress(
-        region: '서울 강남',
-        addressDetail: '서울 강남구 역삼동 1-1',
-      );
+      registration.setAddress(region: '서울 강남', addressDetail: '서울 강남구 역삼동 1-1');
       registration.selectPayment('당일');
       final job = registration.buildJobPosting()!;
 
@@ -922,9 +942,7 @@ void main() {
           .where(
             (s) =>
                 !s.endDate.isBefore(DateTime(today.year, today.month, 1)) &&
-                !s.startDate.isAfter(
-                  DateTime(today.year, today.month + 1, 0),
-                ),
+                !s.startDate.isAfter(DateTime(today.year, today.month + 1, 0)),
           )
           .toList();
 

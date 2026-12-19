@@ -133,7 +133,10 @@ void main() {
       expect(cal, findsOneWidget);
       final bars = find.descendant(of: cal, matching: find.byType(MonthBar));
       expect(bars, findsWidgets, reason: '업체 달력과 같은 막대(MonthBar)를 쓴다');
-      expect(MonthCalendarBarMetrics.barHeight, EmployerMonthCalendar.siteBarHeight);
+      expect(
+        MonthCalendarBarMetrics.barHeight,
+        EmployerMonthCalendar.siteBarHeight,
+      );
       expect(
         find.descendant(of: cal, matching: find.textContaining('봉담')),
         findsWidgets,
@@ -146,14 +149,14 @@ void main() {
       );
       await tester.pumpAndSettle();
       final after = container.read(workerScheduleProvider);
-      final next = DateTime(before.focusedMonth.year, before.focusedMonth.month + 1);
+      final next = DateTime(
+        before.focusedMonth.year,
+        before.focusedMonth.month + 1,
+      );
       expect(after.focusedMonth, next);
       expect(after.selectedDate, DateTime(next.year, next.month, 1));
       expect(find.text('이번 달 수입'), findsNothing);
-      expect(
-        find.text('${next.month}월에는 출역 기록이 없습니다.'),
-        findsOneWidget,
-      );
+      expect(find.text('${next.month}월에는 출역 기록이 없습니다.'), findsOneWidget);
     });
 
     testWidgets('팀 달력 — 오더 막대=현장명, 근무한 날 막대=팀원 이름, 월 이동 시 요약도 그 달 기준', (
@@ -206,10 +209,7 @@ void main() {
         findsOneWidget,
         reason: '다음 달 1일이 자동 선택되어 그날 현장 박스가 뜬다',
       );
-      expect(
-        find.text('1/1 현장 박스'),
-        findsOneWidget,
-      );
+      expect(find.text('1/1 현장 박스'), findsOneWidget);
 
       // 정산 요약(총 지급액)도 같은 달 기준으로 함께 바뀐다 — 다음 달 배정은 0
       final now = DateTime.now();
@@ -335,9 +335,7 @@ void main() {
   });
 
   group('C2. 현장명 입력줄 — 포커스 시 키보드·하단에 가리지 않게 스크롤', () {
-    testWidgets('360dp·키보드가 올라온 화면에서 입력창에 포커스하면 보이는 자리로 올라온다', (
-      tester,
-    ) async {
+    testWidgets('360dp·키보드가 올라온 화면에서 입력창에 포커스하면 보이는 자리로 올라온다', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 640));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       const keyboard = 260.0;
@@ -385,9 +383,7 @@ void main() {
   });
 
   group('C3. 구인 숫자 기준 통일', () {
-    testWidgets('필터를 걸면 마감 숫자도 같은 기준으로 바뀌고, 초기화는 필터+정렬을 함께 푼다', (
-      tester,
-    ) async {
+    testWidgets('필터를 걸면 마감 숫자도 같은 기준으로 바뀌고, 초기화는 필터+정렬을 함께 푼다', (tester) async {
       final container = await pumpApp(
         tester,
         mode: AppMode.order,
@@ -395,12 +391,14 @@ void main() {
       );
       await tapAt(tester, navLabel('구인'));
 
-      // 목업 7건 − 정원 충족 자동 마감(job-1 · filled) − 지난 공고(team-job-2) = 모집 중 5건,
-      // 마감으로 빠진 공고는 job-1과 team-job-2 두 건입니다.
+      // 목업 7건 − 정원 충족 자동 마감(job-1 · filled) − 지난 공고(team-job-2) = 모집 중 5건.
+      // 정원 충족(job-1)은 `체결 마감` 워터마크 목록으로, 지난 공고(team-job-2)는
+      // `마감·지난 공고`로 따로 보여 줍니다 (2026-12-19 워터마크 개편).
       expect(find.textContaining('구인공고 5건'), findsOneWidget);
-      expect(find.textContaining('마감 2건'), findsOneWidget);
+      expect(find.textContaining('체결 마감 1건'), findsOneWidget);
+      expect(find.textContaining('· 마감 1건'), findsOneWidget);
 
-      // 도배 필터 — 활성 1건(job-3), 마감은 없음(마감 2건은 목공 job-1·team-job-2)
+      // 도배 필터 — 활성 1건(job-3), 마감은 없음(마감 공고는 목공 job-1·team-job-2)
       container
           .read(jobBoardFilterProvider.notifier)
           .update(const JobBoardFilter(trade: '도배'));
@@ -410,7 +408,9 @@ void main() {
       expect(find.textContaining('마감 1건'), findsNothing);
 
       // 필터 + 시작일순 → 초기화 버튼이 무엇을 푸는지 이름에 적고, 누르면 둘 다 기본값
-      container.read(jobSortOrderProvider.notifier).select(JobSortOrder.startDate);
+      container
+          .read(jobSortOrderProvider.notifier)
+          .select(JobSortOrder.startDate);
       await tester.pumpAndSettle();
       expect(find.text('필터·정렬 초기화'), findsOneWidget);
       await tester.tap(find.text('필터·정렬 초기화'));
@@ -449,7 +449,10 @@ void main() {
       final otherCompany = container
           .read(jobBoardJobsProvider)
           .firstWhere((j) => j.id == 'job-6');
-      expect(otherCompany.employer.nickname, isNot(Mocks.myProfile.companyName));
+      expect(
+        otherCompany.employer.nickname,
+        isNot(Mocks.myProfile.companyName),
+      );
 
       // 내 구인 현황에는 내 공고만 — 다른 회사 공고(job-6)는 빠진다.
       expect(
@@ -494,9 +497,7 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         const ProviderScope(
-          child: MaterialApp(
-            home: Scaffold(body: EmployerContactsPage()),
-          ),
+          child: MaterialApp(home: Scaffold(body: EmployerContactsPage())),
         ),
       );
       await tester.pumpAndSettle();
@@ -530,9 +531,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(
-            home: Scaffold(body: WorkerContactsPage()),
-          ),
+          child: const MaterialApp(home: Scaffold(body: WorkerContactsPage())),
         ),
       );
       await tester.pumpAndSettle();
@@ -543,13 +542,19 @@ void main() {
 
       await tester.tap(find.byKey(const Key('worker-contact-trade-dropdown')));
       await tester.pumpAndSettle();
-      expect(find.byKey(Key('worker-contact-trade-${trades.first}')), findsOneWidget);
+      expect(
+        find.byKey(Key('worker-contact-trade-${trades.first}')),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(Key('worker-contact-trade-${trades.first}')));
       await tester.pumpAndSettle();
 
       final filtered = visible.where((c) => c.tradeCode == trades.first).length;
       expect(find.text('전체 $filtered'), findsOneWidget);
-      expect(find.text('표시 $filtered명 / 저장 ${visible.length}명'), findsOneWidget);
+      expect(
+        find.text('표시 $filtered명 / 저장 ${visible.length}명'),
+        findsOneWidget,
+      );
     });
   });
 
@@ -626,7 +631,7 @@ void main() {
       final calTabs = find.byKey(const Key('team-calendar-tabs'));
       expect(calTabs, findsOneWidget);
       expect(tester.widget(calTabs), isA<ContactBookmarkTabs>());
-      for (final label in ['오더', '근무한 날', '근무한 날 + 배치 예정']) {
+      for (final label in ['현장 일정', '출역한 날', '출역 + 배치 예정']) {
         expect(
           find.descendant(of: calTabs, matching: find.text(label)),
           findsOneWidget,

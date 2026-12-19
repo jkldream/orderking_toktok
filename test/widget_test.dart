@@ -6,6 +6,7 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/features/employer/calendar/presentation/widgets/employer_month_calendar.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/money_format.dart';
+import 'package:order_king/features/worker/team/application/team_role_provider.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
 import 'package:order_king/shared/widgets/app_header.dart';
@@ -32,9 +33,9 @@ void main() {
   }
 
   Finder navLabel(String label) => find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text(label),
-      );
+    of: find.byType(NavigationBar),
+    matching: find.text(label),
+  );
 
   Future<void> switchMode(WidgetTester tester, String label) async {
     await tester.tap(
@@ -240,7 +241,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('팀 정산: 팀장 확인 → 팀원 확인 대기 → 확인 완료', (tester) async {
+  testWidgets('팀 정산: 팀장 확인 → 팀원 확인 대기 → (팀원 화면에서) 확인 완료', (tester) async {
     await pumpApp(tester);
     await switchMode(tester, '워커');
 
@@ -253,8 +254,24 @@ void main() {
     await tapVisible(tester, find.text('전체 정산 확인'));
     expect(find.text('팀원 확인 대기'), findsWidgets);
 
-    await tapVisible(tester, find.text('팀원 확인').first);
-    expect(find.text('확인 완료'), findsWidgets);
+    // 팀장 화면에는 `팀원 확인` 버튼이 없고 진행 상태 배지만 보입니다
+    // (2026-12-19 다현 검수 4 — 팀장이 팀원 확인을 대신 누를 수 있던 문제).
+    expect(find.text('팀원 확인'), findsNothing);
+    expect(
+      find.byKey(const Key('team-member-confirm-badge-m1')),
+      findsOneWidget,
+    );
+
+    // 팀원 화면으로 바꿔 내 정산의 [팀원 확인] 버튼으로 확인합니다.
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NavigationBar)),
+    );
+    container.read(cachedTeamLeaderIdProvider.notifier).becomeMember('한빛소장');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('team-member-self-confirm')), findsOneWidget);
+    await tapVisible(tester, find.byKey(const Key('team-member-self-confirm')));
+    expect(find.textContaining('확인 완료'), findsWidgets);
+    expect(find.byKey(const Key('team-member-self-confirm')), findsNothing);
   });
 
   testWidgets('My > 설정에서 화면 색을 바꾸면 앱 전체 색이 바뀐다', (tester) async {
@@ -345,7 +362,10 @@ void main() {
     expect(find.text('내보냄'), findsOneWidget);
     // 정산 탭으로 돌아오면 합계에서 빠져 있다 — 첫 팀원(김성호) 금액만큼 줄어듭니다.
     await tapVisible(tester, find.byKey(const Key('team-tab-settlement')));
-    expect(find.text(MoneyFormat.won(teamMonthTotal(withoutFirst: true))), findsWidgets);
+    expect(
+      find.text(MoneyFormat.won(teamMonthTotal(withoutFirst: true))),
+      findsWidgets,
+    );
     expect(find.text(MoneyFormat.won(teamMonthTotal())), findsNothing);
   });
 

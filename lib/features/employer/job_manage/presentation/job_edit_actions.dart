@@ -5,6 +5,20 @@ import 'package:order_king/features/common/job_board/application/job_board_jobs_
 import 'package:order_king/features/employer/job_register/application/job_registration_notifier.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
+/// **공고 복제** — 구인 `⋯ > 공고 복제` (2026-12-19 v1 기능).
+///
+/// 기존 공고의 조건을 그대로 불러와 날짜만 바꿔 새 공고로 다시 올립니다.
+/// (원 공고는 그대로 두고 새 공고가 하나 더 생깁니다)
+Future<void> openJobDuplicate(
+  BuildContext context,
+  WidgetRef ref,
+  JobPostingMock job,
+) async {
+  ref.read(jobRegistrationPrefillProvider.notifier).state =
+      JobPrefillData.fromJob(job);
+  await context.push('/jobs/register');
+}
+
 /// **공고 수정 · 마감 후 재게시** (스펙 1.1, 2026-12-19 팀장 확정).
 ///
 /// 내 업체가 올린 **모집 중** 공고의 `⋯ > 공고 수정`에서 부릅니다.

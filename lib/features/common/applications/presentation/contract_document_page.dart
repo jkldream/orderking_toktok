@@ -9,6 +9,8 @@ import 'package:order_king/features/common/applications/application/applications
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
+import 'package:order_king/shared/providers/mode_provider.dart';
+import 'package:order_king/core/constants/app_mode.dart';
 
 /// **계약 확정 문서 한 장** — 일당 / 도급(총 품수) / 도급(총 금액) /
 /// 현장 방문 견적 확정 (스펙 1.2, v1.10.0).
@@ -110,6 +112,12 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
   /// 거르고, 스냅샷 → 공고 → 내 회사명 순으로 실제 업체명을 찾습니다.
   /// (2026-12-19 조민2 검수 2 — `당사자 | 업체 분당 정자 오피스`)
   String _employerNameOf(ContractMock c) {
+    // 업체 모드에서는 내가 곧 계약의 업체 당사자입니다 — 내 현장에 붙은 계약(완료·입금대기
+    // 탭의 기존 목업 포함)에 다른 업체명이 뜨던 문제 (2026-12-19 조민2 참고 2).
+    if (ref.read(modeProvider) != AppMode.worker) {
+      final myCompany = ref.read(companyProfileProvider).companyName.trim();
+      if (myCompany.isNotEmpty) return myCompany;
+    }
     final stored = c.employerName.trim();
     final siteName = _siteNameOf(c);
     if (stored.isNotEmpty && stored != siteName) return stored;
@@ -265,7 +273,13 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
     }
 
     _fillFrom(contract);
-    final locked = contract.isDocumentLocked;
+    final docLocked = contract.isDocumentLocked;
+    // 정산까지 끝난 계약은 계약 문서도 최종 확정으로 봅니다 — `완료` 탭에서 연
+    // 계약 문서가 `확정 대기 / 아직 확인하지 않았습니다`로 보여 상태가 엇갈리던
+    // 문제 (2026-12-19 조민2 검수 5).
+    final settledDone =
+        contract.settlementOn(DateTime.now()) == ContractSettlement.done;
+    final locked = docLocked || settledDone;
     final method = contract.effectiveMethod;
     final mix = _compositionOf(contract);
     final siteName = _siteNameOf(contract);
@@ -372,7 +386,9 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
                     borderRadius: AppRadii.borderPill,
                   ),
                   child: Text(
-                    locked ? '최종 확정 · 잠금' : '확정 대기',
+                    locked
+                        ? (docLocked ? '최종 확정 · 잠금' : '정산 완료 · 최종 확정')
+                        : '확정 대기',
                     style: textTheme.labelSmall!.copyWith(
                       color: locked ? AppColors.success : AppColors.gold,
                       fontWeight: FontWeight.w800,
@@ -419,7 +435,7 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
                             label: Text(
                               '${c.contractRound}차'
                               '${c.id == contract.id ? ' · 지금 문서' : ''}'
-                              '${c.isDocumentLocked ? ' · 잠금' : ' · 확정 대기'}',
+                              '${c.isDocumentLocked ? ' · 잠금' : (c.settlementOn(DateTime.now()) == ContractSettlement.done ? ' · 정산 완료' : ' · 확정 대기')}',
                             ),
                             selected: c.id == contract.id,
                             visualDensity: VisualDensity.compact,
@@ -701,6 +717,9 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
                     context,
                     label: '업체 확인',
                     at: contract.employerConfirmedAt,
+                    noneLabel: settledDone
+                        ? '정산 완료 — 입금 확인까지 마쳐 문서도 확정되었습니다'
+                        : null,
                     buttonKey: const Key('contract-doc-employer-confirm'),
                     buttonLabel: '업체 확인',
                     enabled: !locked && contract.employerConfirmedAt == null,
@@ -711,6 +730,9 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
                     context,
                     label: '워커 확인',
                     at: contract.workerConfirmedAt,
+                    noneLabel: settledDone
+                        ? '정산 완료 — 입금 확인까지 마쳐 문서도 확정되었습니다'
+                        : null,
                     buttonKey: const Key('contract-doc-worker-confirm'),
                     buttonLabel: '워커 확인',
                     enabled: !locked && contract.workerConfirmedAt == null,
@@ -829,6 +851,7 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
     BuildContext context, {
     required String label,
     required DateTime? at,
+    String? noneLabel,
     required Key buttonKey,
     required String buttonLabel,
     required bool enabled,
@@ -845,7 +868,7 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
               const SizedBox(height: AppSpacing.hairline),
               Text(
                 at == null
-                    ? '아직 확인하지 않았습니다'
+                    ? (noneLabel ?? '아직 확인하지 않았습니다')
                     : '확인 시각 · ${ContractDocumentPage._stamp(at)}',
                 key: Key('confirm-time-$buttonKey'),
                 style: textTheme.bodySmall!.copyWith(

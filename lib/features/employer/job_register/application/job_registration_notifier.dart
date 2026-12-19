@@ -55,9 +55,7 @@ class JobPrefillData {
               .where((r) => r.headcount > 0)
               .map((r) => r.skillLevel)
               .toList();
-    final open = levels.isEmpty
-        ? <SkillLevel>{job.skillLevel}
-        : levels.toSet();
+    final open = levels.isEmpty ? <SkillLevel>{job.skillLevel} : levels.toSet();
     // 2026-12-19 조민2 검수 1 — 상세 주소·지급 방식이 비어 있는 공고(시드 공고·옛 공고)를
     // 수정·복사하면 필수 항목 누락으로 저장 버튼이 바로 막혔습니다. 진입 즉시 저장할 수
     // 있도록 비어 있으면 현장 기본 주소·기본 지급 방식(`마감 후` = 작업 종료 후 3일 이내)으로
@@ -198,6 +196,7 @@ class JobRegistrationState {
     this.latitude,
     this.longitude,
     this.siteId = '',
+    this.savedSiteMode = false,
     this.entryPath = JobEntryPath.board,
     this.editingJobId = '',
   });
@@ -241,6 +240,10 @@ class JobRegistrationState {
 
   /// 현장 id — 팔레트에서 넘어오면 그 현장의 공고가 됩니다.
   final String siteId;
+
+  /// 01 현장 선택 방식 — `false` = 새 현장 입력, `true` = 기존 현장 불러오기
+  /// (2026-12-19 찬우 님 확정: 드롭다운 혼재 대신 두 버튼으로 분리).
+  final bool savedSiteMode;
 
   /// 공고 입구 — 게시판에서 쓰면 `BOARD`(무조건 공개), 인력배치에서 넘어오면
   /// `SCHEDULE` (스펙 0.4·1.1, v1.9.0). 어느 쪽이든 공개 공고입니다.
@@ -350,7 +353,8 @@ class JobRegistrationState {
     if (region.isEmpty) missing.add('현장 위치');
     // 상세 주소 — 구인공고에는 구/동까지만 보이고, 체결자에게만 전체 주소가 공개됩니다.
     // 비어 있으면 어느 현장인지 알 수 없어 등록하지 않습니다 (검수 1).
-    if (addressDetail.trim().isEmpty) missing.add('상세 주소');
+    // 입력칸 라벨(`기본 주소`)과 같은 이름으로 안내합니다 (2026-12-19 조민2 검수 2).
+    if (addressDetail.trim().isEmpty) missing.add('기본 주소');
     if (totalHeadcount <= 0) missing.add('모집 인원');
     if (selectedSlots.isEmpty) missing.add('모집 등급');
     for (final slot in selectedSlots) {
@@ -414,14 +418,16 @@ class JobRegistrationState {
     double? latitude,
     double? longitude,
     String? siteId,
+    bool? savedSiteMode,
     JobEntryPath? entryPath,
     String? editingJobId,
     bool clearTrade = false,
+    bool clearAddress = false,
   }) {
     return JobRegistrationState(
       siteName: siteName ?? this.siteName,
-      region: region ?? this.region,
-      addressDetail: addressDetail ?? this.addressDetail,
+      region: clearAddress ? '' : (region ?? this.region),
+      addressDetail: clearAddress ? '' : (addressDetail ?? this.addressDetail),
       tradeName: clearTrade ? null : (tradeName ?? this.tradeName),
       offerDailyWage: offerDailyWage ?? this.offerDailyWage,
       recruitAsTeam: recruitAsTeam ?? this.recruitAsTeam,
@@ -439,9 +445,10 @@ class JobRegistrationState {
       employerPhone: employerPhone ?? this.employerPhone,
       parkingAvailable: parkingAvailable ?? this.parkingAvailable,
       mealProvided: mealProvided ?? this.mealProvided,
-      latitude: latitude ?? this.latitude,
-      longitude: longitude ?? this.longitude,
+      latitude: clearAddress ? null : (latitude ?? this.latitude),
+      longitude: clearAddress ? null : (longitude ?? this.longitude),
       siteId: siteId ?? this.siteId,
+      savedSiteMode: savedSiteMode ?? this.savedSiteMode,
       entryPath: entryPath ?? this.entryPath,
       editingJobId: editingJobId ?? this.editingJobId,
     );
@@ -449,15 +456,13 @@ class JobRegistrationState {
 }
 
 class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
-  JobRegistrationNotifier({
-    String employerName = '',
-    String employerPhone = '',
-  }) : super(
-         JobRegistrationState.initial(
-           employerName: employerName,
-           employerPhone: employerPhone,
-         ),
-       );
+  JobRegistrationNotifier({String employerName = '', String employerPhone = ''})
+    : super(
+        JobRegistrationState.initial(
+          employerName: employerName,
+          employerPhone: employerPhone,
+        ),
+      );
 
   /// 구인자 이름·연락처를 사용자가 직접 고쳤는가 — 업체 프로필의 비동기 로드가
   /// 늦게 끝나도 직접 고친 칸은 덮어쓰지 않습니다 (2026-12-19 다현 검수 1).
@@ -518,6 +523,13 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
     state = state.copyWith(
       siteName: prefill.siteName,
       siteId: prefill.siteId,
+      // 인력배치·공고 수정처럼 현장 주소까지 들고 들어오면 `기존 현장 불러오기`로
+      // 엽니다. 주소 없이 siteId만 넘어온 예전 경로는 `새 현장 입력`으로 두어
+      // 주소를 직접 고를 수 있게 합니다.
+      savedSiteMode:
+          prefill.siteId.isNotEmpty &&
+          (prefill.addressDetail.trim().isNotEmpty ||
+              prefill.region.trim().isNotEmpty),
       entryPath: prefill.entryPath,
       tradeName: prefill.trade,
       region: prefill.region.isEmpty ? state.region : prefill.region,
@@ -583,10 +595,7 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
     final nextEquipment = drop.isEmpty
         ? null
         : state.equipmentSelected.where((e) => !drop.contains(e)).toSet();
-    state = state.copyWith(
-      tradeName: trade,
-      equipmentSelected: nextEquipment,
-    );
+    state = state.copyWith(tradeName: trade, equipmentSelected: nextEquipment);
   }
 
   /// 현장 목록에서 고른 현장 — 이름·위치·기간을 그 현장 값으로 채웁니다.
@@ -601,6 +610,7 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
   }) {
     state = state.copyWith(
       siteId: siteId,
+      savedSiteMode: true,
       siteName: siteName,
       region: region,
       addressDetail: addressDetail,
@@ -609,8 +619,19 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
     );
   }
 
-  /// 새 현장으로 돌리기 — 현장 연결만 끊고 입력한 현장명은 그대로 둡니다.
-  void useNewSite() => state = state.copyWith(siteId: '', addressDetail: '');
+  /// `[새 현장 입력]`으로 전환 — 현장 연결을 끊고 현장 주소도 비웁니다.
+  /// (이름은 남겨 두어 사용자가 이어서 새 현장 이름을 적을 수 있습니다)
+  void useNewSite() => state = state.copyWith(
+    siteId: '',
+    savedSiteMode: false,
+    clearAddress: true,
+  );
+
+  /// `[기존 현장 불러오기]`로 전환 — 목록에서 현장을 고르기 전까지는 지금 값을 둡니다.
+  void switchToSavedSiteMode() {
+    if (state.savedSiteMode) return;
+    state = state.copyWith(savedSiteMode: true);
+  }
 
   void setRecruitAsTeam(bool value) =>
       state = state.copyWith(recruitAsTeam: value);
@@ -638,10 +659,7 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
     // 일당은 만원 단위 0~1,000만원 밖이면 받지 않습니다.
     final safe = manwon.clamp(0, JobRegistrationState.maxDailyWageManwon);
     state = state.copyWith(
-      gradeSlots: _updateSlot(
-        level,
-        (s) => s.copyWith(dailyWageManwon: safe),
-      ),
+      gradeSlots: _updateSlot(level, (s) => s.copyWith(dailyWageManwon: safe)),
     );
   }
 

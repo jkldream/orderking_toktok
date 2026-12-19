@@ -24,6 +24,7 @@ import 'package:order_king/features/my/presentation/safety_docs_page.dart';
 import 'package:order_king/features/my/presentation/terms_page.dart';
 import 'package:order_king/features/settings/presentation/settings_page.dart';
 import 'package:order_king/shared/models/ui_models.dart';
+import 'package:order_king/shared/widgets/job_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -86,14 +87,17 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           employerSitesProvider.overrideWith(
-            (ref) => EmployerSitesNotifier(
-              initialSites: const <EmployerSiteMock>[],
-            ),
+            (ref) =>
+                EmployerSitesNotifier(initialSites: const <EmployerSiteMock>[]),
           ),
         ],
       );
       addTearDown(container.dispose);
-      await pumpPage(tester, const EmployerCalendarPage(), container: container);
+      await pumpPage(
+        tester,
+        const EmployerCalendarPage(),
+        container: container,
+      );
 
       await tester.tap(find.text('추가'));
       await tester.pumpAndSettle();
@@ -104,8 +108,7 @@ void main() {
     });
 
     testWidgets('긴 현장명도 360폭에서 넘치지 않고 카드에서 두 줄까지 보인다', (tester) async {
-      final longName =
-          '가나다라마바사아자차카타파하고등학교신축공사목공인테리어현장이름이매우매우길어지는경우의현장명';
+      final longName = '가나다라마바사아자차카타파하고등학교신축공사목공인테리어현장이름이매우매우길어지는경우의현장명';
       final today = DateTime.now();
       final site = EmployerSiteMock(
         id: 's-long',
@@ -185,7 +188,11 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      await pumpPage(tester, const EmployerCalendarPage(), container: container);
+      await pumpPage(
+        tester,
+        const EmployerCalendarPage(),
+        container: container,
+      );
 
       await tester.enterText(find.byType(TextField).first, '중복 현장');
       await tester.tap(find.text('추가'));
@@ -220,9 +227,8 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           employerSitesProvider.overrideWith(
-            (ref) => EmployerSitesNotifier(
-              initialSites: const <EmployerSiteMock>[],
-            ),
+            (ref) =>
+                EmployerSitesNotifier(initialSites: const <EmployerSiteMock>[]),
           ),
         ],
       );
@@ -299,10 +305,7 @@ void main() {
 
       notifier.paintDayRemove(DateTime(2026, 12, 15));
       notifier.paintDayRemove(DateTime(2026, 12, 20)); // 없는 날은 무시
-      expect(
-        notifier.state.processSession!.drafts['목공']!.dayKeys,
-        {20261216},
-      );
+      expect(notifier.state.processSession!.drafts['목공']!.dayKeys, {20261216});
     });
   });
 
@@ -375,10 +378,7 @@ void main() {
 
       await tester.enterText(wageField, '1001');
       await tester.pumpAndSettle();
-      expect(
-        find.text('일당은 1만원 ~ 1,000만원까지 입력할 수 있습니다.'),
-        findsOneWidget,
-      );
+      expect(find.text('일당은 1만원 ~ 1,000만원까지 입력할 수 있습니다.'), findsOneWidget);
 
       var saved = container
           .read(employerSitesProvider)
@@ -583,10 +583,13 @@ void main() {
       );
       final cellW = weekBox.width / 7;
       final barBox = tester.getRect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Positioned && w.height == EmployerMonthCalendar.siteBarHeight,
-        ).first,
+        find
+            .byWidgetPredicate(
+              (w) =>
+                  w is Positioned &&
+                  w.height == EmployerMonthCalendar.siteBarHeight,
+            )
+            .first,
       );
       expect(barBox.left, greaterThan(weekBox.left + cellW * 1.5));
       expect(barBox.left, lessThan(weekBox.left + cellW * 2.5));
@@ -694,9 +697,9 @@ void main() {
       );
 
       expect(find.byKey(const Key('register-missing-list')), findsOneWidget);
-      final missingText = allTexts(tester).firstWhere(
-        (t) => t.contains('필수 항목을 채워 주세요'),
-      );
+      final missingText = allTexts(
+        tester,
+      ).firstWhere((t) => t.contains('필수 항목을 채워 주세요'));
       expect(missingText, contains('현장명'));
       expect(missingText, contains('공종'));
       expect(missingText, contains('현장 위치'));
@@ -777,7 +780,9 @@ void main() {
         size: const Size(900, 1500),
       );
 
-      final ace = Mocks.directory.firstWhere((c) => c.grade == DirectoryGrade.ace);
+      final ace = Mocks.directory.firstWhere(
+        (c) => c.grade == DirectoryGrade.ace,
+      );
       final normal = Mocks.directory.firstWhere(
         (c) => c.grade == DirectoryGrade.normal,
       );
@@ -785,13 +790,19 @@ void main() {
       // 등급 C → 다시 누르면 해제되어 A 카드가 돌아온다.
       await tester.tap(find.byKey(const Key('contact-filter-C')));
       await tester.pumpAndSettle();
-      expect(find.byKey(Key('contact-card-${normal.workerId}')), findsOneWidget);
+      expect(
+        find.byKey(Key('contact-card-${normal.workerId}')),
+        findsOneWidget,
+      );
       expect(find.byKey(Key('contact-card-${ace.workerId}')), findsNothing);
 
       await tester.tap(find.byKey(const Key('contact-filter-C')));
       await tester.pumpAndSettle();
       expect(find.byKey(Key('contact-card-${ace.workerId}')), findsOneWidget);
-      expect(find.byKey(Key('contact-card-${normal.workerId}')), findsOneWidget);
+      expect(
+        find.byKey(Key('contact-card-${normal.workerId}')),
+        findsOneWidget,
+      );
 
       // 공종 드롭다운 → 고르면 그 공종만, `전체 공종`을 고르면 다시 전부 보인다.
       final trade = Mocks.directory.first.tradeCode;
@@ -800,18 +811,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key('contact-trade-$trade')));
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(Key('contact-card-${other.workerId}')),
-        findsNothing,
-      );
+      expect(find.byKey(Key('contact-card-${other.workerId}')), findsNothing);
       await tester.tap(find.byKey(const Key('contact-trade-dropdown')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('contact-trade-all')));
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(Key('contact-card-${other.workerId}')),
-        findsOneWidget,
-      );
+      expect(find.byKey(Key('contact-card-${other.workerId}')), findsOneWidget);
     });
   });
 
@@ -828,7 +833,21 @@ void main() {
       );
 
       final before = container.read(jobReportsProvider).length;
-      await tester.tap(find.byIcon(Icons.more_horiz).first);
+      // 내 공고에는 신고 메뉴가 없습니다 — 다른 업체 공고(`마포 주택 도장`)의 ⋯로 신고합니다.
+      final otherSite = find.text('마포 주택 도장');
+      await tester.scrollUntilVisible(
+        otherSite,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      final otherCard = find.ancestor(
+        of: otherSite,
+        matching: find.byType(JobCard),
+      );
+      await tester.tap(
+        find.descendant(of: otherCard, matching: find.byIcon(Icons.more_horiz)),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('허위 공고 신고'));
       await tester.pumpAndSettle();
@@ -893,7 +912,10 @@ void main() {
       // 상세 시트에서도 꺼져 있다.
       await tester.tap(find.byKey(Key('contact-card-${normal.workerId}')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('contact-detail-excluded-note')), findsOneWidget);
+      expect(
+        find.byKey(const Key('contact-detail-excluded-note')),
+        findsOneWidget,
+      );
       final detailButton = tester.widget<ElevatedButton>(
         find.byKey(const Key('contact-detail-propose')),
       );

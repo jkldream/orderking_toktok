@@ -6,6 +6,8 @@ import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/core/utils/self_identity.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/features/employer/job_register/application/job_registration_notifier.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
@@ -77,7 +79,9 @@ class _TeamDispatchPageState extends ConsumerState<TeamDispatchPage> {
     final today = _dayOnly(DateTime.now());
     final start = _dayOnly(contract.startDate);
     final end = _dayOnly(contract.endDate);
-    _selectedDay = (today.isBefore(start) || today.isAfter(end)) ? start : today;
+    _selectedDay = (today.isBefore(start) || today.isAfter(end))
+        ? start
+        : today;
   }
 
   int _mercenaryCountOn(DateTime day) {
@@ -133,16 +137,15 @@ class _TeamDispatchPageState extends ConsumerState<TeamDispatchPage> {
     final plans = <MercenaryPlan>[];
     for (var i = 0; i < _mercenaryDays.length; i++) {
       if (_mercenaryDays[i].isEmpty) continue;
-      plans.add(MercenaryPlan(name: '용병 ${i + 1}', days: {..._mercenaryDays[i]}));
+      plans.add(
+        MercenaryPlan(name: '용병 ${i + 1}', days: {..._mercenaryDays[i]}),
+      );
     }
     return plans;
   }
 
   /// 그날의 배치 등급 구성 — `{'기공': 2, '준공': 1, '용병': 1}`
-  Map<String, int> _mixOn(
-    DateTime day,
-    Map<String, TeamMember> memberById,
-  ) {
+  Map<String, int> _mixOn(DateTime day, Map<String, TeamMember> memberById) {
     final mix = <String, int>{'기공': 0, '준공': 0, '초공': 0};
     for (final entry in _days.entries) {
       if (!entry.value.contains(day)) continue;
@@ -173,11 +176,7 @@ class _TeamDispatchPageState extends ConsumerState<TeamDispatchPage> {
   }
 
   /// 그 팀원이 그날 **다른 현장**에 배치돼 있는가 — 겹침(인지용, 막지 않음)
-  List<String> _overlapsFor(
-    String memberId,
-    DateTime day,
-    String siteName,
-  ) {
+  List<String> _overlapsFor(String memberId, DateTime day, String siteName) {
     final calendar = ref.read(teamCalendarProvider);
     return calendar.confirmedAssignments
         .where(
@@ -206,9 +205,9 @@ class _TeamDispatchPageState extends ConsumerState<TeamDispatchPage> {
           confirm: confirm,
         );
     if (result == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('배치할 팀원을 먼저 골라 주세요.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('배치할 팀원을 먼저 골라 주세요.')));
       return;
     }
     if (confirm) {
@@ -234,12 +233,28 @@ class _TeamDispatchPageState extends ConsumerState<TeamDispatchPage> {
   void _openJobRegistration(TeamContract contract) {
     final mix = contract.gradeHeadcounts;
     int of(String grade) => mix[grade] ?? 0;
+    // 현장에 저장된 주소가 있으면 함께 넘겨 공고 작성 화면에서 주소를 다시 고르지
+    // 않게 합니다 (2026-12-19 조민2 검수 2 — 현장 주소 자동 전달).
+    final siteAddress = ref
+        .read(employerSitesProvider)
+        .siteById(contract.siteId)
+        ?.address
+        .trim();
+    final addressOption = siteAddress == null || siteAddress.isEmpty
+        ? null
+        : Mocks.addressOptionForAddress(siteAddress);
     ref.read(jobRegistrationPrefillProvider.notifier).state = JobPrefillData(
       siteId: contract.siteId,
       siteName: contract.siteName,
       trade: contract.trade,
       startDate: contract.startDate,
       endDate: contract.endDate,
+      region: siteAddress == null || siteAddress.isEmpty
+          ? ''
+          : Mocks.regionForSiteAddress(siteAddress),
+      addressDetail: siteAddress ?? '',
+      latitude: addressOption?.latitude,
+      longitude: addressOption?.longitude,
       senior: of('기공'),
       mid: of('준공'),
       junior: of('초공'),
@@ -290,8 +305,9 @@ class _TeamDispatchPageState extends ConsumerState<TeamDispatchPage> {
         : <String, int>{
             for (final id in _days.keys)
               (memberById[id]?.techTier.trim().isNotEmpty ?? false)
-                  ? memberById[id]!.techTier.trim()
-                  : '기공': _days[id]?.length ?? 0,
+                      ? memberById[id]!.techTier.trim()
+                      : '기공':
+                  _days[id]?.length ?? 0,
           };
     final dayMix = _mixOn(_selectedDay, memberById);
     final differs = _mixDiffers(dayMix, contractMix);
@@ -303,11 +319,7 @@ class _TeamDispatchPageState extends ConsumerState<TeamDispatchPage> {
     final overlapLines = <String>[];
     for (final entry in _days.entries) {
       for (final day in entry.value.toList()..sort()) {
-        final clash = _overlapsFor(
-          entry.key,
-          day,
-          contract.siteName,
-        );
+        final clash = _overlapsFor(entry.key, day, contract.siteName);
         if (clash.isEmpty) continue;
         final name = memberById[entry.key]?.name ?? entry.key;
         overlapLines.add(
@@ -403,7 +415,9 @@ class _TeamDispatchPageState extends ConsumerState<TeamDispatchPage> {
             // ── 공사 기간 날짜 막대 ──────────────────────────────────
             Text(
               '공사 기간',
-              style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700),
+              style: textTheme.titleSmall!.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: AppSpacing.xxs),
             SizedBox(
@@ -412,16 +426,15 @@ class _TeamDispatchPageState extends ConsumerState<TeamDispatchPage> {
                 key: const Key('team-dispatch-period-bar'),
                 scrollDirection: Axis.horizontal,
                 itemCount: period.length,
-                separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.xxs),
+                separatorBuilder: (_, _) =>
+                    const SizedBox(width: AppSpacing.xxs),
                 itemBuilder: (context, index) {
                   final day = period[index];
                   final selected = day == _selectedDay;
                   final count = _assignedCountOn(day);
                   const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
                   return GestureDetector(
-                    key: Key(
-                      'team-dispatch-day-${day.month}-${day.day}',
-                    ),
+                    key: Key('team-dispatch-day-${day.month}-${day.day}'),
                     onTap: () => setState(() => _selectedDay = day),
                     behavior: HitTestBehavior.opaque,
                     child: Container(
@@ -483,7 +496,9 @@ class _TeamDispatchPageState extends ConsumerState<TeamDispatchPage> {
               '${_selectedDay.month}/${_selectedDay.day} 배치 '
               '— 팀원을 한 번 누르면 투입, 다시 누르면 제거',
               key: const Key('team-dispatch-selected-day'),
-              style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700),
+              style: textTheme.titleSmall!.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: AppSpacing.hairline),
             Text(
@@ -630,7 +645,9 @@ class _TeamDispatchPageState extends ConsumerState<TeamDispatchPage> {
                   else
                     for (final line in overlapLines.take(6))
                       Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.hairline),
+                        padding: const EdgeInsets.only(
+                          bottom: AppSpacing.hairline,
+                        ),
                         child: Text(
                           '불가/겹침 · $line',
                           style: textTheme.bodySmall!.copyWith(

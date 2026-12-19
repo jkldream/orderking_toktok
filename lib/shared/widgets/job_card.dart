@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/features/common/applications/application/application_models.dart'
+    show filledNamesLabel;
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/nickname_bundle.dart';
 import 'package:order_king/shared/widgets/ok_chip.dart';
@@ -25,7 +27,11 @@ class JobCard extends ConsumerWidget {
     this.onReport,
     this.onCloseJob,
     this.onEditJob,
+    this.onDuplicateJob,
+    this.isMyJob = false,
     this.dimmed = false,
+    this.filled = false,
+    this.filledNames = const [],
   });
 
   final JobPostingMock job;
@@ -58,8 +64,23 @@ class JobCard extends ConsumerWidget {
   /// (2026-12-19 팀장 확정: 지원자 0명이면 수정, 1명 이상이면 마감 후 재게시).
   final VoidCallback? onEditJob;
 
+  /// `⋯ > 공고 복제` — 기존 공고 조건을 그대로 불러와 새 공고로 바로 올립니다
+  /// (2026-12-19 v1 기능). null이면 메뉴를 그리지 않습니다.
+  final VoidCallback? onDuplicateJob;
+
+  /// 업체가 자기 공고를 보는 카드인가 — `내 공고` 배지로 구분합니다.
+  final bool isMyJob;
+
   /// 마감·지난 공고 묶음에서 흐리게 보이기
   final bool dimmed;
+
+  /// 정원 충족으로 **완전히 체결 완료된 공고** — 카드 위에 큰 도장형
+  /// `체결 마감` 워터마크를 찍고, 아래에 체결자 공개 닉네임 줄을 둡니다
+  /// (2026-12-19 찬우 님 확정).
+  final bool filled;
+
+  /// 체결된 사람 공개 닉네임 — 최대 3명 표시, 4명 이상이면 `외 N명`으로 축약.
+  final List<String> filledNames;
 
   /// 지원하기 — presentation/application이 처리 (카드 UI는 콜백만 호출)
   final VoidCallback? onApply;
@@ -78,177 +99,264 @@ class JobCard extends ConsumerWidget {
       context,
     ).colorScheme.onSurface.withValues(alpha: 0.7);
 
-    return Card(
-      child: InkWell(
-        borderRadius: AppRadii.borderMd,
-        onTap: onToggle,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.cardPadding),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+    final filledNow = filled || job.status == JobPostStatus.filled;
+    return Stack(
+      children: [
+        Card(
+          child: InkWell(
+            borderRadius: AppRadii.borderMd,
+            onTap: onToggle,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.cardPadding),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            if (job.isUrgent) ...[
-                              const OkChip(label: '긴급', selected: true),
-                              const SizedBox(width: AppSpacing.xs),
-                            ],
-                            OkChip(label: job.tradeName),
-                            const SizedBox(width: AppSpacing.xs),
-                            OkChip(
-                              label: job.recruitGradeLabel,
-                              color: Theme.of(context).colorScheme.tertiary,
-                            ),
-                            if (job.round > 1) ...[
-                              const SizedBox(width: AppSpacing.xs),
-                              OkChip(label: '${job.round}차 구인'),
-                            ],
-                            // 상태는 **오늘**을 기준으로 — 근무일이 지난 공고는 '마감'입니다.
-                            if (job.statusLabelOn(DateTime.now()) !=
-                                JobPostStatus.open.label) ...[
-                              const SizedBox(width: AppSpacing.xs),
-                              OkChip(
-                                label: job.statusLabelOn(DateTime.now()),
-                                color: AppColors.error,
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(job.siteName, style: textTheme.titleMedium),
-                        const SizedBox(height: AppSpacing.xxs),
-                        Text(
-                          '${job.region} · ${job.recruitHeadcountLabel} · '
-                          '${_dateFormat.format(job.workStartDate)}'
-                          '–${_dateFormat.format(job.workEndDate)}',
-                          style: textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '${_wageFormat.format(job.dailyWage)}원',
-                        style: textTheme.titleSmall!.copyWith(
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                      Text('일당', style: textTheme.labelSmall),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (onReport != null ||
-                              onCloseJob != null ||
-                              onEditJob != null)
-                            PopupMenuButton<String>(
-                              tooltip: '더보기',
-                              padding: EdgeInsets.zero,
-                              iconSize: 20,
-                              icon: Icon(Icons.more_horiz, color: muted),
-                              onSelected: (value) {
-                                if (value == '공고 수정') {
-                                  onEditJob?.call();
-                                } else if (value == '공고 마감') {
-                                  onCloseJob?.call();
-                                } else {
-                                  onReport?.call(value);
-                                }
-                              },
-                              itemBuilder: (context) => [
-                                if (onEditJob != null && job.isOpen)
-                                  const PopupMenuItem(
-                                    value: '공고 수정',
-                                    child: Text('공고 수정'),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.hairline,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (isMyJob)
+                                  const OkChip(label: '내 공고', selected: true),
+                                if (job.isUrgent)
+                                  const OkChip(label: '긴급', selected: true),
+                                OkChip(label: job.tradeName),
+                                OkChip(
+                                  label: job.recruitGradeLabel,
+                                  color: Theme.of(context).colorScheme.tertiary,
+                                ),
+                                if (job.round > 1)
+                                  OkChip(label: '${job.round}차 구인'),
+                                // 상태는 **오늘**을 기준으로 — 근무일이 지난 공고는 '마감'입니다.
+                                if (job.statusLabelOn(DateTime.now()) !=
+                                    JobPostStatus.open.label)
+                                  OkChip(
+                                    label: job.statusLabelOn(DateTime.now()),
+                                    color: AppColors.error,
                                   ),
-                                if (onCloseJob != null && job.isOpen)
-                                  const PopupMenuItem(
-                                    value: '공고 마감',
-                                    child: Text('공고 마감'),
-                                  ),
-                                if (onReport != null) ...const [
-                                  PopupMenuItem(
-                                    value: '허위 공고',
-                                    child: Text('허위 공고 신고'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: '스팸 공고',
-                                    child: Text('스팸 공고 신고'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: '금전요구',
-                                    child: Text('금전요구 신고'),
-                                  ),
-                                ],
                               ],
                             ),
-                          Icon(
-                            expanded ? Icons.expand_less : Icons.expand_more,
-                            color: muted,
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(job.siteName, style: textTheme.titleMedium),
+                            const SizedBox(height: AppSpacing.xxs),
+                            Text(
+                              '${job.region} · ${job.recruitHeadcountLabel} · '
+                              '${_dateFormat.format(job.workStartDate)}'
+                              '–${_dateFormat.format(job.workEndDate)}',
+                              style: textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            '${_wageFormat.format(job.dailyWage)}원',
+                            style: textTheme.titleSmall!.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                          Text('일당', style: textTheme.labelSmall),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (onReport != null ||
+                                  onCloseJob != null ||
+                                  onEditJob != null ||
+                                  onDuplicateJob != null)
+                                PopupMenuButton<String>(
+                                  tooltip: '더보기',
+                                  padding: EdgeInsets.zero,
+                                  iconSize: 20,
+                                  icon: Icon(Icons.more_horiz, color: muted),
+                                  onSelected: (value) {
+                                    if (value == '공고 수정') {
+                                      onEditJob?.call();
+                                    } else if (value == '공고 마감') {
+                                      onCloseJob?.call();
+                                    } else if (value == '공고 복제') {
+                                      onDuplicateJob?.call();
+                                    } else {
+                                      onReport?.call(value);
+                                    }
+                                  },
+                                  itemBuilder: (context) => [
+                                    if (onEditJob != null && job.isOpen)
+                                      const PopupMenuItem(
+                                        value: '공고 수정',
+                                        child: Text('공고 수정'),
+                                      ),
+                                    if (onCloseJob != null && job.isOpen)
+                                      const PopupMenuItem(
+                                        value: '공고 마감',
+                                        child: Text('공고 마감'),
+                                      ),
+                                    if (onDuplicateJob != null)
+                                      const PopupMenuItem(
+                                        value: '공고 복제',
+                                        child: Text('공고 복제'),
+                                      ),
+                                    if (onReport != null) ...const [
+                                      PopupMenuItem(
+                                        value: '허위 공고',
+                                        child: Text('허위 공고 신고'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: '스팸 공고',
+                                        child: Text('스팸 공고 신고'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: '금전요구',
+                                        child: Text('금전요구 신고'),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              Icon(
+                                expanded
+                                    ? Icons.expand_less
+                                    : Icons.expand_more,
+                                color: muted,
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ],
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(child: NicknameBundle(data: job.employer)),
-                  const SizedBox(width: AppSpacing.xs),
-                  // 업체 모드 — 누르면 지원자 관리로. (카드 높이를 늘리지 않게
-                  // 오른쪽 조회·지원 수 자리에 그대로 들어갑니다)
-                  if (onOpenApplicants != null)
-                    TextButton.icon(
-                      onPressed: onOpenApplicants,
-                      icon: const Icon(
-                        Icons.people_alt_outlined,
-                        size: AppSpacing.iconMd,
-                      ),
-                      label: Text('지원자 ${applicantCount ?? 0}명'),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 32),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xxs,
+                  const SizedBox(height: AppSpacing.xs),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(child: NicknameBundle(data: job.employer)),
+                      const SizedBox(width: AppSpacing.xs),
+                      // 업체 모드 — 누르면 지원자 관리로. (카드 높이를 늘리지 않게
+                      // 오른쪽 조회·지원 수 자리에 그대로 들어갑니다)
+                      if (onOpenApplicants != null)
+                        TextButton.icon(
+                          onPressed: onOpenApplicants,
+                          icon: const Icon(
+                            Icons.people_alt_outlined,
+                            size: AppSpacing.iconMd,
+                          ),
+                          label: Text('지원자 ${applicantCount ?? 0}명'),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 32),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xxs,
+                            ),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        )
+                      else
+                        _VitalityCounts(
+                          viewCount: job.viewCount,
+                          supportCount:
+                              supportCountOverride ?? job.supportCount,
+                          format: _countFormat,
                         ),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ],
+                  ),
+                  if (filledNow && filledNames.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Container(
+                      key: Key('job-filled-names-${job.id}'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                        vertical: AppSpacing.xxs,
                       ),
-                    )
-                  else
-                    _VitalityCounts(
-                      viewCount: job.viewCount,
-                      supportCount: supportCountOverride ?? job.supportCount,
-                      format: _countFormat,
+                      decoration: BoxDecoration(
+                        color: AppColors.error.withValues(alpha: 0.12),
+                        borderRadius: AppRadii.borderSm,
+                        border: Border.all(
+                          color: AppColors.error.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      child: Text(
+                        filledNamesLabel(filledNames),
+                        key: Key('job-filled-names-text-${job.id}'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelMedium!.copyWith(
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
+                  ],
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.fastOutSlowIn,
+                    alignment: Alignment.topCenter,
+                    clipBehavior: Clip.hardEdge,
+                    child: expanded
+                        ? _ExpandedDetail(
+                            job: job,
+                            onApply: onApply,
+                            showApply: showApply,
+                            applied: applied,
+                            afterApply: afterApply,
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                 ],
               ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.fastOutSlowIn,
-                alignment: Alignment.topCenter,
-                clipBehavior: Clip.hardEdge,
-                child: expanded
-                    ? _ExpandedDetail(
-                        job: job,
-                        onApply: onApply,
-                        showApply: showApply,
-                        applied: applied,
-                        afterApply: afterApply,
-                      )
-                    : const SizedBox.shrink(),
+            ),
+          ),
+        ),
+        // 도장형 `체결 마감` 워터마크 — 카드 위에 크게, 반투명으로 찍습니다.
+        if (filledNow)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Align(
+                alignment: const Alignment(0.45, -0.1),
+                child: _FilledStamp(jobId: job.id),
               ),
-            ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 카드 위에 찍는 도장형 `체결 마감` 워터마크 (반투명).
+class _FilledStamp extends StatelessWidget {
+  const _FilledStamp({required this.jobId});
+
+  final String jobId;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final color = AppColors.error.withValues(alpha: 0.55);
+    return Transform.rotate(
+      angle: -0.16,
+      child: Container(
+        key: Key('job-filled-stamp-$jobId'),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xxs,
+        ),
+        decoration: BoxDecoration(
+          border: Border.all(color: color, width: 3),
+          borderRadius: AppRadii.borderSm,
+        ),
+        child: Text(
+          '체결 마감',
+          style: textTheme.headlineSmall!.copyWith(
+            color: color,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 6,
           ),
         ),
       ),
@@ -436,11 +544,29 @@ class _ExpandedDetail extends ConsumerWidget {
                             child: const Text('지원하기'),
                           ))
                   // 근무일이 지난 공고는 지원할 수 없습니다 (스펙 1.1 자동 마감).
+                  // 정원을 다 채워 체결 마감된 공고는 `체결 마감`으로 보여 줍니다
+                  // (2026-12-19 찬우 님 확정 — 누르기 전에 이미 막힌 것을 알 수 있게).
                   : OutlinedButton.icon(
                       onPressed: null,
                       icon: const Icon(Icons.lock_clock_rounded),
-                      label: const Text('모집이 끝난 공고'),
+                      label: Text(
+                        job.status == JobPostStatus.filled
+                            ? '체결 마감'
+                            : '모집이 끝난 공고',
+                      ),
                     ),
+            ),
+          // 지원함 아래 한 줄 — 취소 경로 안내 (2026-12-19 다현 참고 3).
+          if (showApply && applied && job.isRecruitActiveOn(DateTime.now()))
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xxs),
+              child: Text(
+                '취소는 개인 > 구인·구직 현황에서',
+                key: const Key('job-applied-cancel-hint'),
+                style: textTheme.labelSmall!.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+              ),
             ),
           if (afterApply != null) ...[
             const SizedBox(height: AppSpacing.md),

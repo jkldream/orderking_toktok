@@ -31,9 +31,11 @@ void main() {
 
   DateTime day(int offset) {
     final now = DateTime.now();
-    final d = DateTime(now.year, now.month, now.day).add(
-      Duration(days: offset),
-    );
+    final d = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).add(Duration(days: offset));
     return d;
   }
 
@@ -88,7 +90,7 @@ void main() {
       n.setEmployerPhone('010-1234-5678');
 
       expect(n.state.canSubmit, isFalse);
-      expect(n.state.missingLabels, contains('상세 주소'));
+      expect(n.state.missingLabels, contains('기본 주소'));
 
       n.setAddress(region: '서울 강남', addressDetail: '역삼동 123');
       expect(n.state.canSubmit, isTrue);
@@ -128,7 +130,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('quick-add-error')), findsOneWidget);
-      expect(container.read(employerSitesProvider).sites.length, Mocks.sites.length);
+      expect(
+        container.read(employerSitesProvider).sites.length,
+        Mocks.sites.length,
+      );
     });
   });
 
@@ -137,9 +142,9 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      final counts = container.read(applicationsProvider.notifier).countsForJob(
-        'job-1',
-      );
+      final counts = container
+          .read(applicationsProvider.notifier)
+          .countsForJob('job-1');
       // job-1 — 확정 2 · 만료 2(이미 체결된 건 1 + 정원 충족 모집 마감 1) = 4명 (목업 supportCount 4와 같음)
       // 정원 충족 자동 마감 통일로 남은 대기 지원(app-10)도 시드부터 `만료 · 모집 마감`입니다.
       expect(counts.total, 4);
@@ -149,9 +154,9 @@ void main() {
       expect(counts.cardLabel, '지원자 4명');
       expect(counts.siteChipLabel, '지원자 4명');
 
-      final job = container.read(jobBoardJobsProvider).firstWhere(
-        (j) => j.id == 'job-1',
-      );
+      final job = container
+          .read(jobBoardJobsProvider)
+          .firstWhere((j) => j.id == 'job-1');
       expect(job.supportCount, counts.total);
     });
   });
@@ -203,10 +208,7 @@ void main() {
             (ref) => JobBoardJobsNotifier(initialJobs: [job]),
           ),
           applicationsProvider.overrideWith(
-            (ref) => ApplicationsNotifier(
-              ref,
-              initial: [applicationOf('기공')],
-            ),
+            (ref) => ApplicationsNotifier(ref, initial: [applicationOf('기공')]),
           ),
         ],
       );
@@ -231,11 +233,9 @@ void main() {
       );
       addTearDown(fresh.dispose);
       expect(
-        fresh.read(applicationsProvider.notifier).apply(
-          job,
-          phone: '010-1111-2222',
-          techTier: '기공',
-        ),
+        fresh
+            .read(applicationsProvider.notifier)
+            .apply(job, phone: '010-1111-2222', techTier: '기공'),
         ApplyOutcome.gradeNotRecruited,
       );
     });
@@ -358,10 +358,7 @@ void main() {
       expect(metrics.plannedMaterialWon, 1500000);
       expect(metrics.budgetWon, 2650000);
       expect(target.plannedBudgetWon, metrics.budgetWon);
-      expect(
-        target.processes.map((p) => p.name),
-        containsAll(['목공', '전기']),
-      );
+      expect(target.processes.map((p) => p.name), containsAll(['목공', '전기']));
       expect(
         target.processes.fold<int>(0, (sum, p) => sum + p.laborCostWon),
         metrics.plannedLaborWon,
@@ -449,22 +446,24 @@ void main() {
     test('등록한 현장과 공고는 기기에 남아 새 목업으로 다시 열어도 살아 있다', () async {
       final first = ProviderContainer();
       first.read(employerSitesProvider.notifier).addSite('저장 확인 현장');
-      first.read(jobBoardJobsProvider.notifier).addJob(
-        JobPostingMock(
-          id: 'job-saved',
-          siteName: '저장 확인 현장',
-          tradeName: '목공',
-          region: '서울 강남',
-          skillLevel: SkillLevel.senior,
-          headcount: 1,
-          dailyWage: 250000,
-          workStartDate: day(3),
-          workEndDate: day(5),
-          description: '',
-          equipmentNeeded: const [],
-          employer: Mocks.employers.first,
-        ),
-      );
+      first
+          .read(jobBoardJobsProvider.notifier)
+          .addJob(
+            JobPostingMock(
+              id: 'job-saved',
+              siteName: '저장 확인 현장',
+              tradeName: '목공',
+              region: '서울 강남',
+              skillLevel: SkillLevel.senior,
+              headcount: 1,
+              dailyWage: 250000,
+              workStartDate: day(3),
+              workEndDate: day(5),
+              description: '',
+              equipmentNeeded: const [],
+              employer: Mocks.employers.first,
+            ),
+          );
       await pumpEventQueue();
       first.dispose();
 
@@ -597,10 +596,7 @@ void main() {
         SingleChildScrollView(child: NicknameBundleDetail(data: bundle)),
       );
 
-      expect(
-        find.text('${now.year}년 ${now.month}월 일정'),
-        findsOneWidget,
-      );
+      expect(find.text('${now.year}년 ${now.month}월 일정'), findsOneWidget);
     });
 
     testWidgets('미니 달력 팝오버에 연월 헤더가 있고 달을 옮기면 따라 바뀐다', (tester) async {
@@ -712,7 +708,12 @@ void main() {
           employerSitesProvider.overrideWith(
             (ref) => EmployerSitesNotifier(
               initialSites: [
-                site(id: 's-label', name: '막대 이름 현장', start: day(-2), end: day(6)),
+                site(
+                  id: 's-label',
+                  name: '막대 이름 현장',
+                  start: day(-2),
+                  end: day(6),
+                ),
               ],
             ),
           ),

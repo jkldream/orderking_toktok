@@ -497,7 +497,7 @@ void main() {
       await tester.tap(navLabel('My'));
       await tester.pumpAndSettle();
 
-      final card = find.byKey(const Key('my-team-role-mock'));
+      final card = find.byKey(const Key('my-browse-settings'));
       await tester.scrollUntilVisible(
         card,
         300,
@@ -509,11 +509,14 @@ void main() {
             .first,
       );
       await tester.pumpAndSettle();
-      expect(find.text('내 팀 상태 바꿔 보기'), findsOneWidget);
+      // 기본 화면에는 `검수용` 같은 내부 용어가 보이지 않고, `둘러보기 설정`(접힘) 안에만 있습니다.
+      expect(find.text('둘러보기 설정'), findsOneWidget);
+      expect(find.textContaining('검수용'), findsNothing);
 
-      // 접혀 있다가 펼치면 팀장·팀원·미소속 칩.
-      await tester.tap(find.text('내 팀 상태 바꿔 보기'));
+      // 접혀 있다가 펼치면 `팀 역할 바꿔 보기(둘러보기)`와 팀장·팀원·미소속 칩.
+      await tester.tap(find.text('둘러보기 설정'));
       await tester.pumpAndSettle();
+      expect(find.text('팀 역할 바꿔 보기(둘러보기)'), findsOneWidget);
       await tester.tap(find.byKey(const Key('my-team-role-member')));
       await tester.pumpAndSettle();
       expect(container.read(workerTeamRoleProvider), WorkerTeamRole.member);

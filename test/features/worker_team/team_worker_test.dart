@@ -54,10 +54,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('팀'),
-      ),
+      find.descendant(of: find.byType(NavigationBar), matching: find.text('팀')),
     );
     await tester.pumpAndSettle();
     return container;
@@ -113,7 +110,10 @@ void main() {
         ],
         clock: () => now,
       );
-      expect(notifier.byId('old')!.expiresAt, now.subtract(const Duration(days: 1)));
+      expect(
+        notifier.byId('old')!.expiresAt,
+        now.subtract(const Duration(days: 1)),
+      );
       expect(notifier.acceptBlockReason('old'), contains('만료'));
       expect(notifier.accept('old'), isFalse);
       expect(notifier.byId('old')!.status, TeamInviteStatus.expired);
@@ -129,7 +129,8 @@ void main() {
         notifications: center,
         clock: () => now,
       );
-      TeamMember byId(String id) => notifier.state.firstWhere((m) => m.id == id);
+      TeamMember byId(String id) =>
+          notifier.state.firstWhere((m) => m.id == id);
 
       notifier.confirmLeader('m1');
       expect(byId('m1').stage, PayStage.leaderOk);
@@ -159,7 +160,10 @@ void main() {
       expect(notifier.setWage('m1', 0), isFalse);
 
       expect(notifier.setColor('m1', 5), isTrue);
-      expect(notifier.state.firstWhere((m) => m.id == 'm1').memberColorIndex, 5);
+      expect(
+        notifier.state.firstWhere((m) => m.id == 'm1').memberColorIndex,
+        5,
+      );
       expect(notifier.setColor('m1', 5), isFalse); // 같은 색
       // 초대 대기·나감은 일당 수정 대상이 아니다
       expect(notifier.setWage('m5', 300000), isFalse);
@@ -223,7 +227,9 @@ void main() {
         notifications: center,
         clock: () => DateTime(2026, 12, 17),
       );
-      final open = notifier.state.firstWhere((j) => j.stage == TeamJobStage.open);
+      final open = notifier.state.firstWhere(
+        (j) => j.stage == TeamJobStage.open,
+      );
       expect(notifier.apply(open.id), isTrue);
       expect(notifier.byId(open.id)!.stage, TeamJobStage.applied);
       expect(notifier.apply(open.id), isFalse);
@@ -240,10 +246,7 @@ void main() {
         notifications: center,
         clock: () => now,
       );
-      final jobs = TeamJobsNotifier(
-        notifications: center,
-        clock: () => now,
-      );
+      final jobs = TeamJobsNotifier(notifications: center, clock: () => now);
       final hired = jobs.state.firstWhere((j) => j.stage == TeamJobStage.hired);
       final d1 = DateTime(2026, 12, 18);
       final d2 = DateTime(2026, 12, 19);
@@ -261,7 +264,9 @@ void main() {
         calendar.state.assignments.where((a) => a.jobId == hired.id).length,
         3,
       );
-      final contract = calendar.state.contracts.firstWhere((c) => c.id == hired.id);
+      final contract = calendar.state.contracts.firstWhere(
+        (c) => c.id == hired.id,
+      );
       expect(contract.placementConfirmed, isTrue);
       expect(
         calendar.state.assignments
@@ -287,7 +292,9 @@ void main() {
       expect(record!.isMercenary, isTrue);
       expect(record.toLabel, '용병(일반 구인)');
       expect(calendar.state.replacements, hasLength(1));
-      final updated = calendar.state.assignments.firstWhere((a) => a.id == target.id);
+      final updated = calendar.state.assignments.firstWhere(
+        (a) => a.id == target.id,
+      );
       expect(updated.isMercenary, isTrue);
       expect(updated.memberId, '');
       expect(center.items.first.title, '팀원 교체 — 업체에 알렸습니다');
@@ -305,7 +312,9 @@ void main() {
       expect(r2, isNotNull);
       expect(r2!.isMercenary, isFalse);
       expect(
-        calendar.state.assignments.firstWhere((a) => a.id == target2.id).memberId,
+        calendar.state.assignments
+            .firstWhere((a) => a.id == target2.id)
+            .memberId,
         'm3',
       );
       expect(calendar.state.replacements, hasLength(2));
@@ -366,7 +375,8 @@ void main() {
       final month10 = DateTime(now10.year, now10.month);
       final day10 = DateTime(now10.year, now10.month, 10);
       final weekOf10 = monthCalendarWeeks(month10).firstWhere(
-        (w) => !w.isAfter(day10) && w.add(const Duration(days: 6)).isAfter(day10),
+        (w) =>
+            !w.isAfter(day10) && w.add(const Duration(days: 6)).isAfter(day10),
       );
       final weekBars = find.byKey(
         ValueKey<String>(
@@ -379,9 +389,9 @@ void main() {
         greaterThanOrEqualTo(tester.getRect(dayCell).bottom - 1),
         reason: '막대는 날짜 숫자 아래',
       );
-      // 상단 세 탭 — ① 오더 ② 근무한 날 ③ 근무한 날 + 배치 예정 (스펙 3.3, v1.10.0)
+      // 상단 세 탭 — ① 현장 일정 ② 출역한 날 ③ 출역 + 배치 예정 (2026-12-19 라벨 다듬음)
       expect(find.byKey(const Key('team-calendar-tabs')), findsOneWidget);
-      for (final label in ['오더', '근무한 날', '근무한 날 + 배치 예정']) {
+      for (final label in ['현장 일정', '출역한 날', '출역 + 배치 예정']) {
         expect(
           find.descendant(
             of: find.byKey(const Key('team-calendar-tabs')),
@@ -392,17 +402,35 @@ void main() {
       }
       // 오더 탭 — 현장 막대, 오늘 날짜를 누르면 하단 현장 박스 → 펼치면 인원 배치 버튼
       expect(find.text('봉담 다가구주택 목공'), findsWidgets);
-      await tapAt(tester, find.byKey(Key('team-cal-day-${DateTime.now().day}')));
-      expect(find.byKey(const Key('team-cal-day-site-box-title')), findsOneWidget);
-      expect(find.byKey(const Key('team-cal-site-box-team-contract-1')), findsOneWidget);
-      await tapAt(tester, find.byKey(const Key('team-cal-site-box-toggle-team-contract-1')));
-      expect(find.byKey(const Key('team-cal-dispatch-team-contract-1')), findsOneWidget);
+      await tapAt(
+        tester,
+        find.byKey(Key('team-cal-day-${DateTime.now().day}')),
+      );
+      expect(
+        find.byKey(const Key('team-cal-day-site-box-title')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('team-cal-site-box-team-contract-1')),
+        findsOneWidget,
+      );
+      await tapAt(
+        tester,
+        find.byKey(const Key('team-cal-site-box-toggle-team-contract-1')),
+      );
+      expect(
+        find.byKey(const Key('team-cal-dispatch-team-contract-1')),
+        findsOneWidget,
+      );
       // 근무한 날 탭 → 팀원별 실제 근무일 목록
       await tapAt(tester, find.byKey(const Key('team-calendar-tab-worked')));
       expect(find.byKey(const Key('team-member-row-m1')), findsOneWidget);
       expect(find.byKey(const Key('team-member-row-m4')), findsOneWidget);
       // 근무한 날 + 배치 예정 탭 — 앞으로의 확정 배치까지
-      await tapAt(tester, find.byKey(const Key('team-calendar-tab-workedPlanned')));
+      await tapAt(
+        tester,
+        find.byKey(const Key('team-calendar-tab-workedPlanned')),
+      );
       expect(find.byKey(const Key('team-member-row-m1')), findsOneWidget);
 
       // 팀원 탭 — 내부 단가·발자취 (팀장 전용)
@@ -439,7 +467,10 @@ void main() {
       await tester.tap(find.byKey(const Key('team-color-option-5')));
       await tester.pumpAndSettle();
       expect(
-        container.read(teamSettlementProvider).firstWhere((m) => m.id == 'm1').memberColorIndex,
+        container
+            .read(teamSettlementProvider)
+            .firstWhere((m) => m.id == 'm1')
+            .memberColorIndex,
         5,
       );
       expect(
@@ -489,7 +520,10 @@ void main() {
       expect(find.byKey(const Key('team-apply-confirm-terms')), findsOneWidget);
       await tapAt(tester, find.byKey(const Key('team-apply-confirm-submit')));
       expect(
-        container.read(teamJobsProvider).firstWhere((j) => j.id == 'team-job-1').stage,
+        container
+            .read(teamJobsProvider)
+            .firstWhere((j) => j.id == 'team-job-1')
+            .stage,
         TeamJobStage.applied,
       );
       expect(find.textContaining('팀원 수는 업체에 보이지 않습니다'), findsWidgets);
@@ -538,7 +572,10 @@ void main() {
 
       expect(find.textContaining('팀원 배치를 저장했습니다'), findsOneWidget);
       expect(
-        container.read(teamJobsProvider).firstWhere((j) => j.id == 'team-job-2').stage,
+        container
+            .read(teamJobsProvider)
+            .firstWhere((j) => j.id == 'team-job-2')
+            .stage,
         TeamJobStage.placed,
       );
       // 확정 알림으로 팀원 달력·팀 정산에 깔림 (임시 저장은 알림 없음)
@@ -549,7 +586,9 @@ void main() {
       expect(confirmedRows, isNotEmpty);
       expect(confirmedRows.every((a) => !a.isDraft), isTrue);
       expect(
-        container.read(teamCalendarProvider).contracts
+        container
+            .read(teamCalendarProvider)
+            .contracts
             .firstWhere((c) => c.id == 'team-job-2')
             .placementConfirmed,
         isTrue,
@@ -575,7 +614,8 @@ void main() {
         find.descendant(
           of: card,
           matching: find.byWidgetPredicate(
-            (w) => w is Text && w.data != null && moneyPattern.hasMatch(w.data!),
+            (w) =>
+                w is Text && w.data != null && moneyPattern.hasMatch(w.data!),
           ),
         ),
         findsNothing,
@@ -588,11 +628,17 @@ void main() {
 
       await tapAt(tester, find.byKey(const Key('team-wage-edit-m1')));
       expect(find.text('김성호 님 내부 일당'), findsOneWidget);
-      await tester.enterText(find.byKey(const Key('team-wage-field')), '300000');
+      await tester.enterText(
+        find.byKey(const Key('team-wage-field')),
+        '300000',
+      );
       await tapAt(tester, find.byKey(const Key('team-wage-save')));
 
       expect(
-        container.read(teamSettlementProvider).firstWhere((m) => m.id == 'm1').dailyWage,
+        container
+            .read(teamSettlementProvider)
+            .firstWhere((m) => m.id == 'm1')
+            .dailyWage,
         300000,
       );
       expect(
@@ -614,10 +660,7 @@ void main() {
       expect(find.textContaining('진행 중인 팀 계약 2건'), findsOneWidget);
       await tapAt(tester, find.byKey(const Key('team-leave-button')));
       expect(find.text('진행 중인 팀 계약이 있어요'), findsOneWidget);
-      expect(
-        find.textContaining('계약이 종료된 뒤에 위임하거나 해산할 수 있습니다'),
-        findsWidgets,
-      );
+      expect(find.textContaining('계약이 종료된 뒤에 위임하거나 해산할 수 있습니다'), findsWidgets);
       await tapAt(tester, find.byKey(const Key('team-leave-blocked-ok')));
       expect(find.text('진행 중인 팀 계약이 있어요'), findsNothing);
     });
@@ -653,7 +696,10 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       await tapAt(tester, find.byKey(const Key('team-create-button')));
-      await tester.enterText(find.byKey(const Key('team-name-field')), '광교 목수팀');
+      await tester.enterText(
+        find.byKey(const Key('team-name-field')),
+        '광교 목수팀',
+      );
       await tapAt(tester, find.byKey(const Key('team-create-save')));
       expect(container.read(teamInfoProvider).name, '광교 목수팀');
       expect(container.read(teamInfoProvider).disbanded, isFalse);

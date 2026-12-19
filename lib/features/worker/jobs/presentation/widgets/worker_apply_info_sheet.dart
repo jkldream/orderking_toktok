@@ -38,7 +38,8 @@ Future<WorkerApplyInfo?> showWorkerApplyInfoSheet(
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.lg)),
     ),
-    builder: (sheetContext) => _WorkerApplyInfoSheet(job: job, profile: profile),
+    builder: (sheetContext) =>
+        _WorkerApplyInfoSheet(job: job, profile: profile),
   );
 }
 
@@ -127,6 +128,9 @@ class _WorkerApplyConfirmSheetState extends State<_WorkerApplyConfirmSheet> {
   late final Map<String, int> _proposed;
   final _memoController = TextEditingController();
 
+  /// 제안 등급 구성 — 기본 접힘, 토글을 눌렀을 때만 펼칩니다.
+  bool _proposalExpanded = false;
+
   /// 내가 지원할 수 있는 등급 (공고 모집 등급 ∩ 내 등급 이하), 높은 순
   late final List<String> _options;
 
@@ -186,9 +190,9 @@ class _WorkerApplyConfirmSheetState extends State<_WorkerApplyConfirmSheet> {
     final memo = _memoController.text.trim();
     final total = _proposed.values.fold<int>(0, (s, v) => s + v);
     if (_changed && total <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('제안 구성에는 최소 1명이 있어야 합니다.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('제안 구성에는 최소 1명이 있어야 합니다.')));
       return;
     }
     Navigator.of(context).pop(
@@ -255,12 +259,16 @@ class _WorkerApplyConfirmSheetState extends State<_WorkerApplyConfirmSheet> {
             ),
             const SizedBox(height: AppSpacing.xxs),
             Text(
-              '지원하면 업체 지원자 목록에 올라갑니다. '
-              '업체가 체결을 제안하면 내가 [체결하기]를 눌러 확정합니다.',
+              '지원하면 업체 지원자 목록에 올라갑니다 · 체결은 내가 [체결하기]로 확정합니다.',
+              key: const Key('worker-apply-intro'),
               style: textTheme.bodySmall,
             ),
             const SizedBox(height: AppSpacing.sm),
-            row('현장', job.siteName, key: const Key('worker-apply-confirm-site')),
+            row(
+              '현장',
+              job.siteName,
+              key: const Key('worker-apply-confirm-site'),
+            ),
             row(
               '공종',
               '${job.tradeName} · $_grade',
@@ -270,7 +278,7 @@ class _WorkerApplyConfirmSheetState extends State<_WorkerApplyConfirmSheet> {
             row(
               '근무',
               '${_md(job.workStartDate)}~${_md(job.workEndDate)} · $days일 '
-              '${job.workStartTime}~${job.workEndTime}',
+                  '${job.workStartTime}~${job.workEndTime}',
               key: const Key('worker-apply-confirm-period'),
             ),
             row(
@@ -294,15 +302,21 @@ class _WorkerApplyConfirmSheetState extends State<_WorkerApplyConfirmSheet> {
             // ── 지원 등급 선택 (2026-12-19 팀장 지시) ────────────────
             Text(
               '지원 등급',
-              style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700),
+              style: textTheme.titleSmall!.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: AppSpacing.hairline),
-            Text(
-              '내 등급(${widget.profileTier.isEmpty ? '미정' : widget.profileTier}) '
-              '이하로 낮춰서 지원할 수 있습니다. 고른 등급으로 지원자 목록과 '
-              '계약서에 표시됩니다.',
-              style: textTheme.bodySmall,
-            ),
+            // 모집 등급이 하나뿐이면 `이하로 낮춰` 안내가 맞지 않아 보여 주지 않습니다
+            // (2026-12-19 다현 검수 3).
+            if (_options.length > 1)
+              Text(
+                '내 등급(${widget.profileTier.isEmpty ? '미정' : widget.profileTier}) '
+                '이하로 낮춰서 지원할 수 있습니다. 고른 등급으로 지원자 목록과 '
+                '계약서에 표시됩니다.',
+                key: const Key('worker-apply-grade-hint'),
+                style: textTheme.bodySmall,
+              ),
             const SizedBox(height: AppSpacing.xs),
             if (_options.isEmpty)
               Text(
@@ -331,59 +345,14 @@ class _WorkerApplyConfirmSheetState extends State<_WorkerApplyConfirmSheet> {
             if (showProposal) ...[
               const Divider(height: AppSpacing.lg),
               // ── 제안 등급 구성 (스펙 1.2, v1.10.0) ────────────────────
+              // 기본은 접힘 — `모집 등급 그대로 지원합니다` 한 줄 + 토글만 보여 주고,
+              // 토글을 눌렀을 때만 스테퍼·메모를 펼칩니다 (2026-12-19 다현 검수 3).
               Text(
                 '제안 등급 구성 (선택)',
-                style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: AppSpacing.hairline),
-              Text(
-                '모집 등급·인원은 업체의 바람이고, 팀 현실에 맞게 다르게 제안할 수 있습니다. '
-                '업체가 제안을 수락하면 그 구성이 계약 확정 구성이 됩니다. '
-                '등급을 바꿔 제안해도 일당은 공고에 적힌 금액 그대로입니다.',
-                style: textTheme.bodySmall,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              for (final grade in _grades)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: AppSpacing.iconHero,
-                        child: Text(grade, style: textTheme.bodySmall),
-                      ),
-                      IconButton(
-                        key: Key('apply-proposal-minus-$grade'),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: (_proposed[grade] ?? 0) <= 0
-                            ? null
-                            : () => setState(
-                                () =>
-                                    _proposed[grade] = (_proposed[grade] ?? 0) - 1,
-                              ),
-                        icon: const Icon(Icons.remove_circle_outline, size: 20),
-                      ),
-                      Text(
-                        '${_proposed[grade] ?? 0}명',
-                        key: Key('apply-proposal-count-$grade'),
-                        style: textTheme.titleSmall,
-                      ),
-                      IconButton(
-                        key: Key('apply-proposal-plus-$grade'),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => setState(
-                          () => _proposed[grade] = (_proposed[grade] ?? 0) + 1,
-                        ),
-                        icon: const Icon(Icons.add_circle_outline, size: 20),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '모집 ${_desired[grade] ?? 0}명',
-                        style: textTheme.labelSmall,
-                      ),
-                    ],
-                  ),
+                style: textTheme.titleSmall!.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
+              ),
               const SizedBox(height: AppSpacing.xxs),
               Text(
                 _changed
@@ -395,17 +364,94 @@ class _WorkerApplyConfirmSheetState extends State<_WorkerApplyConfirmSheet> {
                   fontWeight: _changed ? FontWeight.w700 : null,
                 ),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              TextField(
-                key: const Key('worker-apply-proposal-memo'),
-                controller: _memoController,
-                maxLines: 2,
-                maxLength: 100,
-                decoration: const InputDecoration(
-                  labelText: '제안 메모 (선택)',
-                  hintText: '예) 지금 팀에 준공이 둘 있어요',
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('apply-proposal-toggle'),
+                  onPressed: () =>
+                      setState(() => _proposalExpanded = !_proposalExpanded),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: Icon(
+                    _proposalExpanded
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    _proposalExpanded ? '접기' : '팀 구성 다르게 제안하기',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
+              if (_proposalExpanded) ...[
+                Text(
+                  '팀 현실에 맞게 등급·인원을 다르게 제안할 수 있습니다. '
+                  '업체가 수락하면 그 구성이 계약 확정 구성이 됩니다. '
+                  '등급을 바꿔 제안해도 일당은 공고에 적힌 금액 그대로입니다.',
+                  style: textTheme.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                for (final grade in _grades)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: AppSpacing.iconHero,
+                          child: Text(grade, style: textTheme.bodySmall),
+                        ),
+                        IconButton(
+                          key: Key('apply-proposal-minus-$grade'),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: (_proposed[grade] ?? 0) <= 0
+                              ? null
+                              : () => setState(
+                                  () => _proposed[grade] =
+                                      (_proposed[grade] ?? 0) - 1,
+                                ),
+                          icon: const Icon(
+                            Icons.remove_circle_outline,
+                            size: 20,
+                          ),
+                        ),
+                        Text(
+                          '${_proposed[grade] ?? 0}명',
+                          key: Key('apply-proposal-count-$grade'),
+                          style: textTheme.titleSmall,
+                        ),
+                        IconButton(
+                          key: Key('apply-proposal-plus-$grade'),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => setState(
+                            () =>
+                                _proposed[grade] = (_proposed[grade] ?? 0) + 1,
+                          ),
+                          icon: const Icon(Icons.add_circle_outline, size: 20),
+                        ),
+                        const Spacer(),
+                        Text(
+                          '모집 ${_desired[grade] ?? 0}명',
+                          style: textTheme.labelSmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: AppSpacing.xs),
+                TextField(
+                  key: const Key('worker-apply-proposal-memo'),
+                  controller: _memoController,
+                  maxLines: 2,
+                  maxLength: 100,
+                  decoration: const InputDecoration(
+                    labelText: '제안 메모 (선택)',
+                    hintText: '예) 지금 팀에 준공이 둘 있어요',
+                  ),
+                ),
+              ],
             ],
             const SizedBox(height: AppSpacing.sm),
             SizedBox(
@@ -437,8 +483,9 @@ class _WorkerApplyInfoSheet extends StatefulWidget {
 }
 
 class _WorkerApplyInfoSheetState extends State<_WorkerApplyInfoSheet> {
-  late final TextEditingController _phone =
-      TextEditingController(text: widget.profile.phone);
+  late final TextEditingController _phone = TextEditingController(
+    text: widget.profile.phone,
+  );
   late String _trade = widget.profile.trade.trim().isNotEmpty
       ? widget.profile.trade.trim()
       : widget.job.tradeName;
@@ -467,9 +514,9 @@ class _WorkerApplyInfoSheetState extends State<_WorkerApplyInfoSheet> {
       setState(() => _phoneError = '전화번호를 정확히 적어 주세요 (예: 010-1234-5678)');
       return;
     }
-    Navigator.of(context).pop(
-      WorkerApplyInfo(phone: phone, trade: _trade, techTier: _tier),
-    );
+    Navigator.of(
+      context,
+    ).pop(WorkerApplyInfo(phone: phone, trade: _trade, techTier: _tier));
   }
 
   @override
@@ -534,7 +581,9 @@ class _WorkerApplyInfoSheetState extends State<_WorkerApplyInfoSheet> {
                 Text(
                   '내 등급(${widget.profile.skillTier})으로 지원할 수 있는 모집 등급이 없습니다 · '
                   '공고 모집 등급: ${widget.job.recruitGradeLabel}',
-                  style: textTheme.bodySmall!.copyWith(color: AppColors.warning),
+                  style: textTheme.bodySmall!.copyWith(
+                    color: AppColors.warning,
+                  ),
                 )
               else
                 Wrap(
@@ -549,13 +598,15 @@ class _WorkerApplyInfoSheetState extends State<_WorkerApplyInfoSheet> {
                       ),
                   ],
                 ),
-              const SizedBox(height: AppSpacing.xxs),
-              Text(
-                '내 등급 이하로 낮춰서 지원할 수 있습니다.',
-                style: textTheme.labelSmall!.copyWith(
-                  color: AppColors.textTertiary,
+              if (_gradeOptions.length > 1) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  '내 등급 이하로 낮춰서 지원할 수 있습니다.',
+                  style: textTheme.labelSmall!.copyWith(
+                    color: AppColors.textTertiary,
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: AppSpacing.md),
               ElevatedButton(
                 onPressed: _gradeOptions.isEmpty ? null : _submit,

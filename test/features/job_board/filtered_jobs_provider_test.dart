@@ -17,8 +17,13 @@ void main() {
     expect(jobs.every((j) => j.isRecruitActiveOn(today)), isTrue);
 
     // 마감·지난 공고는 '마감·지난 공고' 목록에서 다시 볼 수 있습니다.
+    // 정원 충족(job-1)은 `체결 마감` 워터마크 목록으로 따로 보여 줍니다 (2026-12-19).
     final archived = container.read(archivedJobsProvider);
-    expect(archived.map((j) => j.id), containsAll(['team-job-2', 'job-1']));
+    expect(archived.map((j) => j.id), containsAll(['team-job-2']));
+    expect(archived.map((j) => j.id), isNot(contains('job-1')));
+
+    final filled = container.read(filledJobsFilteredProvider);
+    expect(filled.map((j) => j.id), ['job-1']);
   });
 
   test('trade 필터 시 해당 공정만 남는다', () {

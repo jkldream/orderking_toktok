@@ -261,27 +261,43 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                           _kindFilter = null;
                         }),
                 )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.xs,
-                    AppSpacing.md,
-                    AppSpacing.xxl,
-                  ),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpacing.xs),
-                  itemBuilder: (context, index) {
-                    final c = list[index];
-                    final factored = state.eventsFor(c.workerId);
-                    // 인맥 카드에도 달력 가용 표시(일정 있는 날만) — 최근 1개월을
-                    // 목업으로 보여 줍니다. (스펙 1.9 월 달력 가용 표시)
-                    final availability = _mockMonthAvailability();
-                    return _contactCard(
-                      context,
-                      c,
-                      availability: availability,
-                      eventCount: factored.length,
+              : Builder(
+                  builder: (context) {
+                    // 최우선(즐겨찾기) 인맥을 맨 위에 묶어 보여 줍니다 — `전체`일 때만 (2026-12-19 v1).
+                    final aceCount = list
+                        .where((c) => c.grade == DirectoryGrade.ace)
+                        .length;
+                    final showAceHeader = _gradeFilter == null && aceCount > 0;
+                    final offset = showAceHeader ? 1 : 0;
+                    return ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                        AppSpacing.md,
+                        AppSpacing.xxl,
+                      ),
+                      itemCount: list.length + offset,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpacing.xs),
+                      itemBuilder: (context, index) {
+                        if (showAceHeader && index == 0) {
+                          return ContactAceHeader(
+                            key: const Key('contact-ace-header'),
+                            count: aceCount,
+                          );
+                        }
+                        final c = list[index - offset];
+                        final factored = state.eventsFor(c.workerId);
+                        // 인맥 카드에도 달력 가용 표시(일정 있는 날만) — 최근 1개월을
+                        // 목업으로 보여 줍니다. (스펙 1.9 월 달력 가용 표시)
+                        final availability = _mockMonthAvailability();
+                        return _contactCard(
+                          context,
+                          c,
+                          availability: availability,
+                          eventCount: factored.length,
+                        );
+                      },
                     );
                   },
                 ),

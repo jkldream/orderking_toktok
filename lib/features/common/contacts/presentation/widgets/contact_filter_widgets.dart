@@ -36,7 +36,11 @@ class ContactTradeDropdown extends StatelessWidget {
     final color = on ? AppColors.gold : AppColors.textSecondary;
 
     Widget check(bool active) => active
-        ? Icon(Icons.check_rounded, size: AppSpacing.iconSm, color: AppColors.gold)
+        ? Icon(
+            Icons.check_rounded,
+            size: AppSpacing.iconSm,
+            color: AppColors.gold,
+          )
         : const SizedBox(width: AppSpacing.iconSm);
 
     // PopupMenuButton은 value가 null이면 '취소'로 봐 onSelected를 부르지 않습니다.
@@ -80,7 +84,9 @@ class ContactTradeDropdown extends StatelessWidget {
           vertical: AppSpacing.n5,
         ),
         decoration: BoxDecoration(
-          color: on ? AppColors.gold.withValues(alpha: 0.18) : AppColors.chipBackground,
+          color: on
+              ? AppColors.gold.withValues(alpha: 0.18)
+              : AppColors.chipBackground,
           borderRadius: BorderRadius.circular(AppSpacing.xxl),
           border: Border.all(color: on ? AppColors.gold : Colors.transparent),
         ),
@@ -99,9 +105,58 @@ class ContactTradeDropdown extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.hairline),
-            Icon(Icons.arrow_drop_down_rounded, size: AppSpacing.iconMd, color: color),
+            Icon(
+              Icons.arrow_drop_down_rounded,
+              size: AppSpacing.iconMd,
+              color: color,
+            ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 인맥 목록 맨 위 — **최우선(즐겨찾기) 인맥 N명** 줄 (2026-12-19 v1 기능).
+///
+/// 최우선 등급이 목록 상단에 모여 보이도록 그 앞에 이 줄을 답니다.
+class ContactAceHeader extends StatelessWidget {
+  const ContactAceHeader({super.key, required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+      child: Row(
+        children: [
+          Icon(
+            Icons.star_rounded,
+            size: AppSpacing.iconSm,
+            color: AppColors.gold,
+          ),
+          const SizedBox(width: AppSpacing.xxs),
+          Text(
+            '최우선 인맥 $count명',
+            style: textTheme.labelMedium!.copyWith(
+              color: AppColors.gold,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(
+              '즐겨찾기처럼 먼저 보여 줍니다',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.labelSmall!.copyWith(
+                color: AppColors.textTertiary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -176,53 +231,53 @@ class ContactBookmarkTabs extends StatelessWidget {
                                 borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(AppSpacing.n6),
                                 ),
+                                // 선택된 탭도 내용 폭만큼만 차지합니다 — 안쪽 막대
+                                // Container(width 없음)가 남은 폭을 다 먹어 데스크톱에서
+                                // 선택 탭만 꽉 차고 나머지 탭이 찌그러지던 문제 수정
+                                // (2026-12-19 다현 참고 1).
                                 child: Container(
-                                  color: AppColors.darkNavy,
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        height: AppSpacing.hairline,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.n7,
+                                    vertical: AppSpacing.n5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.darkNavy,
+                                    border: Border(
+                                      top: BorderSide(
                                         color: tabs[i].color,
+                                        width: AppSpacing.hairline,
                                       ),
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.n7,
-                                          vertical: AppSpacing.n5,
-                                        ),
-                                        child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                tabs[i].label,
-                                                maxLines: 1,
-                                                softWrap: false,
-                                                style: textTheme.labelSmall!
-                                                    .copyWith(
-                                                      color: tabs[i].color,
-                                                      fontWeight: FontWeight.w800,
-                                                    ),
-                                              ),
-                                              if (tabs[i].count != null) ...[
-                                                const SizedBox(width: AppSpacing.n3),
-                                                Text(
-                                                  tabs[i].count!,
-                                                  maxLines: 1,
-                                                  softWrap: false,
-                                                  style: textTheme.labelSmall!
-                                                      .copyWith(
-                                                        color: tabs[i].color,
-                                                        fontWeight: FontWeight.w800,
-                                                      ),
-                                                ),
-                                              ],
-                                            ],
+                                    ),
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          tabs[i].label,
+                                          maxLines: 1,
+                                          softWrap: false,
+                                          style: textTheme.labelSmall!.copyWith(
+                                            color: tabs[i].color,
+                                            fontWeight: FontWeight.w800,
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                        if (tabs[i].count != null) ...[
+                                          const SizedBox(width: AppSpacing.n3),
+                                          Text(
+                                            tabs[i].count!,
+                                            maxLines: 1,
+                                            softWrap: false,
+                                            style: textTheme.labelSmall!
+                                                .copyWith(
+                                                  color: tabs[i].color,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               )

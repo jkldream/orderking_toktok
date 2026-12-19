@@ -399,9 +399,12 @@ void main() {
       // 마감 배지가 뜨며 액션 버튼이 사라집니다 (2026-12-19 팀장 확정).
       expect(find.text('제안 보냄'), findsNothing);
       expect(find.text('만료 · 모집 마감'), findsWidgets);
-      expect(find.byKey(const Key('applicant-job-closed-badge')), findsOneWidget);
+      expect(
+        find.byKey(const Key('applicant-job-closed-badge')),
+        findsOneWidget,
+      );
       expect(find.text('모집 마감'), findsOneWidget);
-      expect(find.text('지원 2명 · 확정 1명 · 정리 1명'), findsOneWidget);
+      expect(find.text('지원 2명 · 확정 1명 · 거절·만료 1명'), findsOneWidget);
       expect(find.text('제안'), findsNothing);
       expect(find.text('채용'), findsNothing);
       expect(find.text('거절'), findsNothing);

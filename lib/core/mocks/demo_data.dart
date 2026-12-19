@@ -656,6 +656,29 @@ abstract final class Mocks {
     return target.isEmpty ? '현장 상세 주소 확인 필요' : '$target 현장';
   }
 
+  /// 현장에 저장된 주소(예: `서울시 강남구 역삼동 123-45`)에 맞는 주소 목업을 찾습니다.
+  /// `addressOptions.region`의 뒷부분(강남·마포·송파·성남·연수)이 주소에 들어 있으면
+  /// 그 목업으로 보고 지역·좌표를 그대로 씁니다 (2026-12-19 `01 현장 선택` 개편).
+  static MockAddressOption? addressOptionForAddress(String address) {
+    final compact = address.replaceAll(' ', '');
+    if (compact.isEmpty) return null;
+    for (final option in addressOptions) {
+      final key = option.region.split(' ').last.trim();
+      if (key.isNotEmpty && compact.contains(key)) return option;
+    }
+    return null;
+  }
+
+  /// 현장 주소 → 구인공고의 지역 표기(`서울 강남` 등). 목업에 없으면 앞 두 마디.
+  static String regionForSiteAddress(String address) {
+    final trimmed = address.trim();
+    if (trimmed.isEmpty) return '';
+    final option = addressOptionForAddress(trimmed);
+    if (option != null) return option.region;
+    final parts = trimmed.split(' ');
+    return parts.length >= 2 ? '${parts[0]} ${parts[1]}' : trimmed;
+  }
+
   /// 구인공고 목록
   static List<JobPostingMock> get jobPostings =>
       kUseMockData ? _jobPostings() : const <JobPostingMock>[];

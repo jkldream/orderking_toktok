@@ -130,7 +130,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           const SizedBox(height: AppSpacing.lg),
           if (showOperator) ...[
-            _sectionLabel(textTheme, '운영자 (개발용)'),
+            _sectionLabel(textTheme, '둘러보기 설정 (개발용)'),
             // 관리자 화면 진입 — 운영자 역할일 때만 My에 '관리자' 행이 생깁니다.
             // 진입 자체는 숫자 네 자리 잠금으로 한 번 더 막습니다(이중 잠금).
             _SwitchRow(
@@ -149,21 +149,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
               child: Text(
-                '계정의 관리자 권한이 확인되면 자동으로 켜집니다. '
-                '이 칸은 일반 사용자 화면에 보이지 않는 개발용이며, '
-                '진입은 숫자 네 자리 잠금으로 한 번 더 막힙니다.',
+                '계정의 관리 권한이 확인되면 자동으로 켜집니다. '
+                '이 칸은 일반 사용자 화면에 보이지 않는 둘러보기용 설정입니다.',
                 style: textTheme.bodySmall,
               ),
             ),
-          ] else
-            // 일반 사용자·라이브 화면 — 운영자 전환 칸 없이 이 한 줄만 남깁니다.
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
-              child: Text(
-                '운영자에게는 계정 권한이 확인되면 [관리자] 메뉴가 자동으로 열립니다.',
-                style: textTheme.bodySmall,
-              ),
-            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
           _sectionLabel(textTheme, '이 기기 저장 데이터'),
           // 새로고침해도 남는 현장·공고·지원·계약을 **처음 목업으로** 되돌립니다.
@@ -179,8 +170,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
             child: Text(
-              '웹에서 새로고침해도 등록한 현장·공고·지원·계약이 이 기기에 남습니다. '
-              '이 버튼은 그것을 지우고 처음 상태로 되돌립니다.',
+              '이 기기에 저장된 기록만 지웁니다 — 웹에서 새로고침해도 등록한 현장·공고·지원·계약이 '
+              '이 기기에 남아 있고, 이 버튼은 그것을 지우고 처음 상태로 되돌립니다.',
               style: textTheme.bodySmall,
             ),
           ),
@@ -219,9 +210,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('저장된 작업을 초기화할까요?'),
         content: const Text(
-          '이 기기에 남긴 현장·공고·지원·계약·품수 기록을 지우고 '
-          '처음 상태로 돌립니다.\n'
-          '(Supabase 를 연결하면 서버 데이터는 건드리지 않습니다)',
+          '이 기기에 저장된 기록만 지웁니다.\n'
+          '현장·공고·지원·계약·품수 기록이 처음 상태로 돌아가고, '
+          '서버 계정 데이터는 그대로입니다.',
         ),
         actions: [
           TextButton(
@@ -253,9 +244,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     ref.invalidate(teamSettlementProvider);
     ref.invalidate(teamInfoProvider);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('저장된 작업을 처음 상태로 되돌렸습니다.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('저장된 작업을 처음 상태로 되돌렸습니다.')));
   }
 }
 
@@ -450,9 +441,7 @@ class _PlainRow extends StatelessWidget {
         borderRadius: AppRadii.borderMd,
         border: Border.all(color: AppColors.divider),
       ),
-      child: onTap == null
-          ? row
-          : InkWell(onTap: onTap, child: row),
+      child: onTap == null ? row : InkWell(onTap: onTap, child: row),
     );
   }
 }

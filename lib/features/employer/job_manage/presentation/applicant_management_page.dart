@@ -111,7 +111,7 @@ class _ApplicantManagementPageState
         '이 공고는 ${application.techTier} 등급을 모집하지 않습니다 · 채용하지 못했습니다',
       HireOutcome.offerPending => '수락 대기 중인 제안입니다 · 워커가 수락해야 확정됩니다',
       HireOutcome.jobClosed => '모집 마감된 공고입니다 · 채용할 수 없습니다',
-      HireOutcome.notHireable => '이미 정리된 지원입니다',
+      HireOutcome.notHireable => '이미 거절·만료된 지원입니다',
       HireOutcome.jobMissing => '공고를 찾을 수 없습니다',
     };
     ScaffoldMessenger.of(
@@ -426,11 +426,26 @@ class _ApplicantManagementPageState
                           const SizedBox(width: AppSpacing.xs),
                           // 등급별 자리 — 초공/준공/기공을 따로 셉니다 (스펙 1.2)
                           // 복수 등급 공개 모집은 등급별 정원이 없어 총 인원 하나로 셉니다.
+                          // 마감·정원 충족 공고에서는 `기공 0/1`처럼 남은 자리 수가 남아
+                          // 마감 안 된 것처럼 보이지 않도록 모집 마감 한 줄로 바꿉니다
+                          // (2026-12-19 조민2 검수 6).
                           Expanded(
                             child: Wrap(
                               spacing: AppSpacing.xxs,
                               runSpacing: AppSpacing.xxs,
-                              children: job.isOpenGradePool
+                              children: jobClosed
+                                  ? [
+                                      OkChip(
+                                        key: const Key(
+                                          'applicant-closed-grade-chip',
+                                        ),
+                                        label:
+                                            '모집 마감 · ${job.recruitGradeLabel} '
+                                            '${job.headcount}명',
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ]
+                                  : job.isOpenGradePool
                                   ? [
                                       OkChip(
                                         key: const Key(
@@ -469,7 +484,7 @@ class _ApplicantManagementPageState
                           Expanded(
                             child: Text(
                               '지원 ${counts.total}명 · 확정 $hired명'
-                              '${counts.closed > 0 ? ' · 정리 ${counts.closed}명' : ''}',
+                              '${counts.closed > 0 ? ' · 거절·만료 ${counts.closed}명' : ''}',
                               style: textTheme.labelMedium!.copyWith(
                                 color: hired > 0
                                     ? AppColors.success
@@ -634,7 +649,8 @@ class _ApplicantManagementPageState
                                               seatsLeft > 0
                                         ? () => _hire(application)
                                         : null,
-                                    onReject: !jobClosed && application.status.isOpen
+                                    onReject:
+                                        !jobClosed && application.status.isOpen
                                         ? () => _reject(application)
                                         : null,
                                     onWithdraw:
@@ -703,7 +719,8 @@ class _ApplicantManagementPageState
                                           seatsLeft > 0
                                       ? () => _hire(application)
                                       : null,
-                                  onReject: !jobClosed && application.status.isOpen
+                                  onReject:
+                                      !jobClosed && application.status.isOpen
                                       ? () => _reject(application)
                                       : null,
                                   onWithdraw:
@@ -1275,9 +1292,8 @@ class _NetworkProposalSheetState extends ConsumerState<_NetworkProposalSheet> {
   String _grade = '기공';
   final List<DirectoryContactMock> _ordered = [];
 
-  List<String> get _grades => widget.job.recruitedGradeLevels
-      .map((l) => l.label)
-      .toList();
+  List<String> get _grades =>
+      widget.job.recruitedGradeLevels.map((l) => l.label).toList();
 
   int _seatsLeft(String grade) => ref
       .read(applicationsProvider.notifier)
@@ -1297,9 +1313,7 @@ class _NetworkProposalSheetState extends ConsumerState<_NetworkProposalSheet> {
   @override
   void initState() {
     super.initState();
-    final grades = widget.job.recruitedGradeLevels
-        .map((l) => l.label)
-        .toList();
+    final grades = widget.job.recruitedGradeLevels.map((l) => l.label).toList();
     if (grades.isNotEmpty) _grade = grades.first;
   }
 

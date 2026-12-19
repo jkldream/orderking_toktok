@@ -38,9 +38,6 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
   /// 현장명을 한 번이라도 만진 뒤 비어 있으면 인라인 오류를 띄웁니다.
   bool _siteNameTouched = false;
 
-  /// 현장 선택 드롭다운의 [새 현장] 값 (검수 27)
-  static const _newSiteValue = '__new_site__';
-
   @override
   void initState() {
     super.initState();
@@ -185,14 +182,15 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
       final jobsNotifier = ref.read(jobBoardJobsProvider.notifier);
       final existing = jobsNotifier.byId(form.editingJobId);
       if (existing == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('수정할 공고를 찾을 수 없습니다.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('수정할 공고를 찾을 수 없습니다.')));
         return;
       }
       final updated = job.copyWith(
         id: existing.id,
-        siteId: existing.siteId,
+        // 화면에서 고른 현장(기존 현장 불러오기로 바꾼 경우 포함)을 그대로 반영합니다.
+        siteId: job.siteId.isNotEmpty ? job.siteId : existing.siteId,
         round: existing.round,
         status: existing.status,
         employer: existing.employer,
@@ -219,6 +217,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
       if (selected.isEmpty) return 0;
       return selected.first.skillLevel == level ? form.totalHeadcount : 0;
     }
+
     int wageOf(SkillLevel level) {
       for (final r in job.gradeRequirements) {
         if (r.skillLevel == level) return r.dailyWageWon;
@@ -240,7 +239,9 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
           seniorWageWon: wageOf(SkillLevel.senior) > 0
               ? wageOf(SkillLevel.senior)
               : 250000,
-          midWageWon: wageOf(SkillLevel.mid) > 0 ? wageOf(SkillLevel.mid) : 200000,
+          midWageWon: wageOf(SkillLevel.mid) > 0
+              ? wageOf(SkillLevel.mid)
+              : 200000,
           juniorWageWon: wageOf(SkillLevel.junior) > 0
               ? wageOf(SkillLevel.junior)
               : 150000,
@@ -259,6 +260,96 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text('구인공고가 등록되었습니다: ${job.siteName}')));
+  }
+
+  /// 최근(내) 공고 하나를 그대로 불러와 새 공고 폼을 채웁니다 — 날짜만 바꿔 재등록
+  /// (2026-12-19 v1 기능 — 기존 공고 복제·최근 공고 빠른 재등록).
+  void _applyRecentJob(JobPostingMock job) {
+    final prefill = JobPrefillData.fromJob(job);
+    ref.read(jobRegistrationProvider.notifier).applyPrefill(prefill);
+    final filled = ref.read(jobRegistrationProvider);
+    setState(() {
+      _siteController.text = filled.siteName;
+      _addressDetailController.text = filled.addressDetail;
+      _descriptionController.text = filled.description;
+      _employerNameController.text = filled.employerName;
+      _employerPhoneController.text = filled.employerPhone;
+    });
+  }
+
+  Future<void> _openRecentJobs() async {
+    final jobs =
+        ref
+            .read(jobBoardJobsProvider)
+            .where(
+              (j) =>
+                  !j.isHidden &&
+                  j.employer.profileId == Mocks.myEmployerBundle.profileId,
+            )
+            .toList()
+          ..sort((a, b) => b.workStartDate.compareTo(a.workStartDate));
+    final picked = await showModalBottomSheet<JobPostingMock>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final textTheme = Theme.of(sheetContext).textTheme;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              0,
+              AppSpacing.md,
+              AppSpacing.md,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '최근 공고 불러오기',
+                  style: textTheme.titleMedium!.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  '기존 공고의 조건을 그대로 채웁니다. 날짜만 바꿔 새 공고로 올려 보세요.',
+                  style: textTheme.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                if (jobs.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Text('불러올 공고가 없습니다.', style: textTheme.bodySmall),
+                  )
+                else
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final job in jobs.take(12))
+                          ListTile(
+                            key: Key('job-recent-${job.id}'),
+                            title: Text(job.siteName),
+                            subtitle: Text(
+                              '${job.tradeName} · '
+                              '${_dateFormat.format(job.workStartDate)}'
+                              '~${_dateFormat.format(job.workEndDate)} · '
+                              '${job.statusLabelOn(DateTime.now())}',
+                            ),
+                            onTap: () => Navigator.of(sheetContext).pop(job),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    _applyRecentJob(picked);
   }
 
   @override
@@ -305,8 +396,10 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                       children: [
                         Text(
                           ref.watch(
-                            jobRegistrationProvider.select((s) => s.isEditing),
-                          )
+                                jobRegistrationProvider.select(
+                                  (s) => s.isEditing,
+                                ),
+                              )
                               ? '구인공고 수정'
                               : '구인공고 등록',
                           style: textTheme.headlineSmall,
@@ -326,110 +419,213 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
               child: ListView(
                 padding: const EdgeInsets.only(bottom: AppSpacing.md),
                 children: [
+                  // 최근(내) 공고 불러오기 — 새 공고 등록일 때만 보입니다 (수정 중에는 숨김).
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final editing = ref.watch(
+                        jobRegistrationProvider.select((s) => s.isEditing),
+                      );
+                      if (editing) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.xs,
+                          AppSpacing.md,
+                          0,
+                        ),
+                        child: OutlinedButton.icon(
+                          key: const Key('job-recent-load'),
+                          onPressed: _openRecentJobs,
+                          icon: const Icon(Icons.history_rounded, size: 18),
+                          label: const Text('최근 공고 불러오기'),
+                        ),
+                      );
+                    },
+                  ),
                   JobRegisterSection(
                     number: '01',
-                    title: '기본 현장 정보',
+                    title: '현장 선택',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // 진행 중 현장에서 고르기 + [새 현장] (검수 26·27)
+                        // 01 현장 선택 — `[새 현장 입력] | [기존 현장 불러오기]` 두 버튼으로
+                        // 분리했습니다 (2026-12-19 찬우 님 확정 — 드롭다운 혼재 제거).
                         Consumer(
                           builder: (context, ref, _) {
-                            final sites = ref.watch(employerSitesProvider).sites;
+                            final saved = ref.watch(
+                              jobRegistrationProvider.select(
+                                (s) => s.savedSiteMode,
+                              ),
+                            );
+                            return Row(
+                              children: [
+                                Expanded(
+                                  child: _SiteModeButton(
+                                    buttonKey: const Key('job-site-mode-new'),
+                                    label: '새 현장 입력',
+                                    icon: Icons.add_rounded,
+                                    selected: !saved,
+                                    onTap: () {
+                                      ref
+                                          .read(
+                                            jobRegistrationProvider.notifier,
+                                          )
+                                          .useNewSite();
+                                      setState(() {
+                                        _addressDetailController.text = '';
+                                      });
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                Expanded(
+                                  child: _SiteModeButton(
+                                    buttonKey: const Key('job-site-mode-saved'),
+                                    label: '기존 현장 불러오기',
+                                    icon: Icons.folder_open_rounded,
+                                    selected: saved,
+                                    onTap: () {
+                                      ref
+                                          .read(
+                                            jobRegistrationProvider.notifier,
+                                          )
+                                          .switchToSavedSiteMode();
+                                    },
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final saved = ref.watch(
+                              jobRegistrationProvider.select(
+                                (s) => s.savedSiteMode,
+                              ),
+                            );
+                            if (!saved) return const SizedBox.shrink();
+                            final sites = ref
+                                .watch(employerSitesProvider)
+                                .sites;
                             final selectedId = ref.watch(
                               jobRegistrationProvider.select((s) => s.siteId),
                             );
-                            return DropdownButtonFormField<String>(
-                              key: ValueKey(
-                                'job-site-picker-$selectedId-${sites.length}',
-                              ),
-                              // 360dp·긴 이름에서도 넘치지 않게 선택 칸을 폭에 맞춰 줄입니다.
-                              isExpanded: true,
-                              initialValue: selectedId.isEmpty
-                                  ? _newSiteValue
-                                  : (sites.any((s) => s.id == selectedId)
-                                        ? selectedId
-                                        : _newSiteValue),
-                              decoration: const InputDecoration(
-                                labelText: '현장 선택',
-                              ),
-                              items: [
-                                const DropdownMenuItem(
-                                  value: _newSiteValue,
-                                  child: Text(
-                                    '＋ 새 현장 (아래에 이름 입력)',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                            if (sites.isEmpty) {
+                              return Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.xs,
                                 ),
-                                for (final site in sites)
-                                  DropdownMenuItem(
-                                    value: site.id,
-                                    child: Text(
-                                      site.siteName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                child: Text(
+                                  '저장된 현장이 없습니다. [새 현장 입력]으로 올려 주세요.',
+                                  key: const Key('job-saved-site-empty'),
+                                  style: textTheme.bodySmall,
+                                ),
+                              );
+                            }
+                            final hasSelected = sites.any(
+                              (s) => s.id == selectedId,
+                            );
+                            return Padding(
+                              padding: const EdgeInsets.only(
+                                top: AppSpacing.xs,
+                              ),
+                              child: DropdownButtonFormField<String>(
+                                key: ValueKey(
+                                  'job-saved-site-picker-$selectedId-${sites.length}',
+                                ),
+                                // 360dp·긴 이름에서도 넘치지 않게 선택 칸을 폭에 맞춰 줄입니다.
+                                isExpanded: true,
+                                initialValue: hasSelected ? selectedId : null,
+                                decoration: const InputDecoration(
+                                  labelText: '저장된 현장',
+                                ),
+                                hint: const Text('현장을 선택하세요'),
+                                items: [
+                                  for (final site in sites)
+                                    DropdownMenuItem(
+                                      value: site.id,
+                                      child: Text(
+                                        site.siteName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
-                                  ),
-                              ],
-                              onChanged: (value) {
-                                final notifier = ref.read(
-                                  jobRegistrationProvider.notifier,
-                                );
-                                if (value == null || value == _newSiteValue) {
-                                  notifier.useNewSite();
-                                  setState(() {
-                                    _addressDetailController.text = '';
-                                  });
-                                  return;
-                                }
-                                EmployerSiteMock? picked;
-                                for (final site in sites) {
-                                  if (site.id == value) {
-                                    picked = site;
-                                    break;
+                                ],
+                                onChanged: (value) {
+                                  if (value == null) return;
+                                  EmployerSiteMock? picked;
+                                  for (final site in sites) {
+                                    if (site.id == value) {
+                                      picked = site;
+                                      break;
+                                    }
                                   }
-                                }
-                                if (picked == null) return;
-                                notifier.applySite(
-                                  siteId: picked.id,
-                                  siteName: picked.siteName,
-                                  region: picked.address.isEmpty
+                                  if (picked == null) return;
+                                  final notifier = ref.read(
+                                    jobRegistrationProvider.notifier,
+                                  );
+                                  final siteAddress = picked.address.trim();
+                                  final addressOption =
+                                      Mocks.addressOptionForAddress(
+                                        siteAddress,
+                                      );
+                                  final region = siteAddress.isEmpty
                                       ? ref.read(jobRegistrationProvider).region
-                                      : picked.address,
-                                  addressDetail: picked.address.isEmpty
+                                      : Mocks.regionForSiteAddress(siteAddress);
+                                  final addressDetail = siteAddress.isEmpty
                                       ? ref
                                             .read(jobRegistrationProvider)
                                             .addressDetail
-                                      : picked.address,
-                                  startDate: picked.startDate,
-                                  endDate: picked.endDate,
-                                );
-                                final trade = picked.processes.isEmpty
-                                    ? null
-                                    : picked.processes.first.name;
-                                if (trade != null) notifier.setTrade(trade);
-                                setState(() {
-                                  _siteController.text = picked!.siteName;
-                                  _addressDetailController.text = picked.address;
-                                });
-                              },
+                                      : siteAddress;
+                                  notifier.applySite(
+                                    siteId: picked.id,
+                                    siteName: picked.siteName,
+                                    region: region,
+                                    addressDetail: addressDetail,
+                                    startDate: picked.startDate,
+                                    endDate: picked.endDate,
+                                  );
+                                  if (addressOption != null) {
+                                    notifier.setAddress(
+                                      region: region,
+                                      addressDetail: addressDetail,
+                                      latitude: addressOption.latitude,
+                                      longitude: addressOption.longitude,
+                                    );
+                                  }
+                                  final trade = picked.processes.isEmpty
+                                      ? null
+                                      : picked.processes.first.name;
+                                  if (trade != null) notifier.setTrade(trade);
+                                  setState(() {
+                                    _siteController.text = picked!.siteName;
+                                    _addressDetailController.text =
+                                        addressDetail;
+                                  });
+                                },
+                              ),
                             );
                           },
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         Consumer(
                           builder: (context, ref, _) {
-                            final siteName = ref.watch(
+                            final saved = ref.watch(
                               jobRegistrationProvider.select(
-                                (s) => s.siteName,
+                                (s) => s.savedSiteMode,
                               ),
+                            );
+                            final siteName = ref.watch(
+                              jobRegistrationProvider.select((s) => s.siteName),
                             );
                             return TextField(
                               key: const Key('job-site-name'),
                               controller: _siteController,
+                              // 기존 현장을 불러온 경우 현장 이름은 그 현장 값을 그대로 보여 줍니다.
+                              readOnly: saved,
                               decoration: InputDecoration(
-                                labelText: '현장명(공고 제목)',
+                                labelText: saved ? '현장명' : '현장명(공고 제목)',
                                 hintText: '예) 강남구 역삼동 아파트 인테리어 목공 공사',
                                 errorText:
                                     _siteNameTouched && siteName.trim().isEmpty
@@ -453,6 +649,11 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                             final region = ref.watch(
                               jobRegistrationProvider.select((s) => s.region),
                             );
+                            final saved = ref.watch(
+                              jobRegistrationProvider.select(
+                                (s) => s.savedSiteMode,
+                              ),
+                            );
                             return Row(
                               children: [
                                 Expanded(
@@ -461,10 +662,12 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                     style: textTheme.bodyMedium,
                                   ),
                                 ),
-                                TextButton(
-                                  onPressed: _pickMockAddress,
-                                  child: const Text('우편번호 찾기'),
-                                ),
+                                // 기존 현장을 불러오면 주소도 그 현장 값을 그대로 씁니다.
+                                if (!saved)
+                                  TextButton(
+                                    onPressed: _pickMockAddress,
+                                    child: const Text('우편번호 찾기'),
+                                  ),
                               ],
                             );
                           },
@@ -473,7 +676,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                         TextField(
                           controller: _addressDetailController,
                           readOnly: true,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: '기본 주소',
                             hintText: '우편번호 찾기로 주소를 선택해 주세요',
                           ),
@@ -577,10 +780,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                 ),
                               ),
                             const SizedBox(height: AppSpacing.sm),
-                            Text(
-                              '모집 등급 (복수 선택)',
-                              style: textTheme.titleSmall,
-                            ),
+                            Text('모집 등급 (복수 선택)', style: textTheme.titleSmall),
                             const SizedBox(height: AppSpacing.xxs),
                             Text(
                               '여러 등급을 열어 두고 총 인원만 뽑을 수 있습니다 — 예) 기공·준공 중 1명',
@@ -765,8 +965,8 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                               selected: selected.contains(
                                                 tradeChips[i],
                                               ),
-                                              onSelected: (_) => notifier
-                                                  .toggleEquipment(
+                                              onSelected: (_) =>
+                                                  notifier.toggleEquipment(
                                                     tradeChips[i],
                                                   ),
                                             ),
@@ -780,9 +980,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                 Align(
                                   alignment: Alignment.centerLeft,
                                   child: RegisterSelectChip(
-                                    key: const Key(
-                                      'job-equipment-common-chip',
-                                    ),
+                                    key: const Key('job-equipment-common-chip'),
                                     label: Mocks.commonEquipmentChip,
                                     selected: selected.contains(
                                       Mocks.commonEquipmentChip,
@@ -872,7 +1070,9 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                     // 주차 가능 — 누를 때마다 가능/불가가 확실히 바뀝니다 (검수 30)
                                     RegisterSelectChip(
                                       key: const Key('job-parking-chip'),
-                                      label: parking == true ? '주차 가능' : '주차 불가',
+                                      label: parking == true
+                                          ? '주차 가능'
+                                          : '주차 불가',
                                       selected: parking == true,
                                       onSelected: (_) => notifier.setParking(
                                         parking == true ? false : true,
@@ -904,7 +1104,9 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                           Text(
                                             '식사 제공 (기본)',
                                             style: textTheme.labelMedium!
-                                                .copyWith(color: AppColors.gold),
+                                                .copyWith(
+                                                  color: AppColors.gold,
+                                                ),
                                           ),
                                         ],
                                       ),
@@ -1162,8 +1364,11 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                         ),
                       ElevatedButton(
                         onPressed: summary.$4 ? _submit : null,
-                        child: ref.watch(
-                              jobRegistrationProvider.select((s) => s.isEditing),
+                        child:
+                            ref.watch(
+                              jobRegistrationProvider.select(
+                                (s) => s.isEditing,
+                              ),
                             )
                             ? const Text('수정 저장')
                             : const Text('구인 공고 등록하기'),
@@ -1174,6 +1379,66 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
               },
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 01 현장 선택 — `[새 현장 입력] | [기존 현장 불러오기]` 두 버튼 중 하나
+/// (2026-12-19 찬우 님 확정: 드롭다운 혼재 방식을 없애고 두 버튼으로 분리).
+class _SiteModeButton extends StatelessWidget {
+  const _SiteModeButton({
+    required this.buttonKey,
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Key buttonKey;
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final fg = selected ? AppColors.textOnGold : AppColors.textSecondary;
+    return Material(
+      color: selected ? AppColors.gold : AppColors.chipBackground,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadii.borderMd,
+        side: BorderSide(color: selected ? AppColors.gold : AppColors.divider),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: buttonKey,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: AppSpacing.xs,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: AppSpacing.iconSm, color: fg),
+              const SizedBox(width: AppSpacing.xxs),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelMedium!.copyWith(
+                    color: fg,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

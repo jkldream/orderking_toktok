@@ -59,7 +59,9 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
   String _siteNameOf(ContractMock c, Map<String, EmployerSiteMock> sites) {
     final site = sites[c.siteId];
     final name = site?.siteName ?? c.snapshot?.siteName ?? '';
-    return name.trim().isNotEmpty ? name : (c.trade.isNotEmpty ? c.trade : '현장');
+    return name.trim().isNotEmpty
+        ? name
+        : (c.trade.isNotEmpty ? c.trade : '현장');
   }
 
   void _openJobsBoard() {
@@ -166,7 +168,24 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
               selected: _stage,
               counts: counts,
               onSelect: (stage) => setState(() => _stage = stage),
-            ),            Expanded(
+            ),
+            // 탭별 상태 기준 한 줄 — 체결확정·입금대기를 헷갈리지 않게 (2026-12-19 조민2 검수 5).
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.xs,
+                AppSpacing.md,
+                AppSpacing.xxs,
+              ),
+              child: Text(
+                _stageHintOf(_stage),
+                key: const Key('employer-stage-hint'),
+                style: textTheme.bodySmall!.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            Expanded(
               child: _stage == EmployerJobStage.recruiting
                   ? _recruitingList(
                       context,
@@ -188,6 +207,15 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
     );
   }
 
+  /// 탭 이름만으로는 구분이 어려운 세 단계를 한 줄로 풀어 씁니다.
+  static String _stageHintOf(EmployerJobStage stage) => switch (stage) {
+    EmployerJobStage.recruiting =>
+      '모집 중인 공고와 지원자·대기 현황입니다. 마감·지난 공고는 아래에 따로 모았습니다.',
+    EmployerJobStage.hired => '체결 확정 — 작업이 아직 끝나지 않아 입금 확인을 기다리는 계약입니다.',
+    EmployerJobStage.paymentDue => '입금 대기 — 작업은 끝났고 입금 확인을 기다리는 계약입니다.',
+    EmployerJobStage.done => '완료 — 입금 확인까지 마친 계약입니다.',
+  };
+
   Widget _emptyStage(EmployerJobStage stage) {
     final textTheme = Theme.of(context).textTheme;
     final (message, hint) = switch (stage) {
@@ -203,10 +231,7 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
         '입금을 기다리는 계약이 없습니다.',
         '작업 종료일이 지나면 여기서 입금 확인을 요청합니다.',
       ),
-      EmployerJobStage.done => (
-        '끝난 계약이 아직 없습니다.',
-        '입금 확인을 마친 계약이 여기에 남습니다.',
-      ),
+      EmployerJobStage.done => ('끝난 계약이 아직 없습니다.', '입금 확인을 마친 계약이 여기에 남습니다.'),
     };
     return Center(
       child: Padding(
@@ -214,7 +239,11 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(message, style: textTheme.bodyMedium, textAlign: TextAlign.center),
+            Text(
+              message,
+              style: textTheme.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               hint,
@@ -313,10 +342,7 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
                       children: [
                         _Badge(label: statusLabel, color: statusColor),
                         if (job.isPrivate)
-                          _Badge(
-                            label: '비공개',
-                            color: AppColors.info,
-                          ),
+                          _Badge(label: '비공개', color: AppColors.info),
                         if (job.recruitAsTeam)
                           _Badge(label: '팀', color: AppColors.gold),
                       ],
@@ -350,10 +376,7 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
                         }
                       },
                       itemBuilder: (context) => const [
-                        PopupMenuItem(
-                          value: '공고 수정',
-                          child: Text('공고 수정'),
-                        ),
+                        PopupMenuItem(value: '공고 수정', child: Text('공고 수정')),
                       ],
                     ),
                 ],
@@ -395,8 +418,10 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     foregroundColor: AppColors.gold,
                   ),
-                  icon: const Icon(Icons.people_alt_outlined,
-                      size: AppSpacing.iconSm),
+                  icon: const Icon(
+                    Icons.people_alt_outlined,
+                    size: AppSpacing.iconSm,
+                  ),
                   label: const Text(
                     '지원자 관리',
                     style: TextStyle(fontWeight: FontWeight.w700),
@@ -457,7 +482,9 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
     final paidDays = c.confirmedPayDays.length;
     final payableDays = c.payableDays.length;
     final worker = c.workerName.trim().isEmpty
-        ? (c.teamLeaderName.trim().isEmpty ? '팀 계약' : '팀 계약 · 팀장 ${c.teamLeaderName}')
+        ? (c.teamLeaderName.trim().isEmpty
+              ? '팀 계약'
+              : '팀 계약 · 팀장 ${c.teamLeaderName}')
         : '${c.workerName}${c.techTier.isEmpty ? '' : ' · ${c.techTier}'}';
     final hasSite = c.siteId.isNotEmpty && siteById.containsKey(c.siteId);
 
@@ -491,9 +518,9 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
                             label: '${c.contractRound}차',
                             color: AppColors.info,
                           ),
-                        if (locked)
+                        if (locked || settlement == ContractSettlement.done)
                           _Badge(
-                            label: '최종 확정 · 수정 잠금',
+                            label: '계약 문서 확정',
                             color: AppColors.success,
                             icon: Icons.lock_outline,
                           ),
@@ -515,15 +542,26 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
                 style: textTheme.titleSmall,
               ),
               const SizedBox(height: AppSpacing.hairline),
-              Text(
-                '$worker · ${c.trade}',
-                style: textTheme.bodySmall,
-              ),
+              Text('$worker · ${c.trade}', style: textTheme.bodySmall),
               Text(
                 '${MoneyFormat.poom(c.totalPoom)}품 · '
                 '${MoneyFormat.won(c.totalAmount)} · '
-                '입금 확인 $paidDays/$payableDays일',
+                '입금 확인 ${paidDays}일차 / ${payableDays}일',
+                key: Key('employer-status-contract-payment-${c.id}'),
                 style: textTheme.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.xxs),
+              // 입금 확인 진행률 — `3/4일`이 날짜로 읽히지 않게 `3일차 / 4일`로 쓰고
+              // 막대로도 보여 줍니다 (2026-12-19 조민2 검수 5).
+              ClipRRect(
+                borderRadius: AppRadii.borderPill,
+                child: LinearProgressIndicator(
+                  value: payableDays <= 0
+                      ? 0
+                      : (paidDays / payableDays).clamp(0, 1),
+                  minHeight: AppSpacing.n5,
+                  semanticsLabel: '입금 확인 $paidDays일차 / $payableDays일',
+                ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Wrap(
@@ -544,8 +582,10 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         foregroundColor: AppColors.textSecondary,
                       ),
-                      icon: const Icon(Icons.calendar_month_outlined,
-                          size: AppSpacing.iconSm),
+                      icon: const Icon(
+                        Icons.calendar_month_outlined,
+                        size: AppSpacing.iconSm,
+                      ),
                       label: const Text('현장'),
                     ),
                   TextButton.icon(
@@ -559,8 +599,10 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       foregroundColor: AppColors.gold,
                     ),
-                    icon: const Icon(Icons.description_outlined,
-                        size: AppSpacing.iconSm),
+                    icon: const Icon(
+                      Icons.description_outlined,
+                      size: AppSpacing.iconSm,
+                    ),
                     label: const Text(
                       '계약 문서',
                       style: TextStyle(fontWeight: FontWeight.w700),

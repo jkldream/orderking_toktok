@@ -34,9 +34,9 @@ class TeamMonthCalendarSection extends ConsumerStatefulWidget {
 }
 
 enum TeamCalendarTab {
-  order('오더'),
-  worked('근무한 날'),
-  workedPlanned('근무한 날 + 배치 예정');
+  order('현장 일정'),
+  worked('출역한 날'),
+  workedPlanned('출역 + 배치 예정');
 
   const TeamCalendarTab(this.label);
 
@@ -389,7 +389,9 @@ class _TeamMonthCalendarSectionState
         Row(
           children: [
             Text(
-              '팀장 월 달력',
+              // 팀원 화면에서는 이 달력이 내 달력이다 — `팀장`을 붙이지 않습니다
+              // (2026-12-19 다현 검수 5).
+              widget.readOnly ? '팀 월 달력' : '팀장 월 달력',
               style: textTheme.titleMedium!.copyWith(
                 fontWeight: FontWeight.w800,
               ),
@@ -499,8 +501,11 @@ class _TeamMonthCalendarSectionState
           for (final c in calendar.contracts) _siteRow(context, c),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            '오더 막대입니다. 날짜를 고르면 아래에 그날 현장 박스가 뜨고, '
-            '펼쳐서 인원 배치 화면으로 들어갑니다. 빈날은 표시하지 않습니다.',
+            widget.readOnly
+                ? '현장 일정 막대입니다. 날짜를 고르면 아래에 그날 현장 정보가 뜹니다. '
+                      '빈날은 표시하지 않습니다.'
+                : '현장 일정 막대입니다. 날짜를 고르면 아래에 그날 현장 박스가 뜨고, '
+                      '펼쳐서 인원 배치 화면으로 들어갑니다. 빈날은 표시하지 않습니다.',
             style: textTheme.bodySmall!.copyWith(color: AppColors.textTertiary),
           ),
         ] else ...[
@@ -660,10 +665,7 @@ class _TeamMonthCalendarSectionState
         ),
         const SizedBox(height: AppSpacing.xxs),
         if (dayContracts.isEmpty)
-          Text(
-            '이 날은 오더 일정이 없습니다.',
-            style: textTheme.bodySmall,
-          )
+          Text('이 날은 현장 일정이 없습니다.', style: textTheme.bodySmall)
         else
           for (final c in dayContracts)
             Padding(
@@ -758,7 +760,7 @@ class _TeamMonthCalendarSectionState
                             const SizedBox(height: AppSpacing.xxs),
                             if (widget.readOnly)
                               Text(
-                                '팀원 화면에서는 오더 일정만 보입니다.',
+                                '팀원 화면에서는 현장 일정만 보입니다.',
                                 style: textTheme.labelSmall!.copyWith(
                                   color: AppColors.textTertiary,
                                 ),
@@ -794,9 +796,7 @@ class _TeamMonthCalendarSectionState
           Text(
             '${day.month}/${day.day} 배치 ${onDay.length}명'
             '${onDay.any((a) => a.isDraft) ? ' (임시 저장 포함)' : ''}',
-            style: textTheme.labelMedium!.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            style: textTheme.labelMedium!.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppSpacing.xxs),
           for (final a in onDay)

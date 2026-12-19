@@ -372,7 +372,17 @@ void main() {
       );
       expect(find.text('제안 등급 구성 (선택)'), findsOneWidget);
       expect(find.byKey(const Key('worker-apply-desired-mix')), findsOneWidget);
-      expect(find.textContaining('등급을 바꿔 제안해도 일당은 공고에 적힌 금액 그대로입니다'), findsOneWidget);
+      // 제안 등급 구성은 **기본 접힘** — 요약 한 줄과 토글만 보입니다 (2026-12-19 다현 검수 3).
+      expect(find.text('모집 등급 그대로 지원합니다'), findsOneWidget);
+      expect(find.byKey(const Key('apply-proposal-toggle')), findsOneWidget);
+      expect(find.byKey(const Key('apply-proposal-plus-준공')), findsNothing);
+
+      // 토글을 누르면 설명과 스테퍼·메모가 펼쳐집니다.
+      await tapAt(tester, find.byKey(const Key('apply-proposal-toggle')));
+      expect(
+        find.textContaining('등급을 바꿔 제안해도 일당은 공고에 적힌 금액 그대로입니다'),
+        findsOneWidget,
+      );
 
       await tapAt(tester, find.byKey(const Key('apply-proposal-plus-준공')));
       expect(find.textContaining('제안 구성 —'), findsOneWidget);
@@ -807,7 +817,7 @@ void main() {
         find.byKey(const Key('team-member-self-settlement')),
         findsOneWidget,
       );
-      expect(find.text('내 정산 — 김성호 · 기공'), findsOneWidget);
+      expect(find.text('내 정산 — 봉담 목수 · 기공'), findsOneWidget);
       expect(find.byKey(const Key('team-member-self-amount')), findsOneWidget);
       expect(find.text('전체 정산 확인'), findsNothing);
       expect(find.text('팀원 단가·발자취'), findsNothing);
@@ -817,8 +827,8 @@ void main() {
       expect(find.text('팀원 목록 (단가 비공개)'), findsOneWidget);
       expect(find.byKey(const Key('team-wage-edit-m1')), findsNothing);
 
-      // 팀 월 달력은 하위 탭과 상관없이 맨 위에 있고 — 팀장 오더 일정은 그대로 보되 배치 편집 버튼은 없음
-      expect(find.text('팀장 월 달력'), findsOneWidget);
+      // 팀 월 달력 — 팀원 화면에서는 `팀장`을 붙이지 않습니다 (2026-12-19 다현 검수 5).
+      expect(find.text('팀 월 달력'), findsOneWidget);
       expect(find.text('보기 전용'), findsOneWidget);
       await tapAt(
         tester,
@@ -836,7 +846,7 @@ void main() {
         find.byKey(const Key('team-cal-dispatch-team-contract-1')),
         findsNothing,
       );
-      expect(find.textContaining('오더 일정만 보입니다'), findsOneWidget);
+      expect(find.textContaining('현장 일정만 보입니다'), findsOneWidget);
 
       // 팀장으로 되돌리기 — user_id == team_leader_id
       container.read(cachedTeamLeaderIdProvider.notifier).becomeLeader();

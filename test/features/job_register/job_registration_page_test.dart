@@ -29,7 +29,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('구인공고 등록'), findsOneWidget);
-    expect(find.text('기본 현장 정보'), findsOneWidget);
+    expect(find.text('현장 선택'), findsOneWidget);
     expect(find.text('기본 주소'), findsOneWidget);
     expect(find.text('모집 요건'), findsOneWidget);
     expect(find.text('준비물 및 상세내용'), findsOneWidget);

@@ -101,9 +101,7 @@ void main() {
         container: ProviderContainer(
           overrides: [
             employerSitesProvider.overrideWith(
-              (ref) => EmployerSitesNotifier(
-                initialSites: [site()],
-              ),
+              (ref) => EmployerSitesNotifier(initialSites: [site()]),
             ),
           ],
         ),
@@ -145,7 +143,10 @@ void main() {
       notifier.beginNewSiteDraft('오늘 현장');
 
       final today = DateTime.now();
-      expect(notifier.state.selectedDate, DateTime(today.year, today.month, today.day));
+      expect(
+        notifier.state.selectedDate,
+        DateTime(today.year, today.month, today.day),
+      );
       expect(notifier.state.focusedMonth.month, today.month);
     });
 
@@ -223,7 +224,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('wage-plus-기공')));
       await tester.pumpAndSettle();
       expect(
-        container.read(employerSitesProvider).siteById(s.id)!
+        container
+            .read(employerSitesProvider)
+            .siteById(s.id)!
             .processes
             .single
             .seniorWageWon,
@@ -236,7 +239,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        container.read(employerSitesProvider).siteById(s.id)!
+        container
+            .read(employerSitesProvider)
+            .siteById(s.id)!
             .processes
             .single
             .seniorWageWon,
@@ -244,7 +249,9 @@ void main() {
       );
     });
 
-    testWidgets('9·10 공고가 없으면 [구인공고 올리기] 하나만, 있으면 목록 위 [추가 구인 올리기]', (tester) async {
+    testWidgets('9·10 공고가 없으면 [구인공고 올리기] 하나만, 있으면 목록 위 [추가 구인 올리기]', (
+      tester,
+    ) async {
       final s = site();
       final container = ProviderContainer(
         overrides: [
@@ -254,31 +261,41 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      await pumpPage(tester, SiteDispatchPage(siteId: s.id), container: container);
+      await pumpPage(
+        tester,
+        SiteDispatchPage(siteId: s.id),
+        container: container,
+      );
 
       expect(find.text('구인공고 올리기'), findsOneWidget);
       expect(find.text('추가 구인 올리기'), findsNothing);
 
       final now = DateTime.now();
-      container.read(jobBoardJobsProvider.notifier).addJob(
-        JobPostingMock(
-          id: 'job-dispatch-1',
-          siteId: s.id,
-          siteName: s.siteName,
-          tradeName: '목공',
-          region: '경기 화성',
-          skillLevel: SkillLevel.senior,
-          headcount: 2,
-          dailyWage: 250000,
-          workStartDate: now,
-          workEndDate: now.add(const Duration(days: 9)),
-          description: '1차',
-          equipmentNeeded: const [],
-          employer: Mocks.employers.first,
-        ),
-      );
+      container
+          .read(jobBoardJobsProvider.notifier)
+          .addJob(
+            JobPostingMock(
+              id: 'job-dispatch-1',
+              siteId: s.id,
+              siteName: s.siteName,
+              tradeName: '목공',
+              region: '경기 화성',
+              skillLevel: SkillLevel.senior,
+              headcount: 2,
+              dailyWage: 250000,
+              workStartDate: now,
+              workEndDate: now.add(const Duration(days: 9)),
+              description: '1차',
+              equipmentNeeded: const [],
+              employer: Mocks.employers.first,
+            ),
+          );
       await tester.pumpWidget(const SizedBox.shrink());
-      await pumpPage(tester, SiteDispatchPage(siteId: s.id), container: container);
+      await pumpPage(
+        tester,
+        SiteDispatchPage(siteId: s.id),
+        container: container,
+      );
 
       expect(find.text('추가 구인 올리기'), findsOneWidget);
       expect(find.text('구인공고 올리기'), findsNothing);
@@ -295,7 +312,11 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      await pumpPage(tester, SiteDispatchPage(siteId: s.id), container: container);
+      await pumpPage(
+        tester,
+        SiteDispatchPage(siteId: s.id),
+        container: container,
+      );
 
       await tester.tap(find.text('구인공고 올리기'));
       await tester.pumpAndSettle();
@@ -379,7 +400,11 @@ void main() {
           .read(contractsProvider.notifier)
           .add(contract('c2', 'job-r2', '이차기술자'));
 
-      await pumpPage(tester, SiteDispatchPage(siteId: s.id), container: container);
+      await pumpPage(
+        tester,
+        SiteDispatchPage(siteId: s.id),
+        container: container,
+      );
 
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('contract-group-2차 추가')),
@@ -416,9 +441,7 @@ void main() {
         container: ProviderContainer(
           overrides: [
             employerSitesProvider.overrideWith(
-              (ref) => EmployerSitesNotifier(
-                initialSites: [site()],
-              ),
+              (ref) => EmployerSitesNotifier(initialSites: [site()]),
             ),
           ],
         ),
@@ -478,23 +501,25 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final now = DateTime.now();
-      container.read(jobBoardJobsProvider.notifier).addJob(
-        JobPostingMock(
-          id: 'job-team-filter',
-          siteName: '팀 모집 현장',
-          tradeName: '목공',
-          region: '경기 화성',
-          skillLevel: SkillLevel.senior,
-          headcount: 3,
-          dailyWage: 260000,
-          workStartDate: now.add(const Duration(days: 2)),
-          workEndDate: now.add(const Duration(days: 6)),
-          description: '팀 단위 모집',
-          equipmentNeeded: const [],
-          employer: Mocks.employers.first,
-          recruitAsTeam: true,
-        ),
-      );
+      container
+          .read(jobBoardJobsProvider.notifier)
+          .addJob(
+            JobPostingMock(
+              id: 'job-team-filter',
+              siteName: '팀 모집 현장',
+              tradeName: '목공',
+              region: '경기 화성',
+              skillLevel: SkillLevel.senior,
+              headcount: 3,
+              dailyWage: 260000,
+              workStartDate: now.add(const Duration(days: 2)),
+              workEndDate: now.add(const Duration(days: 6)),
+              description: '팀 단위 모집',
+              equipmentNeeded: const [],
+              employer: Mocks.employers.first,
+              recruitAsTeam: true,
+            ),
+          );
       container
           .read(jobBoardFilterProvider.notifier)
           .update(const JobBoardFilter(teamOnly: true));
@@ -554,13 +579,12 @@ void main() {
         notifier.state.siteById(id)!.processes.where((p) => p.name == '타일'),
         hasLength(1),
       );
-      expect(
-        notifier.state.siteById(id)!.processes.single.seniorHeadcount,
-        3,
-      );
+      expect(notifier.state.siteById(id)!.processes.single.seniorHeadcount, 3);
     });
 
-    testWidgets('26·27·28·30 공고 작성 화면 — 현장 선택·공개/비공개·식사 고정·주차 토글', (tester) async {
+    testWidgets('26·27·28·30 공고 작성 화면 — 현장 선택·공개/비공개·식사 고정·주차 토글', (
+      tester,
+    ) async {
       final s = site();
       final container = await pumpPage(
         tester,
@@ -574,17 +598,23 @@ void main() {
         ),
       );
 
-      // 현장 선택 드롭다운 (진행 중 현장 + 새 현장 = 2개)
-      final picker = find.byKey(const ValueKey('job-site-picker--1'));
+      // 01 현장 선택 — `[새 현장 입력] | [기존 현장 불러오기]` 두 버튼 (2026-12-19 개편).
+      // 처음에는 `새 현장 입력`이고, `기존 현장 불러오기`를 눌러야 저장된 현장 목록이 열립니다.
+      expect(find.byKey(const Key('job-site-mode-new')), findsOneWidget);
+      expect(find.byKey(const Key('job-site-mode-saved')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('job-saved-site-picker--1')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const Key('job-site-mode-saved')));
+      await tester.pumpAndSettle();
+      final picker = find.byKey(const ValueKey('job-saved-site-picker--1'));
       expect(picker, findsOneWidget);
       await tester.tap(picker);
       await tester.pumpAndSettle();
       await tester.tap(find.text(s.siteName).last);
       await tester.pumpAndSettle();
-      expect(
-        container.read(jobRegistrationProvider).siteId,
-        s.id,
-      );
+      expect(container.read(jobRegistrationProvider).siteId, s.id);
 
       // 공개 / 비공개 선택은 **보류**입니다 (2026-12-18 팀장 지시) —
       // 등록 화면에는 선택 칸이 없고, 등록하는 공고는 늘 공개입니다.
@@ -687,39 +717,43 @@ void main() {
       );
       final now = DateTime.now();
       // 이 공종의 열린 공개 공고 하나 + 비공개 공고 하나
-      container.read(jobBoardJobsProvider.notifier).addJob(
-        JobPostingMock(
-          id: 'job-open-contact',
-          siteName: '인맥 공개 공고',
-          tradeName: ace.tradeCode,
-          region: '경기 화성',
-          skillLevel: SkillLevel.senior,
-          headcount: 1,
-          dailyWage: 250000,
-          workStartDate: now.add(const Duration(days: 1)),
-          workEndDate: now.add(const Duration(days: 2)),
-          description: '공개',
-          equipmentNeeded: const [],
-          employer: Mocks.employers.first,
-        ),
-      );
-      container.read(jobBoardJobsProvider.notifier).addJob(
-        JobPostingMock(
-          id: 'job-private-contact',
-          siteName: '인맥 전용',
-          tradeName: ace.tradeCode,
-          region: '경기 화성',
-          skillLevel: SkillLevel.senior,
-          headcount: 1,
-          dailyWage: 250000,
-          workStartDate: now.add(const Duration(days: 1)),
-          workEndDate: now.add(const Duration(days: 2)),
-          description: '비공개',
-          equipmentNeeded: const [],
-          employer: Mocks.employers.first,
-          isPrivate: true,
-        ),
-      );
+      container
+          .read(jobBoardJobsProvider.notifier)
+          .addJob(
+            JobPostingMock(
+              id: 'job-open-contact',
+              siteName: '인맥 공개 공고',
+              tradeName: ace.tradeCode,
+              region: '경기 화성',
+              skillLevel: SkillLevel.senior,
+              headcount: 1,
+              dailyWage: 250000,
+              workStartDate: now.add(const Duration(days: 1)),
+              workEndDate: now.add(const Duration(days: 2)),
+              description: '공개',
+              equipmentNeeded: const [],
+              employer: Mocks.employers.first,
+            ),
+          );
+      container
+          .read(jobBoardJobsProvider.notifier)
+          .addJob(
+            JobPostingMock(
+              id: 'job-private-contact',
+              siteName: '인맥 전용',
+              tradeName: ace.tradeCode,
+              region: '경기 화성',
+              skillLevel: SkillLevel.senior,
+              headcount: 1,
+              dailyWage: 250000,
+              workStartDate: now.add(const Duration(days: 1)),
+              workEndDate: now.add(const Duration(days: 2)),
+              description: '비공개',
+              equipmentNeeded: const [],
+              employer: Mocks.employers.first,
+              isPrivate: true,
+            ),
+          );
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(Key('contact-propose-${ace.workerId}')));
@@ -732,8 +766,14 @@ void main() {
       expect(find.byKey(const Key('propose-selected-detail')), findsNothing);
       expect(find.text('비공개'), findsNothing);
       // 비공개 공고는 고를 수 있는 목록에 올라오지 않습니다.
-      expect(find.byKey(const Key('propose-existing-job-private-contact')), findsNothing);
-      expect(find.byKey(const Key('propose-existing-job-open-contact')), findsOneWidget);
+      expect(
+        find.byKey(const Key('propose-existing-job-private-contact')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('propose-existing-job-open-contact')),
+        findsOneWidget,
+      );
     });
   });
 
@@ -775,7 +815,10 @@ void main() {
     testWidgets('37·38 회사 정보 화면에 활동 지역 추가 버튼과 구 선택 칸이 있다', (tester) async {
       await pumpPage(tester, const CompanyInfoPageHost());
       expect(find.byKey(const Key('company-add-region')), findsOneWidget);
-      expect(find.byKey(const Key('region-gu-경기-화성시-활동 지역 1 · 시/군/구')), findsOneWidget);
+      expect(
+        find.byKey(const Key('region-gu-경기-화성시-활동 지역 1 · 시/군/구')),
+        findsOneWidget,
+      );
       expect(find.textContaining('최대 5곳'), findsWidgets);
     });
   });

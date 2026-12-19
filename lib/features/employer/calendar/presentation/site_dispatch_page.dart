@@ -236,68 +236,63 @@ class _ProcessDispatchPanel extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '${process.name} · '
-                '${process.startDate.month}/${process.startDate.day}'
-                ' ~ ${process.endDate.month}/${process.endDate.day}'
-                ' · ${process.days}일',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.titleSmall,
-              ),
-              const SizedBox(height: AppSpacing.hairline),
               Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '인건비 ${MoneyFormat.won(process.laborCostWon)}'
-                          ' · 자재비 ${MoneyFormat.won(process.materialCostWon)}',
-                          style: textTheme.labelSmall!.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        Text(
-                          '총 공사 금액 ${MoneyFormat.won(process.totalCostWon)}'
-                          ' (${process.days}일 기준)',
-                          style: textTheme.labelSmall!.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      '${process.name} · '
+                      '${process.startDate.month}/${process.startDate.day}'
+                      ' ~ ${process.endDate.month}/${process.endDate.day}'
+                      ' · ${process.days}일',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleSmall,
                     ),
                   ),
-                  TextButton(
+                  // 일당은 아래 인원 옆에서만 고칩니다 — 시트는 자재비만 (2026-12-19 조민2 검수 3).
+                  OutlinedButton.icon(
+                    key: const Key('process-material-button'),
                     onPressed: () => _openCostSheet(context, ref),
-                    style: TextButton.styleFrom(
+                    icon: const Icon(Icons.receipt_long_outlined, size: 16),
+                    label: const Text('자재비'),
+                    style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 32),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.xs,
                       ),
                     ),
-                    child: const Text('일당·자재비'),
                   ),
                 ],
               ),
+              // 공종이 여럿일 때만 이 공종의 금액을 따로 보여 줍니다 — 한 공종뿐이면
+              // 위 `예상 공사 금액 (계획)` 카드와 똑같은 숫자가 두 번 찍힙니다
+              // (2026-12-19 조민2 검수 3).
+              if (site.processes.length > 1) ...[
+                const SizedBox(height: AppSpacing.hairline),
+                Text(
+                  '이 공종 인건비 ${MoneyFormat.won(process.laborCostWon)}'
+                  ' · 자재비 ${MoneyFormat.won(process.materialCostWon)}'
+                  ' · 총 공사 금액 ${MoneyFormat.won(process.totalCostWon)}'
+                  ' (${process.days}일 기준)',
+                  key: const Key('process-cost-line'),
+                  style: textTheme.labelSmall!.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        Text(
-          '이 공종 필요 인원 · 일당 · ${process.name}',
-          style: textTheme.titleSmall,
-        ),
+        Text('이 공종 필요 인원 · 일당 · ${process.name}', style: textTheme.titleSmall),
         const SizedBox(height: AppSpacing.hairline),
         Text(
           '등급별 인원 옆에서 일당을 +/− 하거나 직접 고칠 수 있습니다. '
           '저장한 일당은 그대로 구인공고에 실립니다. '
           '(현장 카드의 인원은 전체 공종 합계, 여기는 ${process.name} 공종만)',
-          style: textTheme.labelSmall!.copyWith(
-            color: AppColors.textTertiary,
-          ),
+          style: textTheme.labelSmall!.copyWith(color: AppColors.textTertiary),
         ),
         const SizedBox(height: AppSpacing.sm),
         _HeadcountWageRow(
@@ -402,9 +397,7 @@ class _ProcessDispatchPanel extends ConsumerWidget {
         Text(
           '차수별로 나눠 보여 줍니다. 워커 줄을 누르면 그 자리에서 날짜별 품수를 고칠 수 있습니다. '
           '팀 계약은 팀장과 등급별 인원수만 보이고, 팀원 이름·연락처는 표시하지 않습니다.',
-          style: textTheme.labelSmall!.copyWith(
-            color: AppColors.textTertiary,
-          ),
+          style: textTheme.labelSmall!.copyWith(color: AppColors.textTertiary),
         ),
         const SizedBox(height: AppSpacing.xs),
         if (contracts.isEmpty && teamRows.isEmpty)
@@ -413,7 +406,8 @@ class _ProcessDispatchPanel extends ConsumerWidget {
             style: textTheme.bodySmall,
           )
         else ...[
-          for (final exposure in teamRows) _TeamPlacementRow(exposure: exposure),
+          for (final exposure in teamRows)
+            _TeamPlacementRow(exposure: exposure),
           if (contracts.isNotEmpty)
             ..._contractGroups(context, site, process, jobs, contracts, poom),
         ],
@@ -471,21 +465,27 @@ class _ProcessDispatchPanel extends ConsumerWidget {
     List<ContractMock> contracts,
     PoomLedgerNotifier poom,
   ) {
-    final groups = <({String label, DateTime start, DateTime end, List<ContractMock> rows})>[];
+    final groups =
+        <
+          ({
+            String label,
+            DateTime start,
+            DateTime end,
+            List<ContractMock> rows,
+          })
+        >[];
     for (final job in jobs) {
       final rows = contracts.where((c) => c.jobId == job.id).toList();
       if (rows.isEmpty) continue;
       final label = job.round <= 1 ? '1차' : '${job.round}차 추가';
-      groups.add(
-        (
-          label: label,
-          start: job.workStartDate,
-          end: job.workEndDate,
-          rows: rows,
-        ),
-      );
+      groups.add((
+        label: label,
+        start: job.workStartDate,
+        end: job.workEndDate,
+        rows: rows,
+      ));
     }
-    // 차수와 무관한 계약(공고 없이 들어온 체결)은 마지막 줄로.
+    // 차수와 무관한 계약(공고 없이 들어온 체결)은 마지막 줄로 — `개별 체결`.
     final known = {
       for (final job in jobs)
         if (contracts.any((c) => c.jobId == job.id)) job.id,
@@ -494,19 +494,18 @@ class _ProcessDispatchPanel extends ConsumerWidget {
     if (rest.isNotEmpty) {
       final starts = rest.map((c) => c.startDate).toList()..sort();
       final ends = rest.map((c) => c.endDate).toList()..sort();
-      groups.add(
-        (
-          label: '기타 체결',
-          start: starts.first,
-          end: ends.last,
-          rows: rest,
-        ),
-      );
+      groups.add((
+        label: '개별 체결',
+        start: starts.first,
+        end: ends.last,
+        rows: rest,
+      ));
     }
 
     final widgets = <Widget>[];
     for (final group in groups) {
-      final days = DateTime(group.end.year, group.end.month, group.end.day)
+      final days =
+          DateTime(group.end.year, group.end.month, group.end.day)
               .difference(
                 DateTime(group.start.year, group.start.month, group.start.day),
               )
@@ -514,7 +513,12 @@ class _ProcessDispatchPanel extends ConsumerWidget {
           1;
       widgets.add(
         Padding(
-          padding: const EdgeInsets.fromLTRB(0, AppSpacing.xs, 0, AppSpacing.xxs),
+          padding: const EdgeInsets.fromLTRB(
+            0,
+            AppSpacing.xs,
+            0,
+            AppSpacing.xxs,
+          ),
           child: Text(
             '${group.label} · '
             '${DateFormat('M/d').format(group.start)}~'
@@ -598,12 +602,22 @@ class _ProcessDispatchPanel extends ConsumerWidget {
     EmployerSiteMock site,
     SiteProcessMock process,
   ) {
+    // 이미 고른 현장의 이름·기본 주소·좌표를 그대로 전달합니다 — 인력배치에서
+    // 넘어온 공고는 주소를 다시 고를 필요가 없습니다 (2026-12-19 조민2 검수 2).
+    final addressOption = Mocks.addressOptionForAddress(site.address);
+    final addressDetail = site.address.trim().isNotEmpty
+        ? site.address.trim()
+        : (addressOption?.fullAddress ?? '');
     ref.read(jobRegistrationPrefillProvider.notifier).state = JobPrefillData(
       siteId: site.id,
       siteName: site.siteName,
       trade: process.name,
       startDate: process.startDate,
       endDate: process.endDate,
+      region: Mocks.regionForSiteAddress(site.address),
+      addressDetail: addressDetail,
+      latitude: addressOption?.latitude,
+      longitude: addressOption?.longitude,
       senior: process.seniorHeadcount,
       mid: process.midHeadcount,
       junior: process.juniorHeadcount,
@@ -638,7 +652,6 @@ class _ProcessDispatchPanel extends ConsumerWidget {
       context,
     ).showSnackBar(const SnackBar(content: Text('일당·자재비를 저장했습니다.')));
   }
-
 }
 
 /// 구인 1차·2차·3차 카드 — 상태(공고 중/마감) + 체결 리스트
@@ -693,10 +706,7 @@ class _RoundCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.xxs),
           // 복수 등급 공개 모집 — `기공·준공 · 1명` + 등급별 일당
           if (job.isOpenGradePool) ...[
-            Text(
-              job.recruitHeadcountLabel,
-              style: textTheme.bodySmall,
-            ),
+            Text(job.recruitHeadcountLabel, style: textTheme.bodySmall),
             Text(
               [
                 for (final r in job.effectiveGradeRequirements)
@@ -787,9 +797,7 @@ class _PlacementRow extends ConsumerWidget {
               if (locked) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text(
-                      '정산이 최종 확정되어 잠겼습니다. 품수는 더 고칠 수 없습니다.',
-                    ),
+                    content: Text('정산이 최종 확정되어 잠겼습니다. 품수는 더 고칠 수 없습니다.'),
                   ),
                 );
                 return;
@@ -839,8 +847,7 @@ class _PlacementRow extends ConsumerWidget {
                               runSpacing: AppSpacing.hairline,
                               children: [
                                 for (final grade in kTeamGrades)
-                                  if ((contract
-                                              .teamGradeHeadcounts[grade] ??
+                                  if ((contract.teamGradeHeadcounts[grade] ??
                                           0) >
                                       0)
                                     OkChip(
@@ -877,8 +884,7 @@ class _PlacementRow extends ConsumerWidget {
                     ),
                   if (contract.autoConfirmedAt != null)
                     const OkChip(label: '무응답 자동 확정'),
-                  if (locked)
-                    const OkChip(label: '최종 확정 · 수정 잠금'),
+                  if (locked) const OkChip(label: '최종 확정 · 수정 잠금'),
                   if (claim == UnpaidClaimState.grace)
                     OkChip(
                       label: '이의 유예 ${contract.unpaidGraceDaysLeft(today)}일',
@@ -892,64 +898,73 @@ class _PlacementRow extends ConsumerWidget {
                   Icon(
                     locked ? Icons.lock_outline : Icons.edit_note,
                     size: 20,
-                    color: locked
-                        ? AppColors.success
-                        : AppColors.textSecondary,
+                    color: locked ? AppColors.success : AppColors.textSecondary,
                   ),
                 ],
               ),
             ),
           ),
           const Divider(height: 1),
+          // 액션 버튼 — 상태 표시처럼 보이던 금색 텍스트 버튼을 외곽선·아이콘
+          // 버튼으로 바꿉니다 (2026-12-19 조민2 검수 7).
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
-            child: Row(
+            padding: const EdgeInsets.all(AppSpacing.xxs),
+            child: Wrap(
+              spacing: AppSpacing.xxs,
+              runSpacing: AppSpacing.xxs,
               children: [
-                Expanded(
-                  child: TextButton(
-                    onPressed: () {
-                      final next = !contract.noShow;
-                      ref
-                          .read(contractsProvider.notifier)
-                          .setNoShow(contract.id, next);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            next
-                                ? '${contract.workerName} 님을 미출역으로 기록했습니다.'
-                                : '미출역을 정정했습니다.',
-                          ),
+                _PlacementAction(
+                  buttonKey: Key('contract-noshow-${contract.id}'),
+                  icon: contract.noShow
+                      ? Icons.undo_rounded
+                      : Icons.person_off_outlined,
+                  label: contract.noShow ? '미출역 정정' : '미출역',
+                  color: contract.noShow
+                      ? AppColors.warning
+                      : AppColors.textPrimary,
+                  onPressed: () {
+                    final next = !contract.noShow;
+                    ref
+                        .read(contractsProvider.notifier)
+                        .setNoShow(contract.id, next);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          next
+                              ? '${contract.workerName} 님을 미출역으로 기록했습니다.'
+                              : '미출역을 정정했습니다.',
                         ),
-                      );
-                    },
-                    child: Text(contract.noShow ? '미출역 정정' : '미출역'),
-                  ),
+                      ),
+                    );
+                  },
                 ),
-                const SizedBox(width: AppSpacing.xxs),
-                Expanded(
-                  child: TextButton(
-                    onPressed: contract.paymentSent
-                        ? () => _showPaymentAlreadySent(context)
-                        : () => _openPaymentSheet(context, ref),
-                    child: Text(contract.paymentSent ? '입금 완료 표시됨' : '입금 완료'),
-                  ),
+                _PlacementAction(
+                  buttonKey: Key('contract-payment-${contract.id}'),
+                  icon: contract.paymentSent
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.payments_outlined,
+                  label: contract.paymentSent ? '입금 완료 표시됨' : '입금 완료',
+                  color: contract.paymentSent
+                      ? AppColors.success
+                      : AppColors.textPrimary,
+                  onPressed: contract.paymentSent
+                      ? () => _showPaymentAlreadySent(context)
+                      : () => _openPaymentSheet(context, ref),
                 ),
-                const SizedBox(width: AppSpacing.xxs),
-                Expanded(
-                  child: TextButton(
-                    key: Key('contract-period-${contract.id}'),
-                    onPressed: () => _openPeriodSheet(context, ref),
-                    child: const Text('계약 기간'),
-                  ),
+                _PlacementAction(
+                  buttonKey: Key('contract-period-${contract.id}'),
+                  icon: Icons.date_range_outlined,
+                  label: '계약 기간',
+                  color: AppColors.textPrimary,
+                  onPressed: () => _openPeriodSheet(context, ref),
                 ),
-                const SizedBox(width: AppSpacing.xxs),
                 // 계약 확정 문서 한 장 — 일당/도급/견적 확정, 양쪽 확인·잠금 (스펙 1.2)
-                Expanded(
-                  child: TextButton(
-                    key: Key('contract-doc-${contract.id}'),
-                    onPressed: () => context.push('/contract/${contract.id}'),
-                    child: const Text('계약 문서'),
-                  ),
+                _PlacementAction(
+                  buttonKey: Key('contract-doc-${contract.id}'),
+                  icon: Icons.description_outlined,
+                  label: '계약 문서',
+                  color: AppColors.textPrimary,
+                  onPressed: () => context.push('/contract/${contract.id}'),
                 ),
               ],
             ),
@@ -1022,9 +1037,7 @@ class _PlacementRow extends ConsumerWidget {
     final zeroDays = contract.days.length - payableDays.length;
     if (payableDays.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('0품(휴무·우천)만 있는 계약은 정산 대상이 아닙니다.'),
-        ),
+        const SnackBar(content: Text('0품(휴무·우천)만 있는 계약은 정산 대상이 아닙니다.')),
       );
       return;
     }
@@ -1120,8 +1133,7 @@ class _PlacementRow extends ConsumerWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(switch (outcome) {
-            PaymentMarkOutcome.alreadySent =>
-              '이미 입금 완료로 표시했습니다 · 워커 확인을 기다립니다',
+            PaymentMarkOutcome.alreadySent => '이미 입금 완료로 표시했습니다 · 워커 확인을 기다립니다',
             PaymentMarkOutcome.noPayableDays =>
               '0품(휴무·우천)만 있는 계약은 정산 대상이 아닙니다.',
             _ => '계약을 찾을 수 없습니다.',
@@ -1200,10 +1212,7 @@ class _PeriodAdjustSheetState extends State<_PeriodAdjustSheet> {
               style: textTheme.titleMedium,
             ),
             const SizedBox(height: AppSpacing.xxs),
-            Text(
-              '지금 종료일 ${_label(_origin)}',
-              style: textTheme.bodySmall,
-            ),
+            Text('지금 종료일 ${_label(_origin)}', style: textTheme.bodySmall),
             const SizedBox(height: AppSpacing.sm),
             Row(
               children: [
@@ -1227,9 +1236,8 @@ class _PeriodAdjustSheetState extends State<_PeriodAdjustSheet> {
                 ),
                 IconButton(
                   key: const Key('period-plus'),
-                  onPressed: () => setState(
-                    () => _end = _end.add(const Duration(days: 1)),
-                  ),
+                  onPressed: () =>
+                      setState(() => _end = _end.add(const Duration(days: 1))),
                   icon: const Icon(Icons.add_circle_outline),
                 ),
               ],
@@ -1239,7 +1247,7 @@ class _PeriodAdjustSheetState extends State<_PeriodAdjustSheet> {
               _delta == 0
                   ? '바뀌는 기간이 없습니다.'
                   : '${_delta > 0 ? '+' : ''}$_delta일 · ${kind.label} · '
-                      '${kind.effect.label}',
+                        '${kind.effect.label}',
               key: const Key('period-rule'),
               style: textTheme.bodySmall!.copyWith(
                 color: _delta == 0
@@ -1261,7 +1269,9 @@ class _PeriodAdjustSheetState extends State<_PeriodAdjustSheet> {
             const SizedBox(height: AppSpacing.sm),
             ElevatedButton(
               key: const Key('period-apply'),
-              onPressed: _delta == 0 ? null : () => Navigator.of(context).pop(_end),
+              onPressed: _delta == 0
+                  ? null
+                  : () => Navigator.of(context).pop(_end),
               child: Text(_delta > 0 ? '상대에게 수락 요청' : '통보하고 적용'),
             ),
           ],
@@ -1281,15 +1291,8 @@ class _ProcessCostSheet extends StatefulWidget {
 }
 
 class _ProcessCostSheetState extends State<_ProcessCostSheet> {
-  late final _senior = TextEditingController(
-    text: '${(widget.process.seniorWageWon / 10000).round()}',
-  );
-  late final _mid = TextEditingController(
-    text: '${(widget.process.midWageWon / 10000).round()}',
-  );
-  late final _junior = TextEditingController(
-    text: '${(widget.process.juniorWageWon / 10000).round()}',
-  );
+  // 일당 편집은 인원 옆 칸(+/-·직접 입력) 한 곳으로 일원화하고, 이 시트는
+  // 자재비만 고칩니다 (2026-12-19 조민2 검수 3 — 편집 경로 이원화 정리).
   late final _material = TextEditingController(
     text: '${(widget.process.materialCostWon / 10000).round()}',
   );
@@ -1298,26 +1301,8 @@ class _ProcessCostSheetState extends State<_ProcessCostSheet> {
 
   @override
   void dispose() {
-    _senior.dispose();
-    _mid.dispose();
-    _junior.dispose();
     _material.dispose();
     super.dispose();
-  }
-
-  /// 만원 입력값 검증 — 오류 문구를 돌려줍니다(정상이면 null).
-  String? _validateWage(TextEditingController c) {
-    final text = c.text.trim();
-    if (text.isEmpty) return '일당을 입력해 주세요.';
-    final value = int.tryParse(text);
-    if (value == null) return '숫자만 입력해 주세요.';
-    if (value < SiteInputLimits.minDailyWageManwon) {
-      return '일당은 1만원 이상이어야 합니다.';
-    }
-    if (value > SiteInputLimits.maxDailyWageManwon) {
-      return '일당은 최대 1,000만원까지 입력할 수 있습니다.';
-    }
-    return null;
   }
 
   String? _validateMaterial(TextEditingController c) {
@@ -1333,29 +1318,22 @@ class _ProcessCostSheetState extends State<_ProcessCostSheet> {
   }
 
   void _submit() {
-    final next = <String, String?>{
-      'senior': _validateWage(_senior),
-      'mid': _validateWage(_mid),
-      'junior': _validateWage(_junior),
-      'material': _validateMaterial(_material),
-    };
+    final next = <String, String?>{'material': _validateMaterial(_material)};
     setState(() {
       _errors
         ..clear()
         ..addAll(next);
     });
     if (next.values.any((e) => e != null)) return;
-    int won(TextEditingController c, {bool zeroWhenEmpty = false}) {
-      final v = int.tryParse(c.text.trim());
-      if (v == null) return zeroWhenEmpty ? 0 : widget.process.seniorWageWon;
-      return v * 10000;
-    }
+    final v = int.tryParse(_material.text.trim());
+    final materialWon = v == null ? 0 : v * 10000;
 
+    // 일당은 그대로 두고 자재비만 바꿉니다.
     Navigator.pop(context, [
-      won(_senior),
-      won(_mid),
-      won(_junior),
-      won(_material, zeroWhenEmpty: true),
+      widget.process.seniorWageWon,
+      widget.process.midWageWon,
+      widget.process.juniorWageWon,
+      materialWon,
     ]);
   }
 
@@ -1374,34 +1352,14 @@ class _ProcessCostSheetState extends State<_ProcessCostSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              '${widget.process.name} · 일당·자재비',
-              style: textTheme.titleMedium,
-            ),
+            Text('${widget.process.name} · 자재비', style: textTheme.titleMedium),
             const SizedBox(height: AppSpacing.xxs),
             Text(
-              '예상 일당은 만원 단위입니다. 여기 숫자로 인건비·총 공사 금액이 다시 계산됩니다.',
+              '자재비는 만원 단위입니다. 저장하면 인건비·총 공사 금액이 다시 계산됩니다. '
+              '일당은 인원 옆 칸에서 고칩니다.',
               style: textTheme.bodySmall,
             ),
             const SizedBox(height: AppSpacing.sm),
-            _CostField(
-              label: '기공 일당',
-              controller: _senior,
-              errorText: _errors['senior'],
-              onChanged: () => _clearError('senior'),
-            ),
-            _CostField(
-              label: '준공 일당',
-              controller: _mid,
-              errorText: _errors['mid'],
-              onChanged: () => _clearError('mid'),
-            ),
-            _CostField(
-              label: '초공 일당',
-              controller: _junior,
-              errorText: _errors['junior'],
-              onChanged: () => _clearError('junior'),
-            ),
             _CostField(
               label: '자재비',
               controller: _material,
@@ -1510,12 +1468,13 @@ class _HeadcountWageRow extends StatelessWidget {
             key: ValueKey('wage-minus-$label'),
             tooltip: '일당 ${_stepManwon}만원 내리기',
             onPressed: manwon > SiteInputLimits.minDailyWageManwon
-                ? () => onWage(((manwon - _stepManwon)
-                          .clamp(
-                            SiteInputLimits.minDailyWageManwon,
-                            SiteInputLimits.maxDailyWageManwon,
-                          )) *
-                      10000)
+                ? () => onWage(
+                    ((manwon - _stepManwon).clamp(
+                          SiteInputLimits.minDailyWageManwon,
+                          SiteInputLimits.maxDailyWageManwon,
+                        )) *
+                        10000,
+                  )
                 : null,
             icon: const Icon(Icons.remove_circle_outline, size: 20),
             visualDensity: VisualDensity.compact,
@@ -1537,12 +1496,13 @@ class _HeadcountWageRow extends StatelessWidget {
             key: ValueKey('wage-plus-$label'),
             tooltip: '일당 ${_stepManwon}만원 올리기',
             onPressed: manwon < SiteInputLimits.maxDailyWageManwon
-                ? () => onWage(((manwon + _stepManwon)
-                          .clamp(
-                            SiteInputLimits.minDailyWageManwon,
-                            SiteInputLimits.maxDailyWageManwon,
-                          )) *
-                      10000)
+                ? () => onWage(
+                    ((manwon + _stepManwon).clamp(
+                          SiteInputLimits.minDailyWageManwon,
+                          SiteInputLimits.maxDailyWageManwon,
+                        )) *
+                        10000,
+                  )
                 : null,
             icon: const Icon(Icons.add_circle_outline, size: 20),
             visualDensity: VisualDensity.compact,
@@ -1586,7 +1546,7 @@ class _SiteSimulationCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('시뮬레이션', style: textTheme.titleSmall),
+                child: Text('예상 공사 금액 (계획)', style: textTheme.titleSmall),
               ),
               Text(
                 '공종 ${site.processes.length}개 · 계획 $poom품',
@@ -1598,7 +1558,7 @@ class _SiteSimulationCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xxs),
           Text(
-            '계획 인건비 ${MoneyFormat.won(labor)} · 계획 자재비 ${MoneyFormat.won(material)}',
+            '인건비 ${MoneyFormat.won(labor)} · 자재비 ${MoneyFormat.won(material)}',
             style: textTheme.labelSmall!.copyWith(
               color: AppColors.textSecondary,
             ),
@@ -1716,11 +1676,7 @@ class _TeamPlacementRow extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.groups_outlined,
-                size: 18,
-                color: AppColors.gold,
-              ),
+              Icon(Icons.groups_outlined, size: 18, color: AppColors.gold),
               const SizedBox(width: AppSpacing.xxs),
               Expanded(
                 child: Text(
@@ -1772,6 +1728,52 @@ class _TeamPlacementRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 체결 리스트 줄의 액션 버튼 — 상태 표시처럼 보이던 텍스트 버튼을
+/// 외곽선·아이콘이 있는 버튼으로 (2026-12-19 조민2 검수 7).
+class _PlacementAction extends StatelessWidget {
+  const _PlacementAction({
+    required this.buttonKey,
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onPressed,
+  });
+
+  final Key buttonKey;
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return OutlinedButton.icon(
+      key: buttonKey,
+      onPressed: onPressed,
+      icon: Icon(icon, size: AppSpacing.iconSm),
+      label: Text(
+        label,
+        maxLines: 1,
+        softWrap: false,
+        style: textTheme.labelMedium!.copyWith(
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, AppSpacing.xl + AppSpacing.xxs),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+        foregroundColor: color,
+        side: BorderSide(color: AppColors.divider),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.borderSm),
       ),
     );
   }

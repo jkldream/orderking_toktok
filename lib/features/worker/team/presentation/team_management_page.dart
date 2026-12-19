@@ -209,6 +209,7 @@ class TeamManagementPage extends ConsumerWidget {
                     // 팀원 화면 — 내 일정·내 일당·내 정산만 (다른 팀원 단가·총액은 가림)
                     _memberSelfSettlement(
                       context,
+                      ref,
                       self: members.first,
                       figures: figures[members.first.id]!,
                       now: now,
@@ -232,7 +233,6 @@ class TeamManagementPage extends ConsumerWidget {
                         figures: figures[m.id]!,
                         now: now,
                         onLeaderConfirm: () => notifier.confirmLeader(m.id),
-                        onMemberConfirm: () => notifier.confirmMember(m.id),
                         onClaimUnpaid: () => notifier.claimUnpaid(m.id),
                         onWithdrawClaim: () =>
                             notifier.withdrawUnpaidClaim(m.id),
@@ -643,7 +643,8 @@ class TeamManagementPage extends ConsumerWidget {
 
   /// 팀원 화면 정산 — **내 일당·내 출역·내 정산 합계만** (다른 팀원 단가·총액은 가림).
   Widget _memberSelfSettlement(
-    BuildContext context, {
+    BuildContext context,
+    WidgetRef ref, {
     required TeamMember self,
     required TeamMemberFigures figures,
     required DateTime now,
@@ -656,6 +657,11 @@ class TeamManagementPage extends ConsumerWidget {
       PayStage.leaderOk => '팀원 확인 대기',
       PayStage.memberOk => '확인 완료',
     };
+    // 내 이름은 내 프로필 닉네임으로 보여 줍니다 — 목업 팀원 이름(김성호)이
+    // 그대로 뜨던 문제 (2026-12-19 다현 검수 5).
+    final myName = isMySelfName(self.name)
+        ? self.name
+        : Mocks.myProfile.nickname;
     return Container(
       key: const Key('team-member-self-settlement'),
       padding: const EdgeInsets.all(AppSpacing.sm),
@@ -668,7 +674,7 @@ class TeamManagementPage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '내 정산 — ${self.name} · ${self.techTier.isEmpty ? self.trade : self.techTier}',
+            '내 정산 — $myName · ${self.techTier.isEmpty ? self.trade : self.techTier}',
             style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppSpacing.xxs),
@@ -688,6 +694,25 @@ class TeamManagementPage extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.xxs),
           Text('상태 · $stageLabel', style: textTheme.bodySmall),
+          // 팀원 확인은 팀원 화면에서만 누릅니다 — 팀장 화면에는 이 버튼이 없습니다
+          // (2026-12-19 다현 검수 4).
+          if (self.stage == PayStage.leaderOk) ...[
+            const SizedBox(height: AppSpacing.xs),
+            SizedBox(
+              height: AppSpacing.xxl,
+              child: ElevatedButton.icon(
+                key: const Key('team-member-self-confirm'),
+                onPressed: () => ref
+                    .read(teamSettlementProvider.notifier)
+                    .confirmMember(self.id),
+                icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                label: const Text(
+                  '팀원 확인',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.xs),
           Text(
             '팀원 화면에서는 내 일정·내 일당·내 정산만 보입니다. '
@@ -1318,7 +1343,6 @@ class TeamManagementPage extends ConsumerWidget {
     required TeamMemberFigures figures,
     required DateTime now,
     required VoidCallback onLeaderConfirm,
-    required VoidCallback onMemberConfirm,
     VoidCallback? onClaimUnpaid,
     VoidCallback? onWithdrawClaim,
   }) {
@@ -1476,16 +1500,10 @@ class TeamManagementPage extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: _stageButton(
-                    label: member.stage == PayStage.memberOk
-                        ? (member.autoConfirmed ? '자동 확인 완료' : '확인 완료')
-                        : '팀원 확인',
-                    enabled: member.stage == PayStage.leaderOk,
-                    filled: true,
-                    onTap: onMemberConfirm,
-                  ),
-                ),
+                // 팀원 확인은 팀원 화면에서만 누릅니다 — 팀장 화면에서는 팀장이
+                // 대신 누를 수 있는 버튼을 없애고 진행 상태 배지만 보여 줍니다
+                // (2026-12-19 다현 검수 4).
+                Expanded(child: _memberConfirmBadge(context, member: member)),
               ],
             ),
             if (member.stage == PayStage.leaderOk) ...[
@@ -1584,6 +1602,43 @@ class TeamManagementPage extends ConsumerWidget {
               TeamMembership.member => '',
             }, style: textTheme.bodySmall),
         ],
+      ),
+    );
+  }
+
+  /// 팀장 화면의 `팀원 확인` 자리 — 누를 수 있는 버튼이 아니라 진행 상태 배지입니다.
+  /// (팀원 확인은 팀원 화면에서만 — 2026-12-19 다현 검수 4)
+  Widget _memberConfirmBadge(
+    BuildContext context, {
+    required TeamMember member,
+  }) {
+    final textTheme = Theme.of(context).textTheme;
+    final (label, color) = switch (member.stage) {
+      PayStage.before => ('② 팀원 확인 · 팀장 확인 뒤', AppColors.textTertiary),
+      PayStage.leaderOk => ('② 팀원 확인 대기', AppColors.info),
+      PayStage.memberOk => (
+        member.autoConfirmed ? '② 자동 확인 완료' : '② 확인 완료',
+        AppColors.success,
+      ),
+    };
+    return Container(
+      key: Key('team-member-confirm-badge-${member.id}'),
+      height: 46,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: AppRadii.borderSm,
+        border: Border.all(color: color.withValues(alpha: 0.55)),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: textTheme.labelMedium!.copyWith(
+          color: color,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

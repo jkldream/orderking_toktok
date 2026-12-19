@@ -85,9 +85,7 @@ class JobReportsNotifier extends StateNotifier<List<JobReport>> {
     final jobs = _ref.read(jobBoardJobsProvider.notifier);
     final job = jobs.byId(report.jobId);
     if (job != null) {
-      jobs.update(
-        job.copyWith(isHidden: true, hiddenAt: now, hiddenBy: '운영자'),
-      );
+      jobs.update(job.copyWith(isHidden: true, hiddenAt: now, hiddenBy: '운영자'));
     }
 
     _ref
@@ -144,7 +142,9 @@ final filteredJobsProvider = Provider<List<JobPostingMock>>(
     // 등급은 **체크박스 복수 선택** — 고른 등급 중 하나라도 모집하면 남깁니다.
     if (filter.skillLevels.isNotEmpty) {
       final levels = filter.skillLevels;
-      list = list.where((j) => levels.any((l) => _jobMatchesSkillLevel(j, l))).toList();
+      list = list
+          .where((j) => levels.any((l) => _jobMatchesSkillLevel(j, l)))
+          .toList();
     }
     // 팀 단위 보기 — 팀으로 구하는 공고만 (검수 21)
     if (filter.teamOnly) {
@@ -202,8 +202,31 @@ final archivedJobsFilteredProvider = Provider<List<JobPostingMock>>(
   },
 );
 
+/// **체결 마감된 공고** — 정원을 다 채워 `filled`로 닫힌 공고.
+///
+/// 2026-12-19 찬우 님 확정: 정원 충족으로 완전히 체결된 공고에만 카드 위에
+/// `체결 마감` 도장 워터마크를 찍고, 체결자 공개 닉네임을 보여 줍니다.
+/// 업체 `구인`·워커 `일감` 양쪽 게시판이 같은 목록을 씁니다.
+final filledJobsFilteredProvider = Provider<List<JobPostingMock>>(
+  dependencies: [jobBoardJobsProvider, jobBoardFilterProvider],
+  (ref) {
+    final filter = ref.watch(jobBoardFilterProvider);
+    final filled = ref
+        .watch(jobBoardJobsProvider)
+        .where(
+          (j) =>
+              !j.isPrivate && !j.isHidden && j.status == JobPostStatus.filled,
+        )
+        .toList();
+    return applyJobBoardFilter(filled, filter);
+  },
+);
+
 /// 마감·지난 공고 — 업체가 자기 이력과 마감 상태를 보는 목록입니다.
 /// (활성 목록에서는 빠지지만 완전히 사라지지는 않습니다)
+///
+/// 정원 충족(`filled`) 공고는 `체결 마감` 워터마크 목록([filledJobsFilteredProvider])으로
+/// 따로 보여 주므로 여기에서는 빠집니다.
 final archivedJobsProvider = Provider<List<JobPostingMock>>(
   dependencies: [jobBoardJobsProvider],
   (ref) {
@@ -211,7 +234,11 @@ final archivedJobsProvider = Provider<List<JobPostingMock>>(
     return ref
         .watch(jobBoardJobsProvider)
         .where(
-          (j) => !j.isPrivate && !j.isHidden && !j.isRecruitActiveOn(today),
+          (j) =>
+              !j.isPrivate &&
+              !j.isHidden &&
+              !j.isRecruitActiveOn(today) &&
+              j.status != JobPostStatus.filled,
         )
         .toList()
       ..sort((a, b) => b.workStartDate.compareTo(a.workStartDate));

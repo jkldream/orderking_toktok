@@ -469,12 +469,10 @@ class MyPage extends ConsumerWidget {
           detail: '개인정보 파기',
           onTap: () => context.push('/my/withdraw'),
         ),
-        // 목업 체험 — 팀 탭 화면을 팀장·팀원·미소속으로 바꿔 보는 검수용 자리.
+        // 둘러보기 설정(접힘) — 팀 역할을 바꿔 화면을 미리 보는 자리.
+        // 기본 화면에는 내부 용어(`검수용`)를 내보내지 않습니다 (2026-12-19 다현 검수 6).
         // 팀 탭 자체에는 수동 전환 토글을 두지 않습니다 (2026-12-19 확정).
-        if (isWorker) ...[
-          const SizedBox(height: AppSpacing.xs),
-          _teamRoleMockCard(context, ref),
-        ],
+        if (isWorker) _browseSettingsCard(context, ref),
         const SizedBox(height: AppSpacing.sm),
         const Divider(height: 1),
         const SizedBox(height: AppSpacing.sm),
@@ -504,11 +502,12 @@ class MyPage extends ConsumerWidget {
     );
   }
 
-  /// 검수용 — 내 팀 상태(팀장·팀원·미소속) 바꿔 보기. 접혀 있다가 펌치면 열립니다.
+  /// **둘러보기 설정** — 접혀 있다가 펼치면 `팀 역할 바꿔 보기(둘러보기)`가 나옵니다.
   ///
-  /// 팀 탭은 `workerTeamRoleProvider`(`user_id == team_leader_id`)로 스스로 가라므로,
+  /// 팀 탭은 `workerTeamRoleProvider`(`user_id == team_leader_id`)로 스스로 갈리므로,
   /// 단일 기기에서 세 상태를 눈으로 확인하려고 이 자리(My 맨 아래)에만 둡니다.
-  Widget _teamRoleMockCard(BuildContext context, WidgetRef ref) {
+  /// 내부 검수용 표현 대신 둘러보기용 사용자 언어로 다듬었습니다 (2026-12-19).
+  Widget _browseSettingsCard(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     final role = ref.watch(workerTeamRoleProvider);
     Widget chip(WorkerTeamRole value, String label, Key key) => ChoiceChip(
@@ -526,7 +525,7 @@ class MyPage extends ConsumerWidget {
           ref.read(cachedTeamLeaderIdProvider.notifier).mockSet(value),
     );
     return Material(
-      key: const Key('my-team-role-mock'),
+      key: const Key('my-browse-settings'),
       color: AppColors.navySurface,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadii.borderMd,
@@ -544,36 +543,61 @@ class MyPage extends ConsumerWidget {
             AppSpacing.sm,
           ),
           title: Text(
-            '내 팀 상태 바꿔 보기',
+            '둘러보기 설정',
             style: textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w700),
           ),
           subtitle: Text(
-            '검수용 — 팀 탭을 ${role.label} 화면으로 바꿔 봅니다',
+            '화면을 미리 보는 둘러보기용 설정입니다',
             style: textTheme.labelSmall!.copyWith(
               color: AppColors.textTertiary,
             ),
           ),
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xxs,
+            Container(
+              key: const Key('my-team-role-mock'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.xs),
+              decoration: BoxDecoration(
+                color: AppColors.navyElevated,
+                borderRadius: AppRadii.borderMd,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  chip(
-                    WorkerTeamRole.leader,
-                    '팀장',
-                    const Key('my-team-role-leader'),
+                  Text(
+                    '팀 역할 바꿔 보기(둘러보기)',
+                    style: textTheme.bodyMedium!.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  chip(
-                    WorkerTeamRole.member,
-                    '팀원',
-                    const Key('my-team-role-member'),
+                  const SizedBox(height: AppSpacing.hairline),
+                  Text(
+                    '팀 탭을 지금 ${role.label} 화면으로 바꿔 봅니다',
+                    style: textTheme.labelSmall!.copyWith(
+                      color: AppColors.textTertiary,
+                    ),
                   ),
-                  chip(
-                    WorkerTeamRole.none,
-                    '미소속',
-                    const Key('my-team-role-none'),
+                  const SizedBox(height: AppSpacing.xs),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xxs,
+                    children: [
+                      chip(
+                        WorkerTeamRole.leader,
+                        '팀장',
+                        const Key('my-team-role-leader'),
+                      ),
+                      chip(
+                        WorkerTeamRole.member,
+                        '팀원',
+                        const Key('my-team-role-member'),
+                      ),
+                      chip(
+                        WorkerTeamRole.none,
+                        '미소속',
+                        const Key('my-team-role-none'),
+                      ),
+                    ],
                   ),
                 ],
               ),

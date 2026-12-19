@@ -171,6 +171,8 @@ class JobBoardPage extends ConsumerWidget {
     var jobs = ref.watch(filteredJobsProvider);
     // 마감·지난 공고도 **같은 필터 기준**으로 셉니다 (2026-12-19 구름이 검수 6).
     final archived = ref.watch(archivedJobsFilteredProvider);
+    // 정원 충족으로 체결 마감된 공고 — 양쪽 게시판 카드에 `체결 마감` 도장을 찍습니다.
+    final filled = ref.watch(filledJobsFilteredProvider);
     final expandedId = ref.watch(expandedJobIdProvider);
     final mode = ref.watch(modeProvider);
     final applications = ref.watch(applicationsProvider);
@@ -230,12 +232,16 @@ class JobBoardPage extends ConsumerWidget {
           title:
               '구인공고 ${jobs.length}건'
               '${isEmployer ? ' · 지원자 총 $totalApplicants명' : ''}'
+              '${filled.isNotEmpty ? ' · 체결 마감 ${filled.length}건' : ''}'
               '${isEmployer && archived.isNotEmpty ? ' · 마감 ${archived.length}건' : ''}',
           actionLabel: !readOnly ? resetLabel : null,
           onAction: resetAll,
         ),
         Expanded(
-          child: jobs.isEmpty && !(isEmployer && archived.isNotEmpty)
+          child:
+              jobs.isEmpty &&
+                  filled.isEmpty &&
+                  !(isEmployer && archived.isNotEmpty)
               ? _emptyJobs(
                   context,
                   ref,
@@ -266,9 +272,25 @@ class JobBoardPage extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                     ],
+                    // 체결 마감 공고 — 정원을 다 채워 완전히 체결된 공고에만
+                    // `체결 마감` 워터마크 도장 + 체결자 닉네임을 보여 줍니다 (양쪽 게시판).
+                    for (final job in filled) ...[
+                      _jobCard(
+                        context,
+                        ref,
+                        job,
+                        isWorker: isWorker,
+                        isEmployer: isEmployer,
+                        canApply: canApply,
+                        expandedId: expandedId,
+                        applications: applications,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
                     if (isEmployer && archived.isNotEmpty)
                       _ArchivedJobsSection(
                         jobs: archived,
+                        applications: applications,
                         onOpenApplicants: (job) =>
                             context.push('/jobs/${job.id}/applicants'),
                       ),
@@ -300,8 +322,16 @@ class JobBoardPage extends ConsumerWidget {
   }) {
     final expanded = expandedId == job.id;
     final counts = JobApplicantCounts.of(job.id, applications);
+    // 내 업체(봉담 인테리어) 공고인가 — 메뉴·배지 분기 기준.
+    final isMyJob = job.employer.profileId == Mocks.myEmployerBundle.profileId;
+    // 정원 충족으로 체결 마감된 공고 — 상태가 `filled`이거나, 채용 수가 정원을 채운 경우.
+    final filledNow =
+        job.status == JobPostStatus.filled ||
+        (job.headcount > 0 && counts.hired >= job.headcount);
     return JobCard(
       job: job,
+      filled: filledNow,
+      filledNames: hiredWorkerNamesFor(job.id, applications),
       expanded: expanded,
       onToggle: () {
         ref.read(expandedJobIdProvider.notifier).state = expanded
@@ -324,17 +354,15 @@ class JobBoardPage extends ConsumerWidget {
       onOpenApplicants: isEmployer
           ? () => context.push('/jobs/${job.id}/applicants')
           : null,
-      onReport: readOnly
+      onReport: readOnly || (isEmployer && isMyJob)
           ? null
           : (reason) => _confirmReport(context, ref, job, reason),
-      // 업체 — 자기 공고를 마감할 수 있습니다 (스펙 1.1 공고 마감).
-      onCloseJob: isEmployer ? () => _closeJob(context, ref, job) : null,
-      // 업체 — 내 업체가 올린 모집 중 공고만 `공고 수정` (지원자 0명: 수정,
-      // 1명 이상: 마감 후 같은 조건으로 새 공고 — 2026-12-19 팀장 확정).
-      onEditJob:
-          isEmployer &&
-              job.isOpen &&
-              job.employer.profileId == Mocks.myEmployerBundle.profileId
+      // 업체 — **내 공고에만** 공고 마감·수정·복제 메뉴를 둡니다.
+      // 남의 공고에는 신고 메뉴만 남습니다 (2026-12-19 조민2 검수 4).
+      onCloseJob: isEmployer && isMyJob
+          ? () => _closeJob(context, ref, job)
+          : null,
+      onEditJob: isEmployer && isMyJob && job.isOpen
           ? () => openJobEditOrRepublish(
               context,
               ref,
@@ -342,6 +370,10 @@ class JobBoardPage extends ConsumerWidget {
               applicantCount: counts.total,
             )
           : null,
+      onDuplicateJob: isEmployer && isMyJob && !readOnly
+          ? () => openJobDuplicate(context, ref, job)
+          : null,
+      isMyJob: isEmployer && isMyJob && !readOnly,
       // 관리자 읽기 전용에서는 '현장 한마디' 입력도 숨긴다.
       afterApply: expanded && !readOnly
           ? SiteCommentSection(jobId: job.id)
@@ -666,10 +698,12 @@ class _WelcomeLine extends StatelessWidget {
 class _ArchivedJobsSection extends StatelessWidget {
   const _ArchivedJobsSection({
     required this.jobs,
+    required this.applications,
     required this.onOpenApplicants,
   });
 
   final List<JobPostingMock> jobs;
+  final List<JobApplication> applications;
   final ValueChanged<JobPostingMock> onOpenApplicants;
 
   @override
@@ -707,7 +741,16 @@ class _ArchivedJobsSection extends StatelessWidget {
                         expanded: false,
                         onToggle: () => onOpenApplicants(job),
                         showApply: false,
-                        applicantCount: null,
+                        // 카드 `지원자 N명`을 지원자 관리·내 구인 현황과 같은 셈으로
+                        // 맞춥니다 (2026-12-19 조민2 — 지원자 0명 불일치 수정).
+                        applicantCount: JobApplicantCounts.of(
+                          job.id,
+                          applications,
+                        ).total,
+                        supportCountOverride: JobApplicantCounts.of(
+                          job.id,
+                          applications,
+                        ).total,
                         onOpenApplicants: () => onOpenApplicants(job),
                       ),
                     ),

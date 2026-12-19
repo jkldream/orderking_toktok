@@ -829,6 +829,30 @@ class JobApplicantCounts {
       waiting > 0 ? '지원자 $total명 · 대기 $waiting' : '지원자 $total명';
 }
 
+/// 체결 마감 공고에 찍는 체결자 공개 닉네임 줄 (2026-12-19 찬우 님 확정).
+///
+/// 최대 3명을 그대로 찍고 4명 이상이면 `외 N명`으로 축약합니다.
+/// 예) `체결: 번개목수 · 한강기공 · 돌쇠 외 2명`
+String filledNamesLabel(List<String> names) {
+  final trimmed = [
+    for (final n in names)
+      if (n.trim().isNotEmpty) n.trim(),
+  ];
+  if (trimmed.isEmpty) return '';
+  final head = trimmed.take(3).join(' · ');
+  final rest = trimmed.length - 3;
+  return rest > 0 ? '체결: $head 외 $rest명' : '체결: $head';
+}
+
+/// 그 공고로 **체결(확정)된 사람**의 공개 닉네임 — 지원 순서대로.
+List<String> hiredWorkerNamesFor(
+  String jobId,
+  Iterable<JobApplication> applications,
+) => [
+  for (final a in applications)
+    if (a.jobId == jobId && a.status.isHired) a.workerName,
+];
+
 /// 지원하기 결과 — 화면은 이 값으로 안내 문구만 고릅니다.
 enum ApplyOutcome {
   applied,

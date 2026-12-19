@@ -49,11 +49,8 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
 
   /// 바로 연락 — 전화 앱을 열고, 열 수 없는 환경(웹·테스트)에서는 번호 안내
   /// 다이얼로그를 띄웁니다. ([TelLauncher])
-  Future<void> _dial(DirectoryContactMock contact) => TelLauncher.call(
-    context,
-    contact.phone,
-    name: contact.nickname,
-  );
+  Future<void> _dial(DirectoryContactMock contact) =>
+      TelLauncher.call(context, contact.phone, name: contact.nickname);
 
   Future<void> _openDetail(DirectoryContactMock contact) async {
     final action = await showModalBottomSheet<String>(
@@ -169,9 +166,7 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
                               if (!added || !mounted) return;
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text(
-                                    '${c.nickname} 님을 인맥에 등록했습니다.',
-                                  ),
+                                  content: Text('${c.nickname} 님을 인맥에 등록했습니다.'),
                                 ),
                               );
                             },
@@ -351,10 +346,16 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
                             ? '함께 일한 사람이 쌓입니다.\n함께 일한 워커를 등록해 두세요.'
                             : '필터를 바꿔 보세요.'),
                   icon: Icons.people_outline_rounded,
-                  actionLabel: _gradeFilter == null && _tradeFilter == null && !_showHidden
+                  actionLabel:
+                      _gradeFilter == null &&
+                          _tradeFilter == null &&
+                          !_showHidden
                       ? null
                       : '전체 보기',
-                  onAction: _gradeFilter == null && _tradeFilter == null && !_showHidden
+                  onAction:
+                      _gradeFilter == null &&
+                          _tradeFilter == null &&
+                          !_showHidden
                       ? null
                       : () => setState(() {
                           _gradeFilter = null;
@@ -362,23 +363,40 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
                           _showHidden = false;
                         }),
                 )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.xs,
-                    AppSpacing.md,
-                    AppSpacing.xxl + AppSpacing.xxl,
-                  ),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpacing.xs),
-                  itemBuilder: (context, index) {
-                    final c = list[index];
-                    return _contactCard(
-                      context,
-                      c,
-                      eventCount: state.eventsFor(c.workerId).length,
-                      hidden: state.isHidden(c.workerId),
+              : Builder(
+                  builder: (context) {
+                    // 최우선(즐겨찾기) 인맥을 맨 위에 묶어 보여 줍니다 — `전체`일 때만 (2026-12-19 v1).
+                    final aceCount = list
+                        .where((c) => c.grade == DirectoryGrade.ace)
+                        .length;
+                    final showAceHeader =
+                        _gradeFilter == null && !_showHidden && aceCount > 0;
+                    final offset = showAceHeader ? 1 : 0;
+                    return ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                        AppSpacing.md,
+                        AppSpacing.xxl + AppSpacing.xxl,
+                      ),
+                      itemCount: list.length + offset,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpacing.xs),
+                      itemBuilder: (context, index) {
+                        if (showAceHeader && index == 0) {
+                          return ContactAceHeader(
+                            key: const Key('worker-contact-ace-header'),
+                            count: aceCount,
+                          );
+                        }
+                        final c = list[index - offset];
+                        return _contactCard(
+                          context,
+                          c,
+                          eventCount: state.eventsFor(c.workerId).length,
+                          hidden: state.isHidden(c.workerId),
+                        );
+                      },
                     );
                   },
                 ),
@@ -398,11 +416,12 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.gold,
                 side: BorderSide(color: AppColors.gold),
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppRadii.borderSm,
-                ),
+                shape: RoundedRectangleBorder(borderRadius: AppRadii.borderSm),
               ),
-              icon: const Icon(Icons.person_add_alt_1_rounded, size: AppSpacing.iconMd),
+              icon: const Icon(
+                Icons.person_add_alt_1_rounded,
+                size: AppSpacing.iconMd,
+              ),
               label: const Text(
                 '함께 일한 사람 추가',
                 style: TextStyle(fontWeight: FontWeight.w700),
@@ -625,9 +644,7 @@ class _WorkerContactDetailSheetState
     final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
     messenger.showSnackBar(
-      SnackBar(
-        content: Text(saved ? '메모를 저장했습니다.' : '바뀐 내용이 없습니다.'),
-      ),
+      SnackBar(content: Text(saved ? '메모를 저장했습니다.' : '바뀐 내용이 없습니다.')),
     );
   }
 
@@ -643,24 +660,17 @@ class _WorkerContactDetailSheetState
       phone: contact.phone,
     );
     final info = ref.read(teamInfoProvider);
-    final invited = ref
-        .read(teamSettlementProvider.notifier)
-        .invite(candidate);
+    final invited = ref.read(teamSettlementProvider.notifier).invite(candidate);
     final messenger = ScaffoldMessenger.of(context);
     if (!invited) {
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text('이미 팀에 있거나 초대를 보낸 사람입니다.'),
-        ),
+        const SnackBar(content: Text('이미 팀에 있거나 초대를 보낸 사람입니다.')),
       );
       return;
     }
     ref
         .read(workerDirectoryProvider.notifier)
-        .recordTeamInvite(
-          contact.workerId,
-          teamName: info.name,
-        );
+        .recordTeamInvite(contact.workerId, teamName: info.name);
     messenger.showSnackBar(
       SnackBar(content: Text('${contact.nickname} 님에게 팀 초대를 보냈습니다.')),
     );
@@ -842,7 +852,9 @@ class _WorkerContactDetailSheetState
                 foregroundColor: AppColors.textTertiary,
               ),
               icon: Icon(
-                hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                hidden
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
                 size: AppSpacing.iconSm,
               ),
               label: Text(hidden ? '숨김 해제' : '인맥에서 숨기기'),
