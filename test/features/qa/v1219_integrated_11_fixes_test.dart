@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:order_king/app.dart';
 import 'package:order_king/core/constants/app_mode.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
+import 'package:order_king/core/persistence/ok_local_codec.dart';
+import 'package:order_king/core/persistence/ok_local_store.dart';
 import 'package:order_king/core/theme/app_theme.dart';
 import 'package:order_king/features/common/contacts/presentation/widgets/contact_filter_widgets.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
@@ -648,6 +652,47 @@ void main() {
       expect(
         Mocks.employers.map((e) => e.profileId),
         contains(Mocks.myEmployerBundle.profileId),
+      );
+    });
+
+    test('기기에 남은 옛 목업 공고(job-1)는 내 회사 명의로 맞춰지고, 남의 공고는 그대로', () async {
+      final legacy = Mocks.jobPostings
+          .map(
+            (j) => j.id == 'job-1'
+                ? j.copyWith(
+                    employer: const NicknameBundleData(
+                      profileId: 'emp-1',
+                      nickname: '한빛소장',
+                      role: BundleRole.employer,
+                      paidCompletedCount: 129,
+                      unpaidCount: 1,
+                      monthRecruitPoom: 10,
+                      totalPoom: 340,
+                      statsMonth: '2026-12',
+                    ),
+                  )
+                : j,
+          )
+          .map(OkLocalCodec.jobToJson)
+          .toList();
+      SharedPreferences.setMockInitialValues({
+        OkLocalStore.jobsKey: jsonEncode(legacy),
+      });
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(jobBoardJobsProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+
+      final jobs = container.read(jobBoardJobsProvider);
+      expect(
+        jobs.firstWhere((j) => j.id == 'job-1').employer.nickname,
+        '봉담 인테리어',
+      );
+      expect(
+        jobs.firstWhere((j) => j.id == 'job-6').employer.nickname,
+        isNot('봉담 인테리어'),
+        reason: '다른 회사 공고는 건드리지 않는다',
       );
     });
   });

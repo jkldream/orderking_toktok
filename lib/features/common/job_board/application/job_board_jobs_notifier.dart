@@ -26,7 +26,27 @@ class JobBoardJobsNotifier extends StateNotifier<List<JobPostingMock>> {
         for (final row in raw)
           if (OkLocalCodec.jobFromJson(row) case final JobPostingMock job) job,
       ];
-      if (restored.isNotEmpty) state = restored;
+      if (restored.isNotEmpty) {
+        // 기기에 남은 목업 공고의 **옛 업체 회사명을 새 목업과 맞춥니다** (2026-12-19 확인 1건).
+        // 전에는 job-1~5가 한빛소장·공간팀장·라인파트너스로 저장돼, 새 빌드에서도
+        // 게시판 회사명과 My 회사명(봉담 인테리어)이 엇갈리고 내 구인 현황에서 빠졌습니다.
+        // 목업 id이면서 아직 **다른 목업 업체** 명의로 남아 있는 것만 고칩니다(사용자 등록 공고는 그대로).
+        final mockById = {for (final j in Mocks.jobPostings) j.id: j};
+        final otherMockEmployerIds = {
+          for (final e in Mocks.employers)
+            if (e.profileId != Mocks.myEmployerBundle.profileId) e.profileId,
+        };
+        state = [
+          for (final job in restored)
+            if (mockById[job.id] case final fresh?
+                when fresh.employer.profileId ==
+                        Mocks.myEmployerBundle.profileId &&
+                    otherMockEmployerIds.contains(job.employer.profileId))
+              job.copyWith(employer: fresh.employer)
+            else
+              job,
+        ];
+      }
     }
     _hydrated = true;
     if (_dirtyBeforeHydrate) {
