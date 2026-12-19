@@ -33,6 +33,10 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>();
 /// 탭을 옮기면 주소가 바뀌고 북마크·공유·뒤로 가기가 됩니다 (0-1).
 /// 경로는 전체 화면으로 덮는 화면(등록·인력배치·공종·설정)만 둡니다.
 final routerProvider = Provider<GoRouter>((ref) {
+  // 서브 화면으로 `context.push`한 주소가 브라우저 주소창에 그대로 보이게 합니다.
+  // (기본값 false면 홈의 `#/home`으로 남아 새로고침하면 홈으로 돌아가고 주소가 엉뜨니다
+  //  — 2026-12-19 정다현 님 피클 P2-4).
+  GoRouter.optionURLReflectsImperativeAPIs = true;
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/home',

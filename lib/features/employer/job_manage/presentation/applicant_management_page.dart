@@ -69,9 +69,8 @@ class _ApplicantManagementPageState
         notifier.isHireGradeMismatch(job, application.techTier)) {
       // 2026-12-19 조민2 검수 8 (팀장 확정) — 공고 희망 등급과 다른 등급 지원자는
       // 바로 확정하지 않고 확인 경고를 띄운 뒤, 확인하면 채용합니다.
-      final desired = job.effectiveGradeRequirements
-          .where((g) => g.headcount > 0)
-          .map((g) => g.skillLevel.label)
+      final desired = job.recruitedGradeLevels
+          .map((l) => l.label)
           .toSet()
           .join('·');
       final desiredLabel = desired.isEmpty ? job.skillLevel.label : desired;
@@ -358,7 +357,7 @@ class _ApplicantManagementPageState
                       Text(job.siteName, style: textTheme.titleMedium),
                       const SizedBox(height: AppSpacing.hairline),
                       Text(
-                        '${job.tradeName} · ${job.skillLevel.label} · '
+                        '${job.tradeName} · ${job.recruitGradeLabel} · '
                         '일당 ${MoneyFormat.won(job.dailyWage)}',
                         style: textTheme.bodySmall,
                       ),
@@ -381,22 +380,36 @@ class _ApplicantManagementPageState
                           ),
                           const SizedBox(width: AppSpacing.xs),
                           // 등급별 자리 — 초공/준공/기공을 따로 셉니다 (스펙 1.2)
+                          // 복수 등급 공개 모집은 등급별 정원이 없어 총 인원 하나로 셉니다.
                           Expanded(
                             child: Wrap(
                               spacing: AppSpacing.xxs,
                               runSpacing: AppSpacing.xxs,
-                              children: [
-                                for (final req
-                                    in job.effectiveGradeRequirements)
-                                  if (req.headcount > 0)
-                                    OkChip(
-                                      label:
-                                          '${req.skillLevel.label} '
-                                          '${ref.read(applicationsProvider.notifier).hiredCountForJobByGrade(job.id, req.skillLevel.label)}'
-                                          '/${req.headcount}',
-                                      color: AppColors.info,
-                                    ),
-                              ],
+                              children: job.isOpenGradePool
+                                  ? [
+                                      OkChip(
+                                        key: const Key(
+                                          'applicant-pool-grade-chip',
+                                        ),
+                                        label:
+                                            '${job.recruitGradeLabel} '
+                                            '${ref.read(applicationsProvider.notifier).hiredCountForJob(job.id)}'
+                                            '/${job.headcount}',
+                                        color: AppColors.info,
+                                      ),
+                                    ]
+                                  : [
+                                      for (final req
+                                          in job.effectiveGradeRequirements)
+                                        if (req.headcount > 0)
+                                          OkChip(
+                                            label:
+                                                '${req.skillLevel.label} '
+                                                '${ref.read(applicationsProvider.notifier).hiredCountForJobByGrade(job.id, req.skillLevel.label)}'
+                                                '/${req.headcount}',
+                                            color: AppColors.info,
+                                          ),
+                                    ],
                             ),
                           ),
                         ],
@@ -1193,9 +1206,8 @@ class _NetworkProposalSheetState extends ConsumerState<_NetworkProposalSheet> {
   String _grade = '기공';
   final List<DirectoryContactMock> _ordered = [];
 
-  List<String> get _grades => widget.job.effectiveGradeRequirements
-      .where((r) => r.headcount > 0)
-      .map((r) => r.skillLevel.label)
+  List<String> get _grades => widget.job.recruitedGradeLevels
+      .map((l) => l.label)
       .toList();
 
   int _seatsLeft(String grade) => ref
@@ -1216,9 +1228,8 @@ class _NetworkProposalSheetState extends ConsumerState<_NetworkProposalSheet> {
   @override
   void initState() {
     super.initState();
-    final grades = widget.job.effectiveGradeRequirements
-        .where((r) => r.headcount > 0)
-        .map((r) => r.skillLevel.label)
+    final grades = widget.job.recruitedGradeLevels
+        .map((l) => l.label)
         .toList();
     if (grades.isNotEmpty) _grade = grades.first;
   }

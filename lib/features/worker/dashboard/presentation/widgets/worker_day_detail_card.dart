@@ -88,7 +88,7 @@ class WorkerDayDetailCard extends StatelessWidget {
           if (shifts.isEmpty)
             Text(
               '이 날짜에는 출역 기록이 없습니다.\n'
-              '일정이 없는 날은 업체 인맥의 가용 달력에 빈 날(가용일)로 보입니다.',
+              '일정이 없는 날은 업체 인맥 화면에서 ‘일할 수 있는 날’로 표시됩니다.',
               style: textTheme.bodySmall,
             )
           else ...[
@@ -365,7 +365,7 @@ class _ShiftRow extends StatelessWidget {
     }
     final parts = <String>[
       shift.canClaimUnpaid
-          ? '입금 기한이 지났습니다 · 이의를 제기하면 업체에 알림이 가고 3일 유예'
+          ? '돈을 못 받았으면 [미입금 이의 제기]를 눌러 주세요 · 업체에 알림이 가고 3일 뒤 미지불로 표시됩니다'
           : '입금 확인을 기다립니다',
     ];
     if (shift.paymentRequested) parts.add('업체가 확인을 요청했습니다');

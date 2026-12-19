@@ -279,7 +279,7 @@ class WorkerDashboardPage extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
           child: Text(
-            '출역은 업체가 배정한 날 그대로 보입니다. 일정이 다르면 업체와 바로 통화하십시오.',
+            '출역은 업체가 배정한 날 그대로 보입니다. 일정이 다르면 업체와 바로 통화해 주세요.',
             style: textTheme.bodySmall,
           ),
         ),
@@ -287,7 +287,7 @@ class WorkerDashboardPage extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
           child: Text(
-            '일정이 없는 빈 날은 업체 인맥의 가용 달력에 ‘가용일’로 보입니다. '
+            '일정이 없는 빈 날은 업체 인맥 화면에서 ‘일할 수 있는 날’로 표시됩니다. '
             '휴무·체결로 찬 날은 가용 불가로 잡힙니다.',
             style: textTheme.bodySmall,
           ),
@@ -296,7 +296,7 @@ class WorkerDashboardPage extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
           child: Text(
-            '안심 서류(신분증·통장·안전교육)는 다음 단계에서 붙입니다.',
+            '안심 서류(신분증·통장·안전교육)는 앱에 저장하지 않고 체결 후 당사자끼리 직접 전달합니다.',
             style: textTheme.bodySmall,
           ),
         ),
@@ -417,8 +417,8 @@ class WorkerDashboardPage extends ConsumerWidget {
             const SizedBox(height: AppSpacing.hairline),
             Text(
               income.uniformPoomRate
-                  ? '일당이 섞여 품당 ${won(income.ratePerPoom)}'
-                  : '일당이 섞여 품당 평균 ${won(income.ratePerPoom)}',
+                  ? '일당 건이 섞여 1품을 ${won(income.ratePerPoom)}으로 환산'
+                  : '일당 건이 섞여 1품 평균 ${won(income.ratePerPoom)}',
               style: textTheme.bodySmall!.copyWith(
                 color: AppColors.textTertiary,
               ),
@@ -568,7 +568,7 @@ class _Legend extends StatelessWidget {
           item(Icons.check_rounded, AppColors.success, '입금 확인 완료'),
           item(Icons.circle, AppColors.warning, '체결 예정·미지불'),
           if (hasRest) item(Icons.water_drop_outlined, AppColors.info, '0품 휴무'),
-          item(Icons.star, AppColors.warning, '* 품수 변경'),
+          item(Icons.star, AppColors.warning, '품수 변경'),
         ],
       ),
     );

@@ -261,6 +261,17 @@ abstract final class OkLocalCodec {
     orElse: () => SkillLevel.senior,
   );
 
+  /// 모집 등급 이름 목록(`['senior','mid']`) → SkillLevel 목록
+  static List<SkillLevel> _levelsFrom(Object? raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final row in raw)
+        if (row is String &&
+            SkillLevel.values.any((level) => level.name == row))
+          _levelFrom(row),
+    ];
+  }
+
   static Map<String, dynamic> jobToJson(JobPostingMock j) => {
     'id': j.id,
     'siteName': j.siteName,
@@ -271,6 +282,7 @@ abstract final class OkLocalCodec {
     'headcount': j.headcount,
     'dailyWage': j.dailyWage,
     'grades': gradesToJson(j.gradeRequirements)['grades'],
+    'recruitGrades': [for (final l in j.recruitGrades) l.name],
     'recruitAsTeam': j.recruitAsTeam,
     'workStart': day(j.workStartDate),
     'workEnd': day(j.workEndDate),
@@ -320,6 +332,7 @@ abstract final class OkLocalCodec {
       headcount: asInt(map['headcount']),
       dailyWage: asInt(map['dailyWage']),
       gradeRequirements: gradesFromJson(map['grades']),
+      recruitGrades: _levelsFrom(map['recruitGrades']),
       recruitAsTeam: map['recruitAsTeam'] == true,
       workStartDate: start,
       workEndDate: end,
@@ -376,6 +389,7 @@ abstract final class OkLocalCodec {
     'meal': s.mealProvided,
     'isUrgent': s.isUrgent,
     'isTeam': s.isTeam,
+    'openGrades': [for (final l in s.openGrades) l.name],
   };
 
   static JobConditionSnapshot? snapshotFromJson(Object? raw) {
@@ -407,6 +421,7 @@ abstract final class OkLocalCodec {
       mealProvided: asBoolOrNull(map['meal']),
       isUrgent: map['isUrgent'] == true,
       isTeam: map['isTeam'] == true,
+      openGrades: _levelsFrom(map['openGrades']),
     );
   }
 

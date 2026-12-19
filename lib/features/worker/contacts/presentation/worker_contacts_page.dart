@@ -511,7 +511,7 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
                         ),
                         const SizedBox(height: AppSpacing.n3),
                         Text(
-                          '공종 ${c.tradeCode} · ${c.techTier} · 함께 ${c.contractCount}건',
+                          '공종 ${c.tradeCode} · ${c.techTier} · 함께 일한 ${c.contractCount}건',
                           style: textTheme.bodySmall,
                         ),
                         const SizedBox(height: AppSpacing.hairline),
@@ -720,7 +720,7 @@ class _WorkerContactDetailSheetState
             const SizedBox(height: AppSpacing.xxs),
             Text(
               '공종 ${contact.tradeCode} · ${contact.techTier} · '
-              '함께 ${contact.contractCount}건 · 재고용 ${contact.rehireCount}건',
+              '함께 일한 ${contact.contractCount}건 · 재고용 ${contact.rehireCount}건',
               style: textTheme.bodySmall,
             ),
             const SizedBox(height: AppSpacing.md),
@@ -748,7 +748,7 @@ class _WorkerContactDetailSheetState
             ),
             const SizedBox(height: AppSpacing.md),
 
-            Text('메모 (나만 보기 · 연락처 가림 없음)', style: textTheme.titleSmall),
+            Text('메모(나만 보기 · 상대 연락처가 그대로 보입니다)', style: textTheme.titleSmall),
             const SizedBox(height: AppSpacing.xxs),
             TextField(
               key: const Key('worker-contact-memo-field'),

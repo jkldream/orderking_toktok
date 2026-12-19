@@ -56,6 +56,41 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   /// 브라우저 주소에 마지막으로 적어 둔 위치 — 같은 값을 두 번 쓰지 않습니다.
   String? _lastLocation;
 
+  /// 라우터(GoRouter)의 라우터 델리게이트 — 서브 화면이 닫혀 홈으로 돌아오는 것을 듣습니다.
+  GoRouterDelegate? _routerDelegate;
+
+  /// 서브 화면(imperative push)이 닫혀 홈으로 돌아오면 주소창을 지금 탭 주소로
+  /// 다시 적습니다 — 안 그러면 주소가 `/home`만 남아 새로고침 시 탭을 잃습니다
+  /// (2026-12-19 정다현 님 피클 P2-4).
+  /// 서브 화면(imperative push)이 열려 있었는지
+  bool _subRouteActive = false;
+
+  void _onRouteChanged() {
+    // 라우터가 주소를 보고한 뒤(프레임 뒤)에 맞춥니다 — 순서가 엇걸려 `/home`으로
+    // 덮이지 않게.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncHomeUrl());
+  }
+
+  void _syncHomeUrl() {
+    if (!mounted) return;
+    final router = GoRouter.of(context);
+    final pushed =
+        router.routerDelegate.currentConfiguration.matches.last
+            is ImperativeRouteMatch;
+    if (pushed) {
+      _subRouteActive = true;
+      return;
+    }
+    if (!_subRouteActive) return;
+    _subRouteActive = false;
+    final mode = ref.read(modeProvider);
+    final menus = homeMenusFor(mode);
+    final tab = ref.read(navIndexProvider).clamp(0, menus.length - 1);
+    final location = HomeLink.locationFor(mode, tab);
+    _lastLocation = location;
+    ref.read(homeUrlSyncProvider).update(location, replace: true);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -69,6 +104,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _applyLink(widget.link);
+      // 서브 화면이 닫혀 홈으로 돌아올 때 주소를 다시 맞추기 위해 듣습니다.
+      try {
+        _routerDelegate = GoRouter.of(context).routerDelegate;
+        _routerDelegate!.addListener(_onRouteChanged);
+      } catch (_) {
+        // 라우터가 없는 테스트 트리에서는 그냥 넘어갑니다.
+      }
       // 스펙 1.4: 한쪽만 확인하고 상대가 3일 무응답이면 자동 확정입니다.
       // 앱을 열 때 한 번 돌려, 기한이 지난 계약을 확정으로 넘깁니다(없으면 아무 일 없음).
       ref.read(contractsProvider.notifier).autoConfirmDue();
@@ -98,6 +140,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   void dispose() {
+    _routerDelegate?.removeListener(_onRouteChanged);
     _controller.dispose();
     super.dispose();
   }

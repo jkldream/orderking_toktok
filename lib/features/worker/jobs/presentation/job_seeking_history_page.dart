@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/router/home_link.dart';
 import 'package:order_king/features/worker/jobs/application/worker_job_board_provider.dart';
 import 'package:order_king/features/worker/jobs/presentation/widgets/worker_job_status_panel.dart';
 import 'package:order_king/features/worker/team/application/team_role_provider.dart';
@@ -29,8 +31,22 @@ class JobSeekingHistoryPage extends ConsumerWidget {
   /// 알림에서 들어올 때 강조할 공고 — 그 '체결 요청' 줄을 금색으로 폅니다.
   final String highlightJobId;
 
-  /// 개인 / 팀 — 같은 4단계 화면을 범위만 바꿔 씁니다.
+  /// 어느 범위로 [JobSeekingScope.personal] · [JobSeekingScope.team] — 같은 4단계 화면을 범위만 바꿔 씁니다.
   final JobSeekingScope scope;
+
+  /// 뒤로 — 이전 화면이 있으면 닫고, 주소로 바로 들어온 경우(새로고침)엔 홈으로.
+  void _goBack(BuildContext context, WidgetRef ref) {
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    final mode = ref.read(modeProvider);
+    final menus = homeMenusFor(mode);
+    final index = menus.indexWhere((m) => m.id == 'jobs');
+    final tab = index < 0 ? 0 : index;
+    ref.read(navIndexProvider.notifier).select(tab);
+    context.go(HomeLink.locationFor(mode, tab));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,7 +62,7 @@ class JobSeekingHistoryPage extends ConsumerWidget {
         scrolledUnderElevation: 0,
         leading: IconButton(
           tooltip: '뒤로',
-          onPressed: () => Navigator.of(context).maybePop(),
+          onPressed: () => _goBack(context, ref),
           icon: const Icon(Icons.arrow_back_rounded),
         ),
         title: Text(scope.title),
@@ -56,8 +72,14 @@ class JobSeekingHistoryPage extends ConsumerWidget {
               // 일감 탭으로 돌아갑니다. (모드에 따라 자리 번호가 다름)
               final menus = homeMenusFor(ref.read(modeProvider));
               final index = menus.indexWhere((m) => m.id == 'jobs');
-              ref.read(navIndexProvider.notifier).select(index < 0 ? 0 : index);
-              Navigator.of(context).maybePop();
+              final tab = index < 0 ? 0 : index;
+              ref.read(navIndexProvider.notifier).select(tab);
+              if (context.canPop()) {
+                Navigator.of(context).maybePop();
+              } else {
+                // 주소로 바로 들어온 경우(새로고침·북마크) — 홈으로 이동합니다.
+                context.go(HomeLink.locationFor(ref.read(modeProvider), tab));
+              }
             },
             child: const Text('일감 둘러보기'),
           ),
@@ -80,7 +102,8 @@ class JobSeekingHistoryPage extends ConsumerWidget {
                           '개인 건은 [개인] 탭의 구인구직에서 봅니다.'
                     : '개인으로 지원·체결·입금 확인한 건만 모았습니다. '
                           '팀 건은 [팀] 탭의 구인구직에서 봅니다. '
-                          '입금 확인은 내 스케줄 달력과 같은 계약을 바꿉니다.',
+                          '입금 확인은 [개인] 탭 달력과 같은 계약이라, '
+                          '한쪽에서 확인하면 다른 쪽도 함께 바뀝니다.',
                 style: textTheme.bodySmall,
               ),
             ),

@@ -691,15 +691,29 @@ class _RoundCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.xxs),
-          // 등급별 인원·일당은 합치지 않고 각각 그대로 보여 줍니다 (정산 기준).
-          for (final r in job.effectiveGradeRequirements.where(
-            (r) => r.headcount > 0,
-          ))
+          // 복수 등급 공개 모집 — `기공·준공 · 1명` + 등급별 일당
+          if (job.isOpenGradePool) ...[
             Text(
-              '${r.skillLevel.label} ${r.headcount}명 · '
-              '일당 ${MoneyFormat.won(r.dailyWageWon)}',
+              job.recruitHeadcountLabel,
               style: textTheme.bodySmall,
             ),
+            Text(
+              [
+                for (final r in job.effectiveGradeRequirements)
+                  '${r.skillLevel.label} ${MoneyFormat.won(r.dailyWageWon)}',
+              ].join(' · '),
+              style: textTheme.labelSmall,
+            ),
+          ] else
+            // 등급별 인원·일당은 합치지 않고 각각 그대로 보여 줍니다 (정산 기준).
+            for (final r in job.effectiveGradeRequirements.where(
+              (r) => r.headcount > 0,
+            ))
+              Text(
+                '${r.skillLevel.label} ${r.headcount}명 · '
+                '일당 ${MoneyFormat.won(r.dailyWageWon)}',
+                style: textTheme.bodySmall,
+              ),
           Text(
             job.paymentMethods.isEmpty ? '지급 방식 미정' : job.paymentMethods.first,
             style: textTheme.labelSmall,

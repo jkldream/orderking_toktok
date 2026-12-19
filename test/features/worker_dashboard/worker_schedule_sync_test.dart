@@ -199,7 +199,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('이 날짜에는 출역 기록이 없습니다'), findsOneWidget);
-    // 빈 날 안내 + 아래쪽 설명 두 곳에 '가용일'이 나옵니다.
-    expect(find.textContaining('가용일'), findsWidgets);
+    // 빈 날 안내 + 아래쪽 설명 두 곳에 '일할 수 있는 날' 안내가 나옵니다.
+    expect(find.textContaining('일할 수 있는 날'), findsWidgets);
   });
 }

@@ -302,19 +302,41 @@ void main() {
     });
 
     testWidgets('개인 구인구직 — 4단계 탭과 상태 배지·입금 확인 한 줄', (tester) async {
-      await pumpApp(tester);
+      final container = await pumpApp(tester);
+      // 내가 지원한 건 + 내가 받은 체결 제안을 심어 둡니다.
+      // (목업의 다른 작업자 지원·계약은 개인 구인구직에 섞이지 않습니다 — 2026-12-19 P1)
+      final n = container.read(applicationsProvider.notifier);
+      final job5 = container
+          .read(jobBoardJobsProvider)
+          .firstWhere((j) => j.id == 'job-5');
+      expect(
+        n.apply(job5, phone: '010-1234-5678', techTier: '준공'),
+        ApplyOutcome.applied,
+      );
+      final job3 = container
+          .read(jobBoardJobsProvider)
+          .firstWhere((j) => j.id == 'job-3');
+      expect(n.apply(job3, phone: '010-1234-5678'), ApplyOutcome.applied);
+      final mine3 = container
+          .read(applicationsProvider)
+          .firstWhere((a) => a.jobId == 'job-3');
+      expect(n.sendOffers('job-3', [mine3.id]), isNotEmpty);
+
       await switchMode(tester, '워커');
       await tester.tap(navLabel('개인'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('personal-jobseeking-button')));
       await tester.pumpAndSettle();
 
-      // 지원·제안 단계가 먼저 — 제안 받은 건에는 두 버튼이 있다.
+      // 지원·제안 단계가 먼저 — 제안 받은 내 건에는 두 버튼이 있다.
       expect(find.text('지원·제안'), findsWidgets);
-      expect(find.text('망원동 오피스텔 인테리어'), findsWidgets);
+      expect(find.text('송도 카페 샷시'), findsWidgets);
+      expect(find.text('분당 아파트 도배'), findsWidgets);
       expect(find.text('제안 받음'), findsWidgets);
       expect(find.text('체결하기'), findsWidgets);
       expect(find.text('거절'), findsWidgets);
+      // 목업의 다른 작업자 지원(망원동 오피스텔 인테리어 등)은 섞이지 않습니다.
+      expect(find.textContaining('망원동 오피스텔 인테리어'), findsNothing);
 
       // 체결확정 — 내 계약이 정산 단계별로 나뉜다.
       // (아래 일감 탭에도 같은 4단계 탭이 살아 있으므로 이 화면 안에서 찾습니다)

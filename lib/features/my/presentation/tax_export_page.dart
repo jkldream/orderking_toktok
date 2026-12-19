@@ -94,7 +94,7 @@ class _TaxExportPageState extends ConsumerState<TaxExportPage> {
         children: [
           Text(
             workerSide
-                ? '내 스케줄의 출역·외부 일감·정산 장부를 세무 자료로 내보냅니다.'
+                ? '개인 탭의 출역·외부 일감·정산 장부를 세무 자료로 내보냅니다.'
                 : '업체가 지급한 노임 정산 장부를 세무 자료로 내보냅니다.',
             style: textTheme.bodyMedium,
           ),

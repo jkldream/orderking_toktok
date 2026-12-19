@@ -830,7 +830,49 @@ class JobApplicantCounts {
 }
 
 /// 지원하기 결과 — 화면은 이 값으로 안내 문구만 고릅니다.
-enum ApplyOutcome { applied, alreadyApplied, full, closed, gradeNotRecruited }
+enum ApplyOutcome {
+  applied,
+  alreadyApplied,
+  full,
+  closed,
+  gradeNotRecruited,
+
+  /// 내 등급보다 높은 등급으로 지원하려 함 — 자기 등급 이하로만 내려서 지원합니다.
+  gradeAboveProfile,
+}
+
+/// 등급 서열 — **기공 0(가장 높음) · 준공 1 · 초공 2(가장 낮음)**.
+/// 모르는 등급은 99 (서열 비교에서 가장 낮게).
+int gradeRankOf(String gradeLabel) => switch (gradeLabel.trim()) {
+  '기공' => 0,
+  '준공' => 1,
+  '초공' => 2,
+  _ => 99,
+};
+
+/// 워커가 그 공고에 **지원할 수 있는 등급** — 공고가 열어 둔 모집 등급 중
+/// 내 등급 이하(기공 > 준공 > 초공)만, 높은 순으로 (2026-12-19 팀장 지시).
+///
+/// 예: 내 등급 기공 · 공고 `기공·준공` → [기공, 준공].
+/// 내 등급 초공 · 공고 `기공` → [] (지원할 수 있는 등급 없음).
+List<String> applicableApplyGrades(JobPostingMock job, String myTier) {
+  const order = ['기공', '준공', '초공'];
+  final mine = order.indexOf(myTier.trim());
+  final start = mine < 0 ? 0 : mine;
+  final open = job.recruitedGradeLevels.map((l) => l.label).toSet();
+  return [
+    for (var i = start; i < order.length; i++)
+      if (open.contains(order[i])) order[i],
+  ];
+}
+
+/// 지원 등급을 안 골랐을 때 기본값 — 내 등급 이하 모집 등급 중 가장 높은 것.
+String defaultApplyGrade(JobPostingMock job, String myTier) {
+  final options = applicableApplyGrades(job, myTier);
+  if (options.isNotEmpty) return options.first;
+  final recruited = job.recruitedGradeLevels;
+  return recruited.isEmpty ? job.skillLevel.label : recruited.first.label;
+}
 
 /// 채용 결과
 enum HireOutcome {

@@ -98,7 +98,7 @@ class JobCard extends ConsumerWidget {
                             OkChip(label: job.tradeName),
                             const SizedBox(width: AppSpacing.xs),
                             OkChip(
-                              label: job.skillLevel.label,
+                              label: job.recruitGradeLabel,
                               color: Theme.of(context).colorScheme.tertiary,
                             ),
                             if (job.round > 1) ...[
@@ -120,7 +120,7 @@ class JobCard extends ConsumerWidget {
                         Text(job.siteName, style: textTheme.titleMedium),
                         const SizedBox(height: AppSpacing.xxs),
                         Text(
-                          '${job.region} · 모집 ${job.headcount}명 · '
+                          '${job.region} · ${job.recruitHeadcountLabel} · '
                           '${_dateFormat.format(job.workStartDate)}'
                           '–${_dateFormat.format(job.workEndDate)}',
                           style: textTheme.bodySmall,
@@ -339,19 +339,7 @@ class _ExpandedDetail extends ConsumerWidget {
             style: textTheme.bodySmall,
           ),
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Text('모집 요건', style: textTheme.titleSmall),
-              const SizedBox(width: AppSpacing.xs),
-              // 희망 구성 — 업체의 바람이고, 팀장은 지원할 때 다르게 제안할 수 있습니다
-              // (스펙 1.2 희망/제안 구성, v1.10.0). 금액 차이 표시는 없습니다.
-              OkChip(
-                key: const Key('job-desired-mix-chip'),
-                label: '희망 구성',
-                color: AppColors.gold,
-              ),
-            ],
-          ),
+          Text('모집 등급', style: textTheme.titleSmall),
           const SizedBox(height: AppSpacing.xxs),
           if (job.recruitAsTeam) ...[
             Wrap(
@@ -361,18 +349,35 @@ class _ExpandedDetail extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.xxs),
           ],
-          ...job.effectiveGradeRequirements
-              .where((r) => r.headcount > 0)
-              .map(
-                (r) => Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
-                  child: Text(
-                    '${r.skillLevel.label} ${r.headcount}명 · '
-                    '일당 ${_wonFormat.format(r.dailyWageWon)}원',
-                    style: textTheme.bodySmall,
+          if (job.isOpenGradePool) ...[
+            // 복수 등급 공개 모집 — `기공·준공 · 1명` + 등급별 일당
+            Text(
+              job.recruitHeadcountLabel,
+              key: const Key('job-recruit-grade-headcount'),
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              [
+                for (final r in job.effectiveGradeRequirements)
+                  '${r.skillLevel.label} 일당 '
+                      '${_wonFormat.format(r.dailyWageWon)}원',
+              ].join(' · '),
+              style: textTheme.labelSmall,
+            ),
+          ] else
+            ...job.effectiveGradeRequirements
+                .where((r) => r.headcount > 0)
+                .map(
+                  (r) => Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+                    child: Text(
+                      '${r.skillLevel.label} ${r.headcount}명 · '
+                      '일당 ${_wonFormat.format(r.dailyWageWon)}원',
+                      style: textTheme.bodySmall,
+                    ),
                   ),
                 ),
-              ),
           if (job.paymentMethods.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
             const Divider(),

@@ -8,6 +8,7 @@ import 'package:order_king/features/common/applications/application/contract_cha
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/notifications/application/notification_center.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/worker/profile/application/worker_profile_provider.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
 export 'package:order_king/features/common/applications/application/application_models.dart';
@@ -100,8 +101,21 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
           ..sort((a, b) => b.appliedAt.compareTo(a.appliedAt)),
       );
 
-  /// 이 공고에 이미 지원했나 (취소하면 다시 지원할 수 있습니다)
-  bool hasApplied(String jobId) => state.any((a) => a.jobId == jobId);
+  /// 이 공고에 **내가** 이미 지원했나 (취소하면 다시 지원할 수 있습니다).
+  ///
+  /// 목업에는 다른 작업자의 지원도 함께 있어서 `jobId`만으로 보면 다른 사람의
+  /// 지원을 내 지원으로 잘못 봅니다 — 내 닉네임의 지원만 셉니다
+  /// (2026-12-19 정다현 님 피클 P1).
+  bool hasApplied(String jobId) => myApplicationFor(jobId) != null;
+
+  /// 이 공고에 대한 **내 지원** — 지원·제안·확정·거절·만료 무엇이든 가장 최근 것.
+  JobApplication? myApplicationFor(String jobId) {
+    final myName = Mocks.myProfile.nickname.trim();
+    for (final a in state) {
+      if (a.jobId == jobId && a.workerName.trim() == myName) return a;
+    }
+    return null;
+  }
 
   int countForJob(String jobId) => state.where((a) => a.jobId == jobId).length;
 
@@ -132,42 +146,46 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
       )
       .length;
 
-  /// 이 공고가 그 등급을 모집하고 있나. 모집하지 않는 등급이면 등급 잠금을
-  /// 걸지 않고 전체 정원으로만 봅니다 (스펙 1.2 — 등급별 체크는 모집 등급에만).
-  bool isGradeRecruited(JobPostingMock job, String gradeLabel) {
-    if (job.gradeRequirements.isEmpty) {
-      return job.skillLevel.label == gradeLabel;
-    }
-    return job.gradeRequirements.any(
-      (r) => r.skillLevel.label == gradeLabel && r.headcount > 0,
-    );
-  }
+  /// 이 공고가 그 등급을 모집하고 있나.
+  ///
+  /// 복수 등급 공개 모집([JobPostingMock.recruitGrades])이면 그 목록 안에 있을 때만,
+  /// 기존 공고는 등급별 모집표(`gradeRequirements`) → 없으면 대표 등급으로 봅니다.
+  bool isGradeRecruited(JobPostingMock job, String gradeLabel) =>
+      job.recruitedGradeLevels.any((l) => l.label == gradeLabel);
 
   /// 그 공고가 **모집하지 않는 등급**의 사람인가 — 채용·확정을 막는 판정.
-  /// (검수: 등급 불일치 채용 허용 — 등급표가 있는 공고에서만 적용합니다)
+  /// (검수: 등급 불일치 채용 허용 — 모집 등급표가 있는 공고에서만 적용합니다)
   bool isGradeMismatch(JobPostingMock job, String gradeLabel) {
-    if (job.gradeRequirements.isEmpty) return false;
+    // 옛 단일 등급 공고(등급표·모집 등급 목록 없음)는 등급 잠금을 걸지 않습니다.
+    if (job.recruitGrades.isEmpty && job.gradeRequirements.isEmpty) return false;
     const known = {'초공', '준공', '기공'};
     if (!known.contains(gradeLabel)) return false;
     return !isGradeRecruited(job, gradeLabel);
   }
 
-  /// **채용할 때** 공고의 희망 등급과 다른 지원자인가 — 확인 경고 팝업을 띄우는 판정.
-  /// 등급표가 없는 단일 등급 공고(공고의 대표 등급)도 희망 등급으로 봅니다.
+  /// **채용할 때** 공고가 열어 둔 모집 등급과 다른 지원자인가 — 확인 경고 팝업 판정.
+  /// 공고가 열어 둔 모집 등급 목록(`recruitedGradeLevels`) 안에 지원자의
+  /// **지원 등급**이 없을 때만 경고합니다 (2026-12-19 팀장 지시 — 복수 등급 구인).
+  /// 등급표가 없는 단일 등급 공고도 공고의 대표 등급을 모집 등급으로 봅니다.
   /// (2026-12-19 조민2 검수 8 — 희망 등급(기공)과 다른 등급(준공) 지원자)
   bool isHireGradeMismatch(JobPostingMock job, String gradeLabel) {
     const known = {'초공', '준공', '기공'};
     if (!known.contains(gradeLabel)) return false;
-    final grades = job.effectiveGradeRequirements
-        .where((g) => g.headcount > 0)
-        .toList();
+    final grades = job.recruitedGradeLevels;
     if (grades.isEmpty) return false;
-    return !grades.any((g) => g.skillLevel.label == gradeLabel);
+    return !grades.any((g) => g.label == gradeLabel);
   }
 
   /// 등급별 잔여 정원. 모집하지 않는 등급이면 **0자리**를 돌려줍니다.
   /// (예전에는 전체 잔여 자리를 돌려줘 등급이 다른 사람도 제안·채용됐습니다 — 검수)
+  ///
+  /// 복수 등급 공개 모집은 등급별 정원이 따로 없이 **총 정원 하나**를 함께 쓰므로,
+  /// 모집 등급이면 전체 남은 자리([seatsLeftForJob])를 돌려줍니다.
   int seatsLeftForGrade(JobPostingMock job, String gradeLabel) {
+    if (job.recruitGrades.isNotEmpty) {
+      if (!isGradeRecruited(job, gradeLabel)) return 0;
+      return seatsLeftForJob(job.id);
+    }
     // 등급별 모집표가 없는 공고는 전체 정원만 봅니다.
     if (job.gradeRequirements.isEmpty) {
       return seatsLeftForJob(job.id);
@@ -182,6 +200,10 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
 
   /// 등급별 자리 표시 줄 — '기공 1/2 · 준공 0/1'
   String gradeSeatSummary(JobPostingMock job) {
+    if (job.isOpenGradePool) {
+      final hired = hiredCountForJob(job.id);
+      return '${job.recruitGradeLabel} $hired/${job.headcount}';
+    }
     final parts = <String>[];
     for (final r in job.effectiveGradeRequirements) {
       if (r.headcount <= 0) continue;
@@ -266,12 +288,8 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     return application;
   }
 
-  ApplicationStatus? statusForJob(String jobId) {
-    for (final a in state) {
-      if (a.jobId == jobId) return a.status;
-    }
-    return null;
-  }
+  ApplicationStatus? statusForJob(String jobId) =>
+      myApplicationFor(jobId)?.status;
 
   JobApplication? byId(String applicationId) {
     for (final a in state) {
@@ -285,7 +303,8 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
   /// 지원하는 순간의 **공고 조건 스냅샷**을 함께 담아 둡니다 (스펙 3.1).
   /// 공고가 마감되거나 내려도 내 일감 현황에서 그때 조건을 계속 열어 볼 수 있습니다.
   /// [phone] — 지원 시 필수 정보(전화번호)를 받아 체결 뒤 상대에게 보여 줄 값.
-  /// [techTier] — 지원 시 고른 등급 (없으면 공고의 대표 등급).
+  /// [techTier] — 지원할 때 **골라서 지원한 등급** (없으면 내 등급 이하 모집 등급 중
+  /// 가장 높은 것 — 2026-12-19 팀장 지시: 자기 등급 이하로 낮춰서 지원 가능).
   /// [proposedGradeMix]·[proposalMemo] — 팀장이 희망 구성과 다르게 내는
   /// **제안 등급 구성**과 메모 (스펙 1.2, v1.10.0). 금액 차이 표시 없음.
   ApplyOutcome apply(
@@ -301,11 +320,16 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     if (hiredCountForJob(job.id) >= job.headcount) return ApplyOutcome.full;
 
     final now = _clock();
+    final myTier = _ref.read(workerProfileProvider).skillTier.trim();
     final tier = techTier.trim().isNotEmpty
         ? techTier.trim()
-        : job.skillLevel.label;
+        : defaultApplyGrade(job, myTier);
     // 공고가 모집하지 않는 등급으로는 지원할 수 없습니다 (등급 불일치 — 검수 3).
     if (isGradeMismatch(job, tier)) return ApplyOutcome.gradeNotRecruited;
+    // 내 등급보다 높은 등급으로는 지원할 수 없습니다 — 자기 등급 이하로만 내려서.
+    if (myTier.isNotEmpty && gradeRankOf(tier) < gradeRankOf(myTier)) {
+      return ApplyOutcome.gradeAboveProfile;
+    }
 
     final application = JobApplication(
       id: 'app-${now.microsecondsSinceEpoch}',
@@ -620,9 +644,17 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
 
     // 계약 — 업체 스케줄의 현장에 그 기술자를 배치합니다.
     final grades = job.effectiveGradeRequirements;
-    int headcountOf(SkillLevel level) => grades
-        .where((g) => g.skillLevel == level)
-        .fold<int>(0, (sum, g) => sum + g.headcount);
+    final isPool = job.recruitGrades.isNotEmpty;
+    int headcountOf(SkillLevel level) {
+      if (isPool) {
+        // 복수 등급 공개 모집 — 등급별 정원이 없어서, 실제로 채용한 등급에
+        // 총 모집 인원을 둡니다 (예: 기공·준공 · 1명에서 준공 채용 → 준공 1명).
+        return level.label == application.techTier ? job.headcount : 0;
+      }
+      return grades
+          .where((g) => g.skillLevel == level)
+          .fold<int>(0, (sum, g) => sum + g.headcount);
+    }
 
     final siteId = _ref
         .read(employerSitesProvider.notifier)
@@ -636,7 +668,7 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
           junior: headcountOf(SkillLevel.junior),
         );
 
-    // 등급별 일당은 정산 기준 — 지원자의 등급에 맞는 일당을 씁니다.
+    // 등급별 일당은 정산 기준 — 지원자가 골라 지원한 등급에 맞는 일당을 씁니다.
     final gradeReq = grades
         .where((g) => g.skillLevel.label == application.techTier)
         .firstOrNull;
@@ -655,13 +687,22 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     };
     // 희망 등급과 다른 등급을 확인 후 채용한 경우에는 계약 등급 구성을
     // 실제 채용한 사람의 등급으로 적습니다 (희망 구성이 계약서에 남지 않게).
+    // 복수 등급 공개 모집도 실제로 골라 채용된 등급으로 적습니다.
     final mismatchHire = isHireGradeMismatch(job, application.techTier);
+    final isTeamContract = job.recruitAsTeam;
     final gradeMix =
         application.confirmedGradeMix ??
-        (desiredMix.isEmpty || mismatchHire
+        (mismatchHire
             ? <String, int>{application.techTier: 1}
-            : desiredMix);
-    final isTeamContract = job.recruitAsTeam;
+            : (isPool
+                  ? <String, int>{
+                      application.techTier: isTeamContract
+                          ? job.headcount
+                          : 1,
+                    }
+                  : (desiredMix.isEmpty
+                        ? <String, int>{application.techTier: 1}
+                        : desiredMix)));
 
     _ref
         .read(contractsProvider.notifier)

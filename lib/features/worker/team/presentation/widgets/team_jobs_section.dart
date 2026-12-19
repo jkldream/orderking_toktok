@@ -5,6 +5,8 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/utils/money_format.dart';
+import 'package:order_king/features/employer/calendar/application/employer_site_contracts.dart';
+import 'package:order_king/features/employer/calendar/application/poom_ledger_notifier.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
@@ -171,7 +173,9 @@ class TeamJobsSection extends ConsumerWidget {
                           borderRadius: AppRadii.borderPill,
                         ),
                         child: Text(
-                          job.stage.label,
+                          readOnly && job.stage == TeamJobStage.open
+                              ? '팀장 지원 가능'
+                              : job.stage.label,
                           style: textTheme.labelSmall!.copyWith(
                             color: _stageColor(job.stage),
                             fontWeight: FontWeight.w700,
@@ -204,7 +208,7 @@ class TeamJobsSection extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.xs),
                   if (readOnly)
                     Text(
-                      '팀원 화면에서는 팀장 오더 일정만 보이고 지원·배치 버튼은 팀장 전용입니다.',
+                      '팀원 화면에서는 팀장 오더 일정과 내 일정만 보이고 지원·배치 버튼은 팀장 전용입니다.',
                       style: textTheme.labelSmall!.copyWith(
                         color: AppColors.textTertiary,
                       ),
@@ -258,7 +262,7 @@ class TeamJobsSection extends ConsumerWidget {
             ),
           ),
         const SizedBox(height: AppSpacing.xs),
-        _employerCard(context, jobs, members, calendar, info.currentLeader),
+        _employerCard(context, ref, jobs, members, calendar, info.currentLeader),
       ],
     );
   }
@@ -271,15 +275,19 @@ class TeamJobsSection extends ConsumerWidget {
   };
 
   /// 업체에 보이는 팀 카드 — 노출 범위 확인용 (스펙 3.3·1.5).
+  ///
+  /// 내용은 **업체가 실제로 보는 [EmployerTeamExposure]와 같은 셈**으로 만듭니다 —
+  /// 등급별 인원수는 배치된 팀원을 **사람마다 한 번만** 셉니다
+  /// (2026-12-19 정다현 님 피클 P1: 근무일수만큼 곱해져 부풀리던 버그).
   Widget _employerCard(
     BuildContext context,
+    WidgetRef ref,
     List<TeamJob> jobs,
     List<TeamMember> members,
     TeamCalendarState calendar,
     String teamLeader,
   ) {
     final textTheme = Theme.of(context).textTheme;
-    final memberById = {for (final m in members) m.id: m};
     final placedContracts = calendar.contracts
         .where((c) => c.placementConfirmed)
         .toList()
@@ -288,6 +296,7 @@ class TeamJobsSection extends ConsumerWidget {
     final hiredNotPlaced = jobs
         .where((j) => j.stage == TeamJobStage.hired)
         .toList();
+    final poomLedger = ref.read(poomLedgerProvider.notifier);
 
     return Container(
       key: const Key('team-employer-card'),
@@ -316,36 +325,57 @@ class TeamJobsSection extends ConsumerWidget {
               ),
             ),
           for (final c in placedContracts.take(3)) ...[
-            Text(
-              '${c.siteName} · 팀장 $teamLeader · ${c.headcount}명',
-              style: textTheme.bodySmall!.copyWith(fontWeight: FontWeight.w700),
+            Builder(
+              builder: (context) {
+                final exposure = EmployerTeamExposure.of(
+                  team: c,
+                  calendar: calendar,
+                  members: members,
+                  poomLedger: poomLedger,
+                );
+                // 등급별 인원수는 배치된 팀원을 memberId 마다 **한 번만** 셉니다.
+                // (예전에는 날마다 쌓인 배치 행을 전부 세어 근무일수만큼 부풀었습니다)
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '${c.siteName} · 팀장 $teamLeader · ${exposure.headcount}명',
+                      key: Key('team-preview-title-${c.id}'),
+                      style: textTheme.bodySmall!.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    // 스펙 3.3(2026-12-18 개정): 업체에게는 **등급별 인원수만** 보입니다.
+                    // 팀원 이름·연락처·내부 일당은 배치 뒤에도 열리지 않습니다.
+                    Wrap(
+                      spacing: AppSpacing.xxs,
+                      runSpacing: AppSpacing.xxs,
+                      children: [
+                        for (final grade in kTeamGrades)
+                          if ((exposure.gradeCounts[grade] ?? 0) > 0)
+                            Container(
+                              key: Key('team-preview-grade-${c.id}-$grade'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.xs,
+                                vertical: AppSpacing.n3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.chipBackground,
+                                borderRadius: AppRadii.borderPill,
+                              ),
+                              child: Text(
+                                '$grade ${exposure.gradeCounts[grade]}명',
+                                style: textTheme.labelSmall,
+                              ),
+                            ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                  ],
+                );
+              },
             ),
-            const SizedBox(height: AppSpacing.xxs),
-            // 스펙 3.3(2026-12-18 개정): 업체에게는 **등급별 인원수만** 보입니다.
-            // 팀원 이름·연락처·내부 일당은 배치 뒤에도 열리지 않습니다.
-            Wrap(
-              spacing: AppSpacing.xxs,
-              runSpacing: AppSpacing.xxs,
-              children: [
-                for (final entry in _gradeCounts(calendar, c.id, memberById).entries)
-                  Container(
-                    key: Key('team-preview-grade-${c.id}-${entry.key}'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xs,
-                      vertical: AppSpacing.n3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.chipBackground,
-                      borderRadius: AppRadii.borderPill,
-                    ),
-                    child: Text(
-                      '${entry.key} ${entry.value}명',
-                      style: textTheme.labelSmall,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xxs),
           ],
           Text(
             '체결 직후에는 팀(팀장·인원수)만, 배치 확정 뒤에는 '
@@ -358,22 +388,6 @@ class TeamJobsSection extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  /// 배치된 팀원의 **등급별 인원수** — 업체 카드에 보이는 유일한 숫자 (스펙 3.3)
-  Map<String, int> _gradeCounts(
-    TeamCalendarState calendar,
-    String contractId,
-    Map<String, TeamMember> memberById,
-  ) {
-    final counts = <String, int>{'기공': 0, '준공': 0, '초공': 0};
-    for (final a in calendar.assignments) {
-      if (a.jobId != contractId || a.memberId.isEmpty) continue;
-      final tier = memberById[a.memberId]?.techTier.trim() ?? '';
-      if (tier.isEmpty) continue;
-      counts[tier] = (counts[tier] ?? 0) + 1;
-    }
-    return counts;
   }
 }
 

@@ -372,7 +372,7 @@ void main() {
       );
       expect(find.text('제안 등급 구성 (선택)'), findsOneWidget);
       expect(find.byKey(const Key('worker-apply-desired-mix')), findsOneWidget);
-      expect(find.textContaining('금액 차이 표시는 두지 않습니다'), findsOneWidget);
+      expect(find.textContaining('등급을 바꿔 제안해도 일당은 공고에 적힌 금액 그대로입니다'), findsOneWidget);
 
       await tapAt(tester, find.byKey(const Key('apply-proposal-plus-준공')));
       expect(find.textContaining('제안 구성 —'), findsOneWidget);

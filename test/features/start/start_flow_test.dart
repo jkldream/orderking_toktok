@@ -62,7 +62,8 @@ void main() {
     // 카카오 — 아직 열리지 않았다는 안내만
     await tester.tap(find.text('카카오로 시작하기'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('카카오 로그인은 준비 중입니다'), findsOneWidget);
+    expect(find.textContaining('카카오 로그인은 준비 중입니다'), findsWidgets);
+    expect(find.textContaining('로그인 없이 [먼저 둘러보기]로 앱을 둘러볼 수 있습니다'), findsOneWidget);
     await tester.tap(find.text('확인'));
     await tester.pumpAndSettle();
     expect(find.text('먼저 둘러보기'), findsOneWidget);

@@ -3,23 +3,21 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 
-/// - N + 인원·일당 조절 행
-/// 인원 > 0 이면 골드 테두리, 마우스 호버 시에도 테두리 강조.
+/// 등급별 일당 조절 행 — 모집 등급으로 열어 둔 등급마다 한 줄
+/// (2026-12-19 팀장 지시: 인원은 등급별이 아니라 총 모집 인원 하나로 정합니다).
+///
+/// 골드 테두리, 마우스 호버 시에도 테두리 강조.
 class GradeCounterRow extends StatefulWidget {
   const GradeCounterRow({
     super.key,
     required this.label,
-    required this.headcount,
     required this.wageManwon,
-    required this.onHeadcountChanged,
     required this.onWageChanged,
     this.highlight = false,
   });
 
   final String label;
-  final int headcount;
   final int wageManwon;
-  final ValueChanged<int> onHeadcountChanged;
   final ValueChanged<int> onWageChanged;
   final bool highlight;
 
@@ -33,7 +31,7 @@ class _GradeCounterRowState extends State<GradeCounterRow> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final active = widget.highlight || widget.headcount > 0;
+    final active = widget.highlight;
     final borderColor = active
         ? AppColors.gold
         : (_hovered ? AppColors.goldMuted : AppColors.divider);
@@ -51,38 +49,86 @@ class _GradeCounterRowState extends State<GradeCounterRow> {
           // 두께 고정 — 호버 시 글자 위치 흔들림 방지
           border: Border.all(color: borderColor, width: 1.5),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Text(
-              widget.label,
-              style: textTheme.titleSmall?.copyWith(
-                color: active ? AppColors.gold : null,
+            Expanded(
+              child: Text(
+                widget.label,
+                style: textTheme.titleSmall?.copyWith(
+                  color: active ? AppColors.gold : null,
+                ),
               ),
             ),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              children: [
-                Expanded(
-                  child: _Counter(
-                    label: '인원',
-                    value: widget.headcount,
-                    min: 0,
-                    max: 99,
-                    onChanged: widget.onHeadcountChanged,
-                  ),
+            const SizedBox(width: AppSpacing.sm),
+            _Counter(
+              keyPrefix: 'grade-wage-${widget.label}',
+              label: '일당(만원)',
+              value: widget.wageManwon,
+              min: 0,
+              max: 100,
+              onChanged: widget.onWageChanged,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// **총 모집 인원 N명** 조절 행 — 모집 등급을 몇 개 열든 총 인원 하나로 뽑습니다.
+class TotalHeadcountRow extends StatefulWidget {
+  const TotalHeadcountRow({
+    super.key,
+    required this.headcount,
+    required this.onChanged,
+  });
+
+  final int headcount;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<TotalHeadcountRow> createState() => _TotalHeadcountRowState();
+}
+
+class _TotalHeadcountRowState extends State<TotalHeadcountRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final active = widget.headcount > 0;
+    final borderColor = active
+        ? AppColors.gold
+        : (_hovered ? AppColors.goldMuted : AppColors.divider);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: active ? AppColors.goldSoft : Colors.transparent,
+          borderRadius: AppRadii.borderSm,
+          border: Border.all(color: borderColor, width: 1.5),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                '총 모집 인원',
+                style: textTheme.titleSmall?.copyWith(
+                  color: active ? AppColors.gold : null,
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _Counter(
-                    label: '일당(만원)',
-                    value: widget.wageManwon,
-                    min: 0,
-                    max: 100,
-                    onChanged: widget.onWageChanged,
-                  ),
-                ),
-              ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            _Counter(
+              keyPrefix: 'job-total-headcount',
+              label: '인원',
+              value: widget.headcount,
+              min: 0,
+              max: 99,
+              onChanged: widget.onChanged,
             ),
           ],
         ),
@@ -93,6 +139,7 @@ class _GradeCounterRowState extends State<GradeCounterRow> {
 
 class _Counter extends StatelessWidget {
   const _Counter({
+    required this.keyPrefix,
     required this.label,
     required this.value,
     required this.min,
@@ -100,6 +147,7 @@ class _Counter extends StatelessWidget {
     required this.onChanged,
   });
 
+  final String keyPrefix;
   final String label;
   final int value;
   final int min;
@@ -116,14 +164,17 @@ class _Counter extends StatelessWidget {
         Text(label, style: textTheme.labelSmall),
         const SizedBox(height: AppSpacing.xxs),
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
+              key: Key('$keyPrefix-minus'),
               visualDensity: VisualDensity.compact,
               onPressed: value > min ? () => onChanged(value - 1) : null,
               icon: const Icon(Icons.remove),
             ),
-            Text('$value', style: textTheme.titleSmall),
+            Text('$value', key: Key('$keyPrefix-value'), style: textTheme.titleSmall),
             IconButton(
+              key: Key('$keyPrefix-plus'),
               visualDensity: VisualDensity.compact,
               onPressed: value < max ? () => onChanged(value + 1) : null,
               icon: const Icon(Icons.add),

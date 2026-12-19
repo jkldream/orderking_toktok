@@ -5,6 +5,7 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_mode.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_providers.dart';
@@ -59,22 +60,23 @@ class JobBoardPage extends ConsumerWidget {
 
     // **지원 전 확인 단계** — 현장·기간·일당·등급을 보여 주고 한 번 더 받습니다.
     // (2026-12-18 구름이 기술자 2차 검수 1: 확인 없이 바로 처리되던 경로)
-    // 이 시트에서 팀장은 희망 구성과 다른 **제안 등급 구성**과 메모를 적을 수 있습니다 (스펙 1.2).
+    // 이 시트에서 워커는 **지원할 등급을 고르고**(자기 등급 이하로 낮춰 지원 가능 —
+    // 2026-12-19 팀장 지시), 팀장은 희망 구성과 다른 **제안 등급 구성**을 적을 수 있습니다 (스펙 1.2).
     final proposal = await showWorkerApplyConfirmSheet(
       context,
       job: job,
-      techTier: tier.trim().isNotEmpty
-          ? tier.trim()
-          : (profile.isApplyReady ? job.skillLevel.label : tier),
+      profileTier: profile.skillTier,
+      initialTier: tier.trim().isNotEmpty ? tier.trim() : '',
     );
     if (proposal == null || !context.mounted) return;
 
+    final chosenTier = proposal.techTier;
     final outcome = ref
         .read(applicationsProvider.notifier)
         .apply(
           job,
           phone: phone,
-          techTier: tier,
+          techTier: chosenTier,
           proposedGradeMix: proposal.proposedGradeMix,
           proposalMemo: proposal.proposalMemo,
         );
@@ -86,7 +88,9 @@ class JobBoardPage extends ConsumerWidget {
       ApplyOutcome.alreadyApplied => '이미 지원한 공고입니다',
       ApplyOutcome.full => '정원이 차서 지원할 수 없습니다',
       ApplyOutcome.closed => '근무일이 지나 모집이 끝난 공고입니다',
-      ApplyOutcome.gradeNotRecruited => '이 공고는 $tier 등급을 모집하지 않습니다',
+      ApplyOutcome.gradeNotRecruited => '이 공고는 $chosenTier 등급을 모집하지 않습니다',
+      ApplyOutcome.gradeAboveProfile =>
+        '내 등급(${profile.skillTier})보다 높은 등급으로는 지원할 수 없습니다',
     };
     ScaffoldMessenger.of(
       context,
@@ -304,7 +308,14 @@ class JobBoardPage extends ConsumerWidget {
       },
       onApply: canApply ? () => _apply(context, ref, job) : null,
       showApply: canApply,
-      applied: canApply && counts.total > 0,
+      // `지원함`은 **내가** 지원한 공고만 — 목업의 다른 작업자 지원은 세지 않습니다 (P1).
+      applied:
+          canApply &&
+          applications.any(
+            (a) =>
+                a.jobId == job.id &&
+                a.workerName.trim() == Mocks.myProfile.nickname.trim(),
+          ),
       // 카드의 '지원 N'도 같은 계산값 — 지원하면 바로 늘어납니다.
       supportCountOverride: readOnly ? null : counts.total,
       applicantCount: isEmployer ? counts.total : null,
@@ -620,7 +631,7 @@ class _WelcomeLine extends StatelessWidget {
             Expanded(
               child: Text(
                 isWorker
-                    ? '회원가입 무료 · 지원 무료 · 수수료 0% — 가입은 자유, 지원할 때 전화번호·공종·등급만 확인합니다'
+                    ? '회원가입 무료 · 지원 무료 · 수수료 0% — 가입은 자유, 지원할 때 전화번호·공종·등급만 입력하면 됩니다'
                     : '회원가입 무료 · 구인글 등록 무료 · 수수료 0% — 지금 바로 공고를 올려 보세요',
                 style: textTheme.labelSmall!.copyWith(
                   color: AppColors.textSecondary,

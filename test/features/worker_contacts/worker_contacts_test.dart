@@ -128,7 +128,7 @@ void main() {
       expect(find.text('6명 저장'), findsOneWidget);
       expect(find.textContaining('내가 부르거나 함께 일한 워커·팀원만 저장합니다.'), findsOneWidget);
       expect(find.textContaining('업체는 인맥에 저장하지 않습니다'), findsOneWidget);
-      expect(find.text('공종 목공 · 기공 · 함께 9건'), findsOneWidget);
+      expect(find.text('공종 목공 · 기공 · 함께 일한 9건'), findsOneWidget);
       expect(find.text('숨긴 0'), findsOneWidget);
       expect(find.byKey(const Key('worker-contact-add')), findsOneWidget);
     });

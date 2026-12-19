@@ -402,7 +402,7 @@ void main() {
 
       // 전에는 '12일 × 1품 × 260,000원' — 단가 하나로 계산해 오해를 샀습니다.
       expect(find.text('12일 · 12품'), findsOneWidget);
-      expect(find.text('일당이 섞여 품당 260,000원'), findsOneWidget);
+      expect(find.text('일당 건이 섞여 1품을 260,000원으로 환산'), findsOneWidget);
       expect(find.textContaining('1품 ×'), findsNothing);
     });
   });

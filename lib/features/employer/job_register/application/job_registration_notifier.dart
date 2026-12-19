@@ -45,22 +45,25 @@ final jobRegistrationPrefillProvider = StateProvider<JobPrefillData?>(
   (ref) => null,
 );
 
-/// 등급별 슬롯 (초공 / 준공 / 기공)
+/// 등급별 슬롯 (초공 / 준공 / 기공) — **모집 등급 선택 + 그 등급의 일당**
+/// (2026-12-19 팀장 지시: 모집 등급을 복수 선택하고 총 인원 N명을 정합니다).
 class GradeSlotState {
   const GradeSlotState({
     required this.skillLevel,
-    this.headcount = 0,
+    this.selected = false,
     this.dailyWageManwon = 0,
   });
 
   final SkillLevel skillLevel;
-  final int headcount;
+
+  /// 모집 등급으로 열어 두었나 — 복수 선택 가능
+  final bool selected;
   final int dailyWageManwon;
 
-  GradeSlotState copyWith({int? headcount, int? dailyWageManwon}) {
+  GradeSlotState copyWith({bool? selected, int? dailyWageManwon}) {
     return GradeSlotState(
       skillLevel: skillLevel,
-      headcount: headcount ?? this.headcount,
+      selected: selected ?? this.selected,
       dailyWageManwon: dailyWageManwon ?? this.dailyWageManwon,
     );
   }
@@ -75,6 +78,7 @@ class JobRegistrationState {
     this.offerDailyWage = true,
     this.recruitAsTeam = false,
     this.gradeSlots = const [],
+    this.totalHeadcount = 0,
     this.workStartDate,
     this.workEndDate,
     this.workStartTime = '08:00',
@@ -101,6 +105,11 @@ class JobRegistrationState {
   final bool offerDailyWage;
   final bool recruitAsTeam;
   final List<GradeSlotState> gradeSlots;
+
+  /// 총 모집 인원 N명 — 모집 등급을 몇 개 열든 **총 인원 하나**로 뽑습니다
+  /// (예: `기공·준공 · 1명`).
+  final int totalHeadcount;
+
   final DateTime? workStartDate;
   final DateTime? workEndDate;
   final String workStartTime;
@@ -147,10 +156,11 @@ class JobRegistrationState {
         ),
         GradeSlotState(
           skillLevel: SkillLevel.senior,
-          headcount: 1,
+          selected: true,
           dailyWageManwon: Mocks.defaultDailyWageManwonByLevel['기공']!,
         ),
       ],
+      totalHeadcount: 1,
       workStartDate: now.add(const Duration(days: 2)),
       workEndDate: now.add(const Duration(days: 4)),
       employerName: Mocks.registerEmployerPrefill.name,
@@ -158,21 +168,37 @@ class JobRegistrationState {
     );
   }
 
-  int get totalHeadcount => gradeSlots.fold(0, (sum, s) => sum + s.headcount);
+  /// 모집 등급으로 열어 둔 슬롯 — 기공·준공·초공 순
+  List<GradeSlotState> get selectedSlots => [
+    for (final level in [SkillLevel.senior, SkillLevel.mid, SkillLevel.junior])
+      for (final s in gradeSlots)
+        if (s.skillLevel == level && s.selected) s,
+  ];
+
+  /// 모집 등급 글자 — `기공·준공` (열어 둔 등급이 없으면 빈 문자열)
+  String get recruitGradeLabel =>
+      selectedSlots.map((s) => s.skillLevel.label).join('·');
+
+  /// 카드·상세에 찍는 모집 한 줄 — `기공·준공 · 1명`
+  String get recruitHeadcountLabel =>
+      '${recruitGradeLabel.isEmpty ? '모집 등급' : recruitGradeLabel} · '
+      '$totalHeadcount명';
 
   int get workDays {
     if (workStartDate == null || workEndDate == null) return 0;
     return workEndDate!.difference(workStartDate!).inDays + 1;
   }
 
+  /// 예상 총액 — 총 인원 × (열어 둔 등급 중 가장 높은 일당) × 근무일수.
+  /// (여러 등급을 열어 두면 어느 등급으로 채워질지 몰라 최고 일당으로 잡습니다)
   int get estimatedTotalWon {
     if (workDays <= 0) return 0;
-    var total = 0;
-    for (final slot in gradeSlots) {
-      if (slot.headcount <= 0) continue;
-      total += slot.headcount * slot.dailyWageManwon * 10000 * workDays;
-    }
-    return total;
+    final active = selectedSlots;
+    if (active.isEmpty) return 0;
+    final topWage = active
+        .map((s) => s.dailyWageManwon)
+        .fold<int>(0, (a, b) => a > b ? a : b);
+    return totalHeadcount * topWage * 10000 * workDays;
   }
 
   bool get canSubmit => missingLabels.isEmpty;
@@ -203,8 +229,8 @@ class JobRegistrationState {
     // 비어 있으면 어느 현장인지 알 수 없어 등록하지 않습니다 (검수 1).
     if (addressDetail.trim().isEmpty) missing.add('상세 주소');
     if (totalHeadcount <= 0) missing.add('모집 인원');
-    for (final slot in gradeSlots) {
-      if (slot.headcount <= 0) continue;
+    if (selectedSlots.isEmpty) missing.add('모집 등급');
+    for (final slot in selectedSlots) {
       if (slot.dailyWageManwon <= 0) {
         missing.add('${slot.skillLevel.label} 일당');
       } else if (slot.dailyWageManwon > maxDailyWageManwon) {
@@ -237,12 +263,8 @@ class JobRegistrationState {
   }
 
   String get summaryRecruitLabel {
-    final parts = gradeSlots
-        .where((s) => s.headcount > 0)
-        .map((s) => '${s.skillLevel.label} ${s.headcount}명')
-        .toList();
-    if (parts.isEmpty) return '모집 —';
-    return '모집 ${parts.join(', ')}';
+    if (selectedSlots.isEmpty || totalHeadcount <= 0) return '모집 —';
+    return '모집 $recruitHeadcountLabel';
   }
 
   JobRegistrationState copyWith({
@@ -253,6 +275,7 @@ class JobRegistrationState {
     bool? offerDailyWage,
     bool? recruitAsTeam,
     List<GradeSlotState>? gradeSlots,
+    int? totalHeadcount,
     DateTime? workStartDate,
     DateTime? workEndDate,
     String? workStartTime,
@@ -279,6 +302,7 @@ class JobRegistrationState {
       offerDailyWage: offerDailyWage ?? this.offerDailyWage,
       recruitAsTeam: recruitAsTeam ?? this.recruitAsTeam,
       gradeSlots: gradeSlots ?? this.gradeSlots,
+      totalHeadcount: totalHeadcount ?? this.totalHeadcount,
       workStartDate: workStartDate ?? this.workStartDate,
       workEndDate: workEndDate ?? this.workEndDate,
       workStartTime: workStartTime ?? this.workStartTime,
@@ -319,6 +343,7 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
   }
 
   /// 팔레트 시뮬레이션에서 넘어온 인원·일당·기간을 채웁니다 (단가는 이후 수정 가능).
+  /// 인원이 있는 등급을 모집 등급으로 열고, 그 합을 총 모집 인원으로 둡니다.
   void applyPrefill(JobPrefillData prefill) {
     state = state.copyWith(
       siteName: prefill.siteName,
@@ -328,20 +353,21 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
       workStartDate: prefill.startDate,
       workEndDate: prefill.endDate,
       recruitAsTeam: prefill.recruitAsTeam,
+      totalHeadcount: prefill.senior + prefill.mid + prefill.junior,
       gradeSlots: [
         GradeSlotState(
           skillLevel: SkillLevel.junior,
-          headcount: prefill.junior,
+          selected: prefill.junior > 0,
           dailyWageManwon: (prefill.juniorWageWon / 10000).round(),
         ),
         GradeSlotState(
           skillLevel: SkillLevel.mid,
-          headcount: prefill.mid,
+          selected: prefill.mid > 0,
           dailyWageManwon: (prefill.midWageWon / 10000).round(),
         ),
         GradeSlotState(
           skillLevel: SkillLevel.senior,
-          headcount: prefill.senior,
+          selected: prefill.senior > 0,
           dailyWageManwon: (prefill.seniorWageWon / 10000).round(),
         ),
       ],
@@ -382,12 +408,23 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
   void setRecruitAsTeam(bool value) =>
       state = state.copyWith(recruitAsTeam: value);
 
-  void setGradeHeadcount(SkillLevel level, int headcount) {
-    // 마릿수(인원)는 정수 0~99명만 허용합니다.
-    final safe = headcount.clamp(0, 99);
+  /// 모집 등급 켜기/끄기 — 복수 선택 (2026-12-19 팀장 지시)
+  void toggleGradeSelected(SkillLevel level) {
     state = state.copyWith(
-      gradeSlots: _updateSlot(level, (s) => s.copyWith(headcount: safe)),
+      gradeSlots: _updateSlot(level, (s) => s.copyWith(selected: !s.selected)),
     );
+  }
+
+  /// 모집 등급을 명시적으로 켜기/끄기
+  void setGradeSelected(SkillLevel level, bool selected) {
+    state = state.copyWith(
+      gradeSlots: _updateSlot(level, (s) => s.copyWith(selected: selected)),
+    );
+  }
+
+  /// 총 모집 인원 N명 — 0~99명
+  void setTotalHeadcount(int headcount) {
+    state = state.copyWith(totalHeadcount: headcount.clamp(0, 99));
   }
 
   void setGradeWageManwon(SkillLevel level, int manwon) {
@@ -450,24 +487,27 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
       state = state.copyWith(employerPhone: value);
 
   /// 등록 폼 → JobPostingMock (application 레이어)
+  ///
+  /// 열어 둔 모집 등급을 `recruitGrades`로, 총 인원을 `headcount`로 담습니다.
+  /// `gradeRequirements`에는 등급별 **일당**만 담습니다(headcount 0 — 정원은
+  /// 등급별로 나누지 않고 `headcount` 하나로 셉니다).
   JobPostingMock? buildJobPosting() {
     if (!state.canSubmit) return null;
 
-    final activeSlots = state.gradeSlots.where((s) => s.headcount > 0).toList();
-    if (activeSlots.isEmpty) return null;
+    final activeSlots = state.selectedSlots;
+    if (activeSlots.isEmpty || state.totalHeadcount <= 0) return null;
 
     final requirements = activeSlots
         .map(
           (s) => GradeRequirement(
             skillLevel: s.skillLevel,
-            headcount: s.headcount,
+            headcount: 0,
             dailyWageWon: s.dailyWageManwon * 10000,
           ),
         )
         .toList();
 
     final representative = _representativeSkill(activeSlots);
-    final totalHead = state.totalHeadcount;
     final maxWage = requirements
         .map((r) => r.dailyWageWon)
         .fold(0, (a, b) => a > b ? a : b);
@@ -481,9 +521,10 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
       region: state.region,
       addressDetail: state.addressDetail,
       skillLevel: representative,
-      headcount: totalHead,
+      headcount: state.totalHeadcount,
       dailyWage: maxWage > 0 ? maxWage : 0,
       gradeRequirements: requirements,
+      recruitGrades: [for (final s in activeSlots) s.skillLevel],
       recruitAsTeam: state.recruitAsTeam,
       offerDailyWage: true,
       workStartDate: state.workStartDate!,

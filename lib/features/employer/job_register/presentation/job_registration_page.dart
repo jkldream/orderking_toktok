@@ -163,10 +163,14 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
     var job = built;
 
     // 등록한 공고의 현장·공종·인원이 **스케줄표에도 함께** 올라갑니다 (검수 25).
-    final slots = ref.read(jobRegistrationProvider).gradeSlots;
-    int headOf(SkillLevel level) => slots
-        .where((s) => s.skillLevel == level)
-        .fold(0, (sum, s) => sum + s.headcount);
+    // 복수 등급 공개 모집은 등급별 정원이 없어서, 가장 높은 모집 등급에
+    // 총 인원을 둡니다 (2026-12-19 팀장 지시 — `기공·준공 · 1명`).
+    final form = ref.read(jobRegistrationProvider);
+    int headOf(SkillLevel level) {
+      final selected = form.selectedSlots;
+      if (selected.isEmpty) return 0;
+      return selected.first.skillLevel == level ? form.totalHeadcount : 0;
+    }
     int wageOf(SkillLevel level) {
       for (final r in job.gradeRequirements) {
         if (r.skillLevel == level) return r.dailyWageWon;
@@ -441,6 +445,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                               s.workEndDate,
                               s.workStartTime,
                               s.workEndTime,
+                              s.totalHeadcount,
                             ),
                           ),
                         );
@@ -497,18 +502,52 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                 ),
                               ),
                             const SizedBox(height: AppSpacing.sm),
-                            ...slice.$3.map(
-                              (slot) => GradeCounterRow(
-                                label: slot.skillLevel.label,
-                                headcount: slot.headcount,
-                                wageManwon: slot.dailyWageManwon,
-                                highlight: slot.headcount > 0,
-                                onHeadcountChanged: (v) => notifier
-                                    .setGradeHeadcount(slot.skillLevel, v),
-                                onWageChanged: (v) => notifier
-                                    .setGradeWageManwon(slot.skillLevel, v),
+                            Text(
+                              '모집 등급 (복수 선택)',
+                              style: textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: AppSpacing.xxs),
+                            Text(
+                              '여러 등급을 열어 두고 총 인원만 뽑을 수 있습니다 — 예) 기공·준공 중 1명',
+                              style: textTheme.labelSmall!.copyWith(
+                                color: AppColors.textTertiary,
                               ),
                             ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
+                              children: [
+                                for (final slot in slice.$3)
+                                  RegisterSelectChip(
+                                    key: Key(
+                                      'job-grade-chip-${slot.skillLevel.label}',
+                                    ),
+                                    label: slot.skillLevel.label,
+                                    selected: slot.selected,
+                                    onSelected: (_) => notifier
+                                        .toggleGradeSelected(slot.skillLevel),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            TotalHeadcountRow(
+                              headcount: slice.$8,
+                              onChanged: notifier.setTotalHeadcount,
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            for (final slot in slice.$3)
+                              if (slot.selected)
+                                GradeCounterRow(
+                                  key: Key(
+                                    'job-grade-wage-${slot.skillLevel.label}',
+                                  ),
+                                  label: '${slot.skillLevel.label} 일당',
+                                  wageManwon: slot.dailyWageManwon,
+                                  highlight: true,
+                                  onWageChanged: (v) => notifier
+                                      .setGradeWageManwon(slot.skillLevel, v),
+                                ),
                             const SizedBox(height: AppSpacing.sm),
                             Text('근무 일정', style: textTheme.titleSmall),
                             const SizedBox(height: AppSpacing.xxs),

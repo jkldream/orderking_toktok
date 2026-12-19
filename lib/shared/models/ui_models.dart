@@ -280,6 +280,7 @@ class JobPostingMock {
     this.comments = const [],
     this.addressDetail = '',
     this.gradeRequirements = const [],
+    this.recruitGrades = const [],
     this.recruitAsTeam = false,
     this.offerDailyWage = true,
     this.workStartTime = '08:00',
@@ -327,6 +328,15 @@ class JobPostingMock {
 
   /// 등급별 모집 상세
   final List<GradeRequirement> gradeRequirements;
+
+  /// **복수 등급 공개 모집** — 모집 등급을 여럿 열어 두고 총 인원([headcount])만
+  /// 뽑는 공고의 모집 등급 목록 (2026-12-19 팀장 지시).
+  ///
+  /// 예: `기공·준공 · 1명` → `[SkillLevel.senior, SkillLevel.mid]`, `headcount: 1`.
+  /// 이때 [gradeRequirements]는 등급별 **일당**만 담고 `headcount`는 0입니다
+  /// (등급별 정원은 따로 두지 않고 [headcount] 하나로 셉니다).
+  /// 비어 있으면 기존 방식(등급별 정원 → 없으면 [skillLevel] 하나)대로 봅니다.
+  final List<SkillLevel> recruitGrades;
 
   final bool recruitAsTeam;
   final bool offerDailyWage;
@@ -418,6 +428,7 @@ class JobPostingMock {
     int? headcount,
     int? dailyWage,
     List<GradeRequirement>? gradeRequirements,
+    List<SkillLevel>? recruitGrades,
     bool? recruitAsTeam,
     DateTime? workStartDate,
     DateTime? workEndDate,
@@ -454,6 +465,7 @@ class JobPostingMock {
       headcount: headcount ?? this.headcount,
       dailyWage: dailyWage ?? this.dailyWage,
       gradeRequirements: gradeRequirements ?? this.gradeRequirements,
+      recruitGrades: recruitGrades ?? this.recruitGrades,
       recruitAsTeam: recruitAsTeam ?? this.recruitAsTeam,
       offerDailyWage: offerDailyWage,
       workStartDate: workStartDate ?? this.workStartDate,
@@ -502,6 +514,51 @@ class JobPostingMock {
   /// 현장 한마디 목록 (스키마 후보: site_comments)
   final List<SiteCommentMock> comments;
 
+  /// 복수 등급 공개 모집 공고인가 — 모집 등급을 여럿 열어 두고 총 인원만 뽑습니다.
+  bool get isOpenGradePool => recruitGrades.isNotEmpty;
+
+  /// 공고가 열어 둔 **모집 등급 목록** (기공·준공·초공 순).
+  ///
+  /// 복수 등급 공고([recruitGrades]) → 등급별 모집표(`gradeRequirements`) →
+  /// 둘 다 없으면 대표 등급([skillLevel]) 하나로 봅니다.
+  List<SkillLevel> get recruitedGradeLevels {
+    const order = [SkillLevel.senior, SkillLevel.mid, SkillLevel.junior];
+    if (recruitGrades.isNotEmpty) {
+      return [
+        for (final level in order)
+          if (recruitGrades.contains(level)) level,
+      ];
+    }
+    final fromReq = <SkillLevel>{
+      for (final r in gradeRequirements)
+        if (r.headcount > 0) r.skillLevel,
+    };
+    if (fromReq.isNotEmpty) {
+      return [
+        for (final level in order)
+          if (fromReq.contains(level)) level,
+      ];
+    }
+    return [skillLevel];
+  }
+
+  /// 모집 등급 글자 — `기공·준공`
+  String get recruitGradeLabel =>
+      recruitedGradeLevels.map((l) => l.label).join('·');
+
+  /// 카드·상세에 찍는 모집 한 줄 — `기공·준공 · 1명`
+  String get recruitHeadcountLabel => '$recruitGradeLabel · $headcount명';
+
+  /// 그 등급의 일당 — 등급별 일당이 있으면 그것, 없으면 대표 일당([dailyWage])
+  int dailyWageForGrade(String gradeLabel) {
+    for (final r in effectiveGradeRequirements) {
+      if (r.skillLevel.label == gradeLabel && r.dailyWageWon > 0) {
+        return r.dailyWageWon;
+      }
+    }
+    return dailyWage;
+  }
+
   /// 펼침 카드용 — gradeRequirements 없으면 단일 등급으로 표시
   List<GradeRequirement> get effectiveGradeRequirements {
     if (gradeRequirements.isNotEmpty) return gradeRequirements;
@@ -545,6 +602,7 @@ class JobConditionSnapshot {
     this.mealProvided,
     this.isUrgent = false,
     this.isTeam = false,
+    this.openGrades = const [],
   });
 
   /// 공고에서 그 순간의 조건만 그대로 복사합니다.
@@ -579,6 +637,9 @@ class JobConditionSnapshot {
       mealProvided: job.mealProvided,
       isUrgent: job.isUrgent,
       isTeam: job.recruitAsTeam,
+      openGrades: job.isOpenGradePool
+          ? List<SkillLevel>.unmodifiable(job.recruitedGradeLevels)
+          : const [],
     );
   }
 
@@ -611,6 +672,15 @@ class JobConditionSnapshot {
   final bool? mealProvided;
   final bool isUrgent;
   final bool isTeam;
+
+  /// 복수 등급 공개 모집이었으면 그 모집 등급 목록 — `기공·준공 · 1명` 표시용
+  final List<SkillLevel> openGrades;
+
+  /// 복수 등급 공개 모집 스냅샷인가
+  bool get isOpenGradePool => openGrades.isNotEmpty;
+
+  /// 모집 등급 글자 — `기공·준공`
+  String get openGradeLabel => openGrades.map((l) => l.label).join('·');
 }
 
 /// 필터바 상태

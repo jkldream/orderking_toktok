@@ -93,7 +93,7 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
           '${row.employerName} · 일당 ${MoneyFormat.won(row.dailyWage)}\n'
           '정산 ${row.totalDays}일 중 ${row.paidDays}일 확인됨 · 남은 $left일\n'
           '남은 금액 ${MoneyFormat.won(row.pendingAmount)}\n\n'
-          '입금받은 것이 맞으면 확인을 눌러 주세요. 내 스케줄에도 바로 반영됩니다.',
+          '입금받은 것이 맞으면 확인을 눌러 주세요. 개인 달력에도 바로 반영됩니다.',
       confirmLabel: '입금 확인',
       confirmColor: AppColors.success,
     );
@@ -107,7 +107,7 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
       SnackBar(
         content: Text(
           done
-              ? '입금 확인을 남겼습니다 · ${row.siteName} $left일치 · 내 스케줄에도 바로 반영됩니다'
+              ? '입금 확인을 남겼습니다 · ${row.siteName} $left일치 · 개인 달력에도 바로 반영됩니다'
               : '아직 확인할 입금이 없거나, 작업 종료일 전입니다.',
         ),
       ),
@@ -124,7 +124,7 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
       message:
           '${row.siteName}\n'
           '${row.employerName} · 남은 금액 ${MoneyFormat.won(row.pendingAmount)}\n'
-          '지급 기한이 ${row.overdueDays > 0 ? '${row.overdueDays}일' : '조금'} 지났습니다.\n\n'
+          '${row.overdueDays > 0 ? '지급 기한이 ${row.overdueDays}일 지났습니다.' : '지급 기한이 오늘입니다.'}\n\n'
           '누르면 업체에게만 알림이 가고 3일 유예를 줍니다. '
           '유예 안에 해결하면 미지불 표시가 남지 않습니다.',
       confirmLabel: '이의 제기',
@@ -183,7 +183,7 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
           message:
               '${row.siteName}\n'
               '${_md(row.startDate)} 시작 · 일당 ${MoneyFormat.won(row.dailyWage)}\n'
-              '내 스케줄에 올렸습니다.',
+              '개인 탭 달력에 올렸습니다.',
           accent: AppColors.success,
           icon: Icons.task_alt_rounded,
         );
@@ -481,7 +481,7 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
           }
         : switch (stage) {
             WorkerJobStage.applied => '아래 공고를 열고 [지원하기]를 누르면 여기에 쌓입니다.',
-            WorkerJobStage.hired => '체결되면 내 스케줄 달력에 바로 올라갑니다.',
+            WorkerJobStage.hired => '체결되면 [개인] 탭 달력에 바로 올라갑니다.',
             WorkerJobStage.paymentDue => '작업 종료일이 지나면 여기로 옮겨집니다.',
             WorkerJobStage.done => '입금 확인을 마친 일감이 여기에 남습니다.',
           };
@@ -731,7 +731,7 @@ class _WorkerJobTile extends StatelessWidget {
               ),
             ] else if (row.applicationStatus == ApplicationStatus.hired)
               Text(
-                '체결 확정 · 계약과 일정은 업체 배정으로 채워집니다',
+                '체결 확정 · 일정은 업체가 확정하면 달력에 표시됩니다',
                 style: textTheme.bodySmall!.copyWith(color: AppColors.success),
               )
             else
@@ -755,10 +755,8 @@ class _WorkerJobTile extends StatelessWidget {
                     : (row.claimState == UnpaidClaimState.grace
                           ? '미입금 이의 제기함 · 업체 알림 · 3일 유예 중 (미지불 표시 아직 없음)'
                           : (row.canClaimUnpaid
-                                ? '지급 기한이 ${row.overdueDays}일 지났습니다 · 돈을 못 받았으면 [미입금 이의 제기]'
-                                : (row.overdueDays > 0
-                                      ? '지급 기한이 ${row.overdueDays}일 지났습니다 · 입금되면 [입금 확인]을 눌러 주세요'
-                                      : '작업이 끝났습니다 · 입금되면 [입금 확인]을 눌러 주세요'))),
+                                ? '${row.payDueNote} · 돈을 못 받았으면 [미입금 이의 제기]'
+                                : '${row.payDueNote.isEmpty ? '작업이 끝났습니다' : row.payDueNote} · 입금되면 [입금 확인]을 눌러 주세요')),
                 style: textTheme.labelSmall!.copyWith(
                   color: row.claimState == UnpaidClaimState.none
                       ? (row.overdueDays > 0

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/common/applications/application/application_models.dart';
 import 'package:order_king/features/worker/dashboard/application/worker_shift_builder.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
@@ -89,6 +90,7 @@ class WorkerJobRow {
     this.teamNote = '',
     this.headcount = 0,
     this.hideMoney = false,
+    this.payDueNote = '',
   });
 
   final WorkerJobStage stage;
@@ -167,6 +169,10 @@ class WorkerJobRow {
 
   /// 팀원 화면 — 업체에서 받는 단가·총액은 가립니다 (스펙 3.3 공유 비대칭)
   final bool hideMoney;
+
+  /// 지급 기한 안내 — `지급 기한이 3일 지났습니다` / `지급 기한이 오늘입니다` /
+  /// `지급 기한이 2일 남았습니다` (기한 전). 기한이 없는 줄은 빈 문자열.
+  final String payDueNote;
 
   bool get isAdditionalContract => contractRound > 1;
 
@@ -252,11 +258,17 @@ WorkerJobBoard buildWorkerJobBoard({
   final usedContracts = <String>{};
   final rows = <WorkerJobRow>[];
 
+  // **내 건만** — 목업에는 다른 작업자의 지원·체결도 함께 있어서, 그대로 두면
+  // 개인 구인·구직에 남의 지원·계약이 섞입니다 (2026-12-19 정다현 님 피클 P1).
+  // 지금 로그인한 워커([Mocks.myProfile.nickname])의 지원·계약만 남깁니다.
+  final myName = Mocks.myProfile.nickname.trim();
+
   JobPostingMock? jobOf(String jobId) => jobId.isEmpty ? null : jobById[jobId];
 
   // **개인 / 팀 분리** — 팀으로 구하는 공고(recruitAsTeam)에서 생긴 지원·계약은
   // `팀 구인구직`에만, 개인 공고에서 생긴 지원·계약은 `개인 구인구직`에만 둡니다.
   bool applicationInScope(JobApplication a) {
+    if (a.workerName.trim() != myName) return false;
     final team =
         (jobOf(a.jobId)?.recruitAsTeam ?? false) ||
         (a.snapshot?.isTeam ?? false);
@@ -264,6 +276,7 @@ WorkerJobBoard buildWorkerJobBoard({
   }
 
   bool contractInScope(ContractMock c) {
+    if (c.workerName.trim() != myName) return false;
     final team =
         c.contractType != ContractType.personal ||
         (jobOf(c.jobId)?.recruitAsTeam ?? false) ||
@@ -334,10 +347,12 @@ WorkerJobBoard buildWorkerJobBoard({
       paidAmount: facts.paidAmount,
       pendingAmount: facts.pendingAmount,
       overdueDays:
-          settlement == ContractSettlement.paymentDue &&
-              contract.unpaidClaimStateOn(today) == UnpaidClaimState.confirmed
+          settlement == ContractSettlement.paymentDue
           ? contract.overdueDaysOn(today)
           : 0,
+      payDueNote: settlement == ContractSettlement.paymentDue
+          ? payDueNoteFor(contract.payDueDate, today)
+          : '',
       claimState: contract.unpaidClaimStateOn(today),
       canClaimUnpaid: contract.canClaimUnpaidOn(today),
       employerPhone: contract.employerPhone.isNotEmpty
@@ -489,9 +504,13 @@ WorkerJobBoard buildWorkerTeamJobBoard({
     if (ended) {
       stage = allSettled ? WorkerJobStage.done : WorkerJobStage.paymentDue;
       label = allSettled ? '완료' : '입금대기';
+      // 분모는 **이 계약의 참여 인원**(계약 인원) 기준 — `팀 3명`인 계약에
+      // `0/4명`(팀 전체)처럼 숫자가 안 맞던 것을 바로잡았습니다
+      // (2026-12-19 정다현 님 피클 P2).
+      final paidCount = settledCount > c.headcount ? c.headcount : settledCount;
       note = allSettled
-          ? '팀 정산 확인 완료 · 팀원 $settledCount/${settledMembers.length}명'
-          : '팀 정산 확인 $settledCount/${settledMembers.length}명 · '
+          ? '팀 정산 확인 완료 · 팀원 $paidCount/${c.headcount}명'
+          : '팀 정산 확인 $paidCount/${c.headcount}명 · '
                 '팀원 확인을 마치면 완료로 옮겨집니다';
     } else {
       stage = WorkerJobStage.hired;
@@ -565,6 +584,16 @@ WorkerJobBoard buildWorkerTeamJobBoard({
 
   rows.sort(_rowOrder);
   return WorkerJobBoard(rows: rows, today: today);
+}
+
+/// 지급 기한 한 줄 — 오늘 기준 (2026-12-19 정다현 님 피클 P3: `0일 지났습니다` → `오늘입니다`)
+String payDueNoteFor(DateTime dueDate, DateTime today) {
+  final t = DateTime(today.year, today.month, today.day);
+  final due = DateTime(dueDate.year, dueDate.month, dueDate.day);
+  final diff = t.difference(due).inDays;
+  if (diff > 0) return '지급 기한이 $diff일 지났습니다';
+  if (diff == 0) return '지급 기한이 오늘입니다';
+  return '지급 기한이 ${-diff}일 남았습니다';
 }
 
 String _teamGradeText(Map<String, int> mix) => [

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:order_king/app.dart';
+import 'package:order_king/core/router/app_router.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/applications/application/offer_rules.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
@@ -401,18 +402,27 @@ void main() {
   });
 
   group('화면 — 기술자 체결', () {
+    /// 내 지원 + 업체 체결 제안을 심습니다 — 개인 구인구직은 **내 것만** 보여 줍니다
+    /// (2026-12-19 정다현 님 피클 P1: 목업의 다른 작업자 지원·제안은 섞지 않음).
+    JobApplication seedMyOffer(ProviderContainer container, String jobId) {
+      final n = container.read(applicationsProvider.notifier);
+      final job = container
+          .read(jobBoardJobsProvider)
+          .firstWhere((j) => j.id == jobId);
+      expect(n.apply(job, phone: '010-1234-5678'), ApplyOutcome.applied);
+      final mine = container
+          .read(applicationsProvider)
+          .firstWhere((a) => a.jobId == jobId);
+      expect(n.sendOffers(jobId, [mine.id]), isNotEmpty);
+      return container.read(applicationsProvider).firstWhere(
+        (a) => a.id == mine.id,
+      );
+    }
+
     testWidgets('제안 보낸 뒤 내 지원 현황에서 체결하기 → 체결되었습니다', (tester) async {
       final container = await pumpApp(tester);
-      await tester.tap(navLabel('구인'));
-      await tester.pumpAndSettle();
-      await openApplicants(tester, '지원자 3명');
-      await tester.tap(find.text('제안').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('제안 보내기'));
-      await tester.pumpAndSettle();
+      seedMyOffer(container, 'job-4');
 
-      await tester.tap(find.byTooltip('뒤로'));
-      await tester.pumpAndSettle();
       await switchMode(tester, '워커');
       await tester.tap(navLabel('개인'));
       await tester.pumpAndSettle();
@@ -420,13 +430,13 @@ void main() {
       // 개인 구인구직은 `개인` 탭 제목 줄 오른쪽 `구인구직` 버튼으로 여는 별도 화면 (2026-12-19 확정).
       await tester.tap(find.byKey(const Key('personal-jobseeking-button')));
       await tester.pumpAndSettle();
-      // 방금 보낸 제안 + 목업의 살아 있는 제안 한 건 — 받은 제안 줄이 먼저.
-      expect(find.text('체결하기'), findsNWidgets(2));
+      // 받은 제안 한 건 — 그 줄에 [체결하기]·[거절]이 있습니다.
+      expect(find.text('체결하기'), findsOneWidget);
 
       await tester.tap(find.text('체결하기').first);
       await tester.pumpAndSettle();
       expect(find.text('체결되었습니다'), findsOneWidget);
-      expect(find.textContaining('내 스케줄에 올렸습니다'), findsOneWidget);
+      expect(find.textContaining('개인 탭 달력에 올렸습니다'), findsOneWidget);
 
       await tester.tap(find.text('확인'));
       await tester.pumpAndSettle();
@@ -445,6 +455,7 @@ void main() {
 
     testWidgets('제안 거절 — 확인 시트 한 번, 상태가 거절로', (tester) async {
       final container = await pumpApp(tester);
+      final mine = seedMyOffer(container, 'job-4');
       await switchMode(tester, '워커');
       await tester.tap(navLabel('개인'));
       await tester.pumpAndSettle();
@@ -460,17 +471,15 @@ void main() {
 
       expect(find.text('제안을 거절했습니다.'), findsOneWidget);
       expect(
-        container.read(applicationsProvider.notifier).byId('app-2')!.status,
+        container.read(applicationsProvider.notifier).byId(mine.id)!.status,
         ApplicationStatus.rejected,
       );
     });
 
     testWidgets('체결 요청 알림을 누르면 내 지원 현황의 그 카드로 간다', (tester) async {
       final container = await pumpApp(tester);
-      // 업체가 제안을 보낸 상태 — 알림은 emit으로 남습니다.
-      container.read(applicationsProvider.notifier).sendOffers('job-3', [
-        'app-3',
-      ]);
+      // 업체가 내 지원에 제안을 보낸 상태 — 알림은 emit으로 남습니다.
+      seedMyOffer(container, 'job-3');
       await tester.pumpAndSettle();
 
       // '체결 요청'은 **기술자 알림**이라 기술자 모드 알림함에서 엽니다 (알림 분리).
@@ -487,8 +496,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('개인 구인구직'), findsWidgets);
-      expect(find.text('체결 요청'), findsNWidgets(2)); // 강조 배지 두 장
-      expect(find.text('체결하기'), findsNWidgets(2));
+      expect(find.text('체결 요청'), findsWidgets); // 강조 배지
+      expect(find.text('체결하기'), findsOneWidget);
 
       // 알림에서 온 그 화면이 그대로 눌립니다 (목록을 닫고 열어 입력이 막히지 않는지).
       await tester.tap(find.text('체결하기').first);
@@ -497,11 +506,12 @@ void main() {
     });
 
     testWidgets('갤럭시 폭(360)에서도 제안 카드·선택 모드가 넘치지 않는다', (tester) async {
-      await pumpApp(tester, size: const Size(360, 740));
-      await tester.tap(navLabel('구인'));
+      final container = await pumpApp(tester, size: const Size(360, 740));
+      seedMyOffer(container, 'job-4');
+      // 목업 4건(job-1)과 숫자가 겹치지 않도록 지원자 관리를 바로 엽니다.
+      container.read(routerProvider).push('/jobs/job-4/applicants');
       await tester.pumpAndSettle();
-      await openApplicants(tester, '지원자 3명');
-      expect(tester.takeException(), isNull, reason: '지원자 관리');
+      expect(tester.takeException(), isNull, reason: '지원자 관리 (360)');
 
       await tester.tap(find.text('여러 명 선택'));
       await tester.pumpAndSettle();

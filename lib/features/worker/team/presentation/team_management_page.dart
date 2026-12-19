@@ -115,11 +115,15 @@ class TeamManagementPage extends ConsumerWidget {
         Expanded(
           child: SingleChildScrollView(
             key: const Key('team-scroll'),
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               AppSpacing.md,
               AppSpacing.sm,
               AppSpacing.md,
-              AppSpacing.md,
+              // 하단 고정 요약바(정산 탭·팀장 화면)가 마지막 카드와 붙어 가리지 않도록
+              // 목록 끝에 여유를 둡니다 (2026-12-19 정다현 님 피클 P3).
+              tab == TeamTab.settlement && !isEmptyTeam && !memberView
+                  ? AppSpacing.xxl
+                  : AppSpacing.md,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

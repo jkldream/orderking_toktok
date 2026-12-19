@@ -102,7 +102,9 @@ void main() {
       // 스펙 1.4(2026-12-18): 기한이 지났어도 이의 제기 전에는 '미지불'이 아닙니다.
       // 업체 알림 + 3일 유예가 지나야 미지불로 표시됩니다.
       final dueRow = board.of(WorkerJobStage.paymentDue).first;
-      expect(dueRow.overdueDays, 0);
+      // 지급 기한(12/14 당일)이 12/17 기준 3일 지났습니다 — 경과일은 유예와 무관하게 셈합니다.
+      expect(dueRow.overdueDays, 3);
+      expect(dueRow.payDueNote, '지급 기한이 3일 지났습니다');
       expect(dueRow.claimState, UnpaidClaimState.none);
       expect(dueRow.statusLabel, '입금대기');
       expect(dueRow.canConfirmPayment, isTrue);
@@ -148,7 +150,7 @@ void main() {
       final offered = JobApplication(
         id: 'a-offered',
         jobId: job.id,
-        workerName: '김성호',
+        workerName: Mocks.myProfile.nickname,
         trade: '도배',
         techTier: '초공',
         phone: '010-1111-2222',

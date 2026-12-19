@@ -375,8 +375,8 @@ class MyPage extends ConsumerWidget {
             icon: Icons.schedule_outlined,
             label: '이력 타임스탬프 공개',
             detail: worker.historyPublic
-                ? '닉네임 덩어리 상세에 활동 시각을 보여 줍니다'
-                : '비공개 · 닉네임 덩어리에 활동 시각을 숨깁니다',
+                ? '내 평판 카드 상세에 활동 시각을 보여 줍니다'
+                : '비공개 · 내 평판 카드에 활동 시각을 숨깁니다',
             value: worker.historyPublic,
             onChanged: (v) async {
               await ref
@@ -400,7 +400,7 @@ class MyPage extends ConsumerWidget {
             key: const Key('my-mode-switch'),
             icon: Icons.swap_horiz_rounded,
             label: '업체 모드로 전환',
-            detail: '지금 워커 5탭 · 누르면 업체 4탭',
+            detail: '지금은 워커 화면 · 누르면 업체 화면으로 바뀝니다',
             onTap: () => ref.read(modeProvider.notifier).setMode(AppMode.order),
           ),
         _menuRow(
@@ -515,7 +515,13 @@ class MyPage extends ConsumerWidget {
       key: key,
       label: Text(label),
       selected: role == value,
-      visualDensity: VisualDensity.compact,
+      // 데스크톱에서 칩 높이가 낮아 누르기 불편하던 것 — 클릭 영역을 넉넉히
+      // (2026-12-19 정다현 님 피클 P3).
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: AppSpacing.xs,
+      ),
       onSelected: (_) =>
           ref.read(cachedTeamLeaderIdProvider.notifier).mockSet(value),
     );

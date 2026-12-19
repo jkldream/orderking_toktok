@@ -110,7 +110,14 @@ class _JobSnapshotSheet extends StatelessWidget {
               _row(
                 textTheme,
                 '모집',
-                grades.isEmpty
+                snapshot.isOpenGradePool
+                    ? [
+                        '${snapshot.openGradeLabel} · ${snapshot.headcount}명',
+                        for (final g in snapshot.grades)
+                          '${g.skillLevel.label} '
+                              '${MoneyFormat.won(g.dailyWageWon)}',
+                      ].join(' · ')
+                    : grades.isEmpty
                     ? '${snapshot.headcount}명'
                     : grades
                           .map(

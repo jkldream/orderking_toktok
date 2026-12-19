@@ -45,7 +45,7 @@ void main() {
     id: id,
     jobId: '',
     siteId: siteId,
-    workerName: '김성호',
+    workerName: Mocks.myProfile.nickname,
     workerPhone: '010-1111-2222',
     trade: '목공',
     startDate: start ?? d(12, 14),
@@ -272,7 +272,9 @@ void main() {
         today: d(12, 13),
       );
       expect(board.rows.single.statusLabel, '미지불 유예 중');
-      expect(board.rows.single.overdueDays, 0);
+      // 유예 중에도 지급 기한 경과일은 실제 경과일(12/13 − 12/11)로 셈합니다
+      // (2026-12-19 P3: `0일 지났습니다` 대신 오늘/경과일을 바르게 적기 위해).
+      expect(board.rows.single.overdueDays, 2);
 
       // 업체에게만 알림이 갑니다.
       final notes = container.read(notificationCenterProvider).items;
@@ -306,7 +308,10 @@ void main() {
       expect(row.statusLabel, '입금대기');
       expect(row.canClaimUnpaid, isTrue);
       expect(row.claimState, UnpaidClaimState.none);
-      expect(row.overdueDays, 0); // 이의 제기 전에는 미지불 경과일이 없습니다
+      // 이의 제기 전에는 `미지불 N일`로 표시하지 않지만, 지급 기한 경과일은 바르게 담습니다.
+      expect(row.statusLabel, '입금대기');
+      expect(row.overdueDays, 4);
+      expect(row.payDueNote, '지급 기한이 4일 지났습니다');
     });
 
     test('유예 안에 철회하면 표시가 남지 않는다', () {

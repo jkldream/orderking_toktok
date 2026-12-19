@@ -209,7 +209,7 @@ void main() {
       await pumpWorkerMy(tester);
       await tapAt(tester, find.byKey(const Key('my-tax-export')));
 
-      expect(find.text('내 스케줄의 출역·외부 일감·정산 장부를 세무 자료로 내보냅니다.'), findsOneWidget);
+      expect(find.text('개인 탭의 출역·외부 일감·정산 장부를 세무 자료로 내보냅니다.'), findsOneWidget);
       await tapAt(tester, find.byKey(const Key('tax-export-agree')));
       await tapAt(tester, find.byKey(const Key('tax-export-toggle-csv')));
       // 미리보기는 한 줄씩 SelectableText로 그려집니다 (2026-12-19 CSV 깨짐 수정).

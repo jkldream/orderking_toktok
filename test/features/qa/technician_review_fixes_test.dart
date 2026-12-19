@@ -524,7 +524,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('업체 모드로 전환'), findsOneWidget);
-      expect(find.text('지금 워커 5탭 · 누르면 업체 4탭'), findsOneWidget);
+      expect(find.text('지금은 워커 화면 · 누르면 업체 화면으로 바뀝니다'), findsOneWidget);
     });
   });
 }

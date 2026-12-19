@@ -683,6 +683,9 @@ void main() {
 
       expect(job.headcount, 3);
       expect(job.dailyWage, 250000);
+      // 2026-12-19 팀장 지시 — 모집 등급은 복수(기공·준공), 인원은 총 3명 하나로 셉니다.
+      expect(job.recruitGrades, [SkillLevel.senior, SkillLevel.mid]);
+      expect(job.recruitHeadcountLabel, '기공·준공 · 3명');
       expect(job.gradeRequirements, hasLength(2));
       final seniorReq = job.gradeRequirements.firstWhere(
         (r) => r.skillLevel == SkillLevel.senior,
@@ -690,12 +693,13 @@ void main() {
       final midReq = job.gradeRequirements.firstWhere(
         (r) => r.skillLevel == SkillLevel.mid,
       );
-      expect(seniorReq.headcount, 2);
+      // 등급별 일당은 그대로 남습니다 (등급별 정원은 두지 않습니다).
       expect(seniorReq.dailyWageWon, 250000);
-      expect(midReq.headcount, 1);
       expect(midReq.dailyWageWon, 200000);
+      expect(job.dailyWageForGrade('기공'), 250000);
+      expect(job.dailyWageForGrade('준공'), 200000);
 
-      // 카드 표시 — 기공 3명으로 합쳐지지 않습니다.
+      // 카드 표시 — `기공·준공 · 3명` + 등급별 일당 (기공 3명으로 합쳐지지 않습니다).
       container.read(jobBoardJobsProvider.notifier).addJob(job);
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpPage(
@@ -704,8 +708,8 @@ void main() {
         container: container,
       );
       expect(find.textContaining('1차 구인'), findsOneWidget);
-      expect(find.text('기공 2명 · 일당 250,000원'), findsOneWidget);
-      expect(find.text('준공 1명 · 일당 200,000원'), findsOneWidget);
+      expect(find.text('기공·준공 · 3명'), findsOneWidget);
+      expect(find.text('기공 250,000원 · 준공 200,000원'), findsOneWidget);
       expect(find.textContaining('기공 3명'), findsNothing);
     });
 
