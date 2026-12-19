@@ -227,9 +227,14 @@ void main() {
       final csv = buildTaxLedgerCsv(rows);
       final preview = buildTaxLedgerCsvPreview(rows);
       expect(csv, contains('\r\n'));
+      expect(csv.startsWith('\uFEFF'), isTrue);
       expect(preview.contains('\r'), isFalse);
+      expect(preview.contains('\uFEFF'), isFalse);
       expect(preview, contains('\n'));
-      expect(preview.replaceAll('\n', '\r\n'), csv);
+      expect('\uFEFF${preview.replaceAll('\n', '\r\n')}', csv);
+      final lines = preview.split('\n');
+      expect(lines.first, '날짜,현장,공종,워커,품수,금액(원),입금 확인');
+      expect(lines[1], endsWith(',입금 확인'));
     });
 
     testWidgets('CSV 미리보기 위젯 데이터에 \\r이 없다', (tester) async {
@@ -251,13 +256,21 @@ void main() {
       await tester.tap(toggle);
       await tester.pumpAndSettle();
 
-      final preview = tester.widget<SelectableText>(
-        find.byKey(const Key('tax-export-csv-preview')),
-      );
-      expect(preview.data, isNotNull);
-      expect(preview.data!.contains('\r'), isFalse);
-      expect(preview.data, contains('\n'));
-      expect(preview.data, contains('날짜,현장,공종,워커,품수,금액(원),입금 확인'));
+      final previewLines = tester
+          .widgetList<SelectableText>(
+            find.descendant(
+              of: find.byKey(const Key('tax-export-csv-preview')),
+              matching: find.byType(SelectableText),
+            ),
+          )
+          .map((w) => w.data ?? '')
+          .toList();
+      expect(previewLines.length, greaterThan(1));
+      final text = previewLines.join('\n');
+      expect(text.contains('\r'), isFalse);
+      expect(text.contains('\uFEFF'), isFalse);
+      expect(previewLines.first, '날짜,현장,공종,워커,품수,금액(원),입금 확인');
+      expect(previewLines[1], endsWith('입금 대기'));
     });
   });
 
@@ -560,7 +573,8 @@ void main() {
       expect(
         listRect.bottom,
         lessThanOrEqualTo(fabRect.top),
-        reason: '목록 아래 FAB 자리 띠 (list ${listRect.bottom} <= fab ${fabRect.top})',
+        reason:
+            '목록 아래 FAB 자리 띠 (list ${listRect.bottom} <= fab ${fabRect.top})',
       );
     });
   });

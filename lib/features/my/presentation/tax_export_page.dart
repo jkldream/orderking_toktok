@@ -301,10 +301,18 @@ class _TaxExportPageState extends ConsumerState<TaxExportPage> {
                   borderRadius: AppRadii.borderMd,
                   border: Border.all(color: AppColors.divider),
                 ),
-                child: SelectableText(
-                  buildTaxLedgerCsvPreview(rows),
+                // 2026-12-19 조민2 검수 4 — SelectableText 한 덩어리로 여러 줄을
+                // 넣으면 웹에서 줄 끝 글자가 빠지거나 기호가 붙으므로, 한 줄씩
+                // 따로 그립니다. (내용은 buildTaxLedgerCsvPreview와 같습니다)
+                child: Column(
                   key: const Key('tax-export-csv-preview'),
-                  style: textTheme.bodySmall,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final line in buildTaxLedgerCsvPreview(
+                      rows,
+                    ).split('\n'))
+                      SelectableText(line, style: textTheme.bodySmall),
+                  ],
                 ),
               ),
             ],

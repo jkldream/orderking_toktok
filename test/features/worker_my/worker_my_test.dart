@@ -212,11 +212,18 @@ void main() {
       expect(find.text('내 스케줄의 출역·외부 일감·정산 장부를 세무 자료로 내보냅니다.'), findsOneWidget);
       await tapAt(tester, find.byKey(const Key('tax-export-agree')));
       await tapAt(tester, find.byKey(const Key('tax-export-toggle-csv')));
-      final preview = tester.widget<SelectableText>(
-        find.byKey(const Key('tax-export-csv-preview')),
-      );
-      expect(preview.data, contains('수원 영통 빌라 목공 (외부)'));
-      expect(preview.data, contains('외부 일감 · 자기 신고'));
+      // 미리보기는 한 줄씩 SelectableText로 그려집니다 (2026-12-19 CSV 깨짐 수정).
+      final preview = tester
+          .widgetList<SelectableText>(
+            find.descendant(
+              of: find.byKey(const Key('tax-export-csv-preview')),
+              matching: find.byType(SelectableText),
+            ),
+          )
+          .map((w) => w.data ?? '')
+          .join('\n');
+      expect(preview, contains('수원 영통 빌라 목공 (외부)'));
+      expect(preview, contains('외부 일감 · 자기 신고'));
     });
   });
 
