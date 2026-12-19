@@ -231,6 +231,33 @@ void main() {
       expect(form.latitude, 37.5006);
     });
 
+    testWidgets('저장 현장 목록이 바뀌어 siteId가 옛 현장 id와 달라도 같은 이름의 현장이 골라져 보인다', (
+      tester,
+    ) async {
+      // 기기에 남은 옛 현장(id 다름)으로 목록이 바뀐 뒤에도 siteId가 시드 id로 남은 경우.
+      final site = oldSite(id: 'site-legacy-seed');
+      final container = ProviderContainer(
+        overrides: [
+          employerSitesProvider.overrideWith(
+            (ref) => EmployerSitesNotifier(initialSites: [site]),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await pumpPage(tester, const JobRegistrationPage(), container: container);
+
+      container.read(jobRegistrationProvider.notifier)
+        ..linkSavedSite('site-job-4')
+        ..setSiteName('청담 빌라 전기');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('job-saved-site-picker-site-legacy-seed-1')),
+        findsOneWidget,
+      );
+      expect(find.text('청담 빌라 전기'), findsWidgets);
+    });
+
     testWidgets('기존 현장 불러오기에서 청담 빌라 전기를 고르면 주소·좌표가 채워진다', (
       tester,
     ) async {

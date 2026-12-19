@@ -547,6 +547,11 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                             final selectedId = ref.watch(
                               jobRegistrationProvider.select((s) => s.siteId),
                             );
+                            final formSiteName = ref.watch(
+                              jobRegistrationProvider.select(
+                                (s) => s.siteName,
+                              ),
+                            );
                             if (sites.isEmpty) {
                               return Padding(
                                 padding: const EdgeInsets.only(
@@ -559,20 +564,39 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                                 ),
                               );
                             }
-                            final hasSelected = sites.any(
-                              (s) => s.id == selectedId,
-                            );
+                            // 기기에 남은 현장을 되살리면(hydrate) 같은 이름의 시드 현장 대신
+                            // 옛 현장이 남아 siteId가 목록에 없을 수 있습니다 — 같은 이름의
+                            // 저장 현장을 골라진 것으로 보여 줍니다 (2026-12-19 재검수).
+                            EmployerSiteMock? selectedSite;
+                            for (final s in sites) {
+                              if (s.id == selectedId) {
+                                selectedSite = s;
+                                break;
+                              }
+                            }
+                            if (selectedSite == null && selectedId.isNotEmpty) {
+                              final name = formSiteName.trim();
+                              for (final s in sites) {
+                                if (name.isNotEmpty &&
+                                    s.siteName.trim() == name) {
+                                  selectedSite = s;
+                                  break;
+                                }
+                              }
+                            }
+                            final effectiveId = selectedSite?.id ?? '';
+                            final hasSelected = selectedSite != null;
                             return Padding(
                               padding: const EdgeInsets.only(
                                 top: AppSpacing.xs,
                               ),
                               child: DropdownButtonFormField<String>(
                                 key: ValueKey(
-                                  'job-saved-site-picker-$selectedId-${sites.length}',
+                                  'job-saved-site-picker-$effectiveId-${sites.length}',
                                 ),
                                 // 360dp·긴 이름에서도 넘치지 않게 선택 칸을 폭에 맞춰 줄입니다.
                                 isExpanded: true,
-                                initialValue: hasSelected ? selectedId : null,
+                                initialValue: hasSelected ? effectiveId : null,
                                 decoration: const InputDecoration(
                                   labelText: '저장된 현장',
                                 ),
