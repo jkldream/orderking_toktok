@@ -334,7 +334,8 @@ class JobCard extends ConsumerWidget {
         ),
         // 도장형 `체결 마감` 워터마크 — 카드 위에 반투명으로 찍습니다.
         // 폰 폭(480 미만)에서는 도장이 체결자 줄 안에 들어가므로 겹쳐 찍지 않습니다.
-        // (체결자 줄이 없을 때만 예외로 우측 상단에 작게 찍습니다)        if (filledNow)
+        // (체결자 줄이 없을 때만 예외로 우측 상단에 작게 찍습니다)
+        if (filledNow)
           Positioned.fill(
             child: IgnorePointer(
               child: LayoutBuilder(

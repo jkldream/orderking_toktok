@@ -168,6 +168,35 @@ void main() {
       expect(stamp.top, greaterThan(card.top));
       expect(card.right - stamp.right, greaterThanOrEqualTo(4));
     });
+
+    testWidgets('체결되지 않은 공고에는 도장이 찍히지 않는다', (tester) async {
+      final job = Mocks.jobPostings.firstWhere((j) => j.id == 'job-4');
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.dark,
+            home: Scaffold(
+              body: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  JobCard(
+                    job: job,
+                    filled: false,
+                    expanded: false,
+                    onToggle: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(Key('job-filled-stamp-${job.id}')), findsNothing);
+      expect(find.text('체결 마감'), findsNothing);
+    });
   });
 
   // ────────────────────────────────────────────────────────────────
