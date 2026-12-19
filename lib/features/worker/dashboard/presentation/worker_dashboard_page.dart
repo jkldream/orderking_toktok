@@ -226,7 +226,7 @@ class WorkerDashboardPage extends ConsumerWidget {
         const SizedBox(height: AppSpacing.sm),
         // 월별 수입 요약은 날짜 상세 아래로 내립니다.
         if (hasShifts) ...[
-          _totalCard(context, income: income),
+          _totalCard(context, income: income, month: month),
           const SizedBox(height: AppSpacing.sm),
           IntrinsicHeight(
             child: Row(
@@ -368,8 +368,20 @@ class WorkerDashboardPage extends ConsumerWidget {
   }
 
   /// 이번 달 수입 합계 — 화면에서 제일 큰 숫자
-  Widget _totalCard(BuildContext context, {required WorkerIncomeMock income}) {
+  ///
+  /// 달을 넘겨 보면 그 달 기준으로 제목·숫자가 함께 바뀝니다 (2026-12-19 통일).
+  Widget _totalCard(
+    BuildContext context, {
+    required WorkerIncomeMock income,
+    required DateTime month,
+  }) {
     final textTheme = Theme.of(context).textTheme;
+    final now = DateTime.now();
+    final title = month.year == now.year && month.month == now.month
+        ? '이번 달 수입'
+        : (month.year == now.year
+              ? '${month.month}월 수입'
+              : '${month.year}년 ${month.month}월 수입');
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -380,7 +392,7 @@ class WorkerDashboardPage extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('이번 달 수입', style: textTheme.bodySmall),
+          Text(title, style: textTheme.bodySmall),
           const SizedBox(height: AppSpacing.xxs),
           Text(
             won(income.totalAmount),

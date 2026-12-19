@@ -255,10 +255,17 @@ void main() {
       await tester.pumpAndSettle();
 
       // 업체 스케줄 — 입금대기 현장(봉담)을 펼쳐 [입금 확인 요청]
+      // (2026-12-19 — 카드 탭은 인력배치로 가므로 펼침은 카드의 화살표 버튼으로)
       await tester.tap(
         find.descendant(
-          of: find.byType(EmployerSiteCard),
-          matching: find.text('봉담 단독주택 목공'),
+          of: find.ancestor(
+            of: find.descendant(
+              of: find.byType(EmployerSiteCard),
+              matching: find.text('봉담 단독주택 목공'),
+            ),
+            matching: find.byType(EmployerSiteCard),
+          ),
+          matching: find.byKey(const ValueKey('site-expand-toggle')),
         ),
       );
       await tester.pumpAndSettle();

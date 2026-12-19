@@ -129,7 +129,7 @@ void main() {
     expect(find.text('010-1234-5678'), findsOneWidget);
 
     // 내 프로필 — 진입
-    await tester.tap(find.text('내 프로필'));
+    await tester.tap(find.byKey(const Key('my-profile-card')));
     await tester.pumpAndSettle();
     expect(find.text('경력 연차'), findsOneWidget);
 
@@ -171,7 +171,7 @@ void main() {
     expect(find.text('010-1234-5678'), findsOneWidget);
     expect(find.textContaining('담당 홍길동'), findsOneWidget);
 
-    await tester.tap(find.text('회사 정보'));
+    await tester.tap(find.byKey(const Key('my-profile-card')));
     await tester.pumpAndSettle();
     expect(find.text('사업자등록번호 (선택)'), findsOneWidget);
 
@@ -314,7 +314,7 @@ void main() {
 
     // 업체 My → 회사 정보
     await goMy(tester);
-    await tester.tap(find.text('회사 정보'));
+    await tester.tap(find.byKey(const Key('my-profile-card')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: '회사 정보');
     await tester.tap(find.byTooltip('뒤로'));
@@ -323,7 +323,7 @@ void main() {
     // 기술자 My → 내 프로필
     await switchMode(tester, '워커');
     await goMy(tester);
-    await tester.tap(find.text('내 프로필'));
+    await tester.tap(find.byKey(const Key('my-profile-card')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: '내 프로필');
   });

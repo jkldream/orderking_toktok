@@ -10,6 +10,7 @@ import 'package:order_king/features/worker/team/application/team_settlement_prov
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:order_king/shared/widgets/month_bar_layout.dart';
 
 /// 기술자 팀 (스펙 3.4) — 한 번에 1팀·초대 7일 만료·오픈 이벤트 무료 표기·
 /// 팀장 월 달력 [현장별|팀원별]·팀원 고유 색상·단가/발자취 대시보드·
@@ -356,10 +357,28 @@ void main() {
         tester.getRect(find.text('팀장 월 달력')).top,
         lessThan(tester.getRect(find.byKey(const Key('team-sub-tabs'))).top),
       );
-      // 달력 칸은 폰에서도, 넓은 화면에서도 과하게 커지지 않는 높이(52)로 그린다.
-      final cellSize = tester.getSize(find.byKey(const Key('team-cal-day-10')));
-      expect(cellSize.height, lessThanOrEqualTo(60));
-      expect(cellSize.height, greaterThanOrEqualTo(48));
+      // 업체·개인 달력과 통일된 월 달력(2026-12-19) — 날짜 숫자 줄은 납작하고,
+      // 그 아래 막대 안에 현장 이름이 직접 찍힙니다.
+      final dayCell = find.byKey(const Key('team-cal-day-10'));
+      expect(dayCell, findsOneWidget);
+      expect(tester.getSize(dayCell).height, lessThanOrEqualTo(40));
+      final now10 = DateTime.now();
+      final month10 = DateTime(now10.year, now10.month);
+      final day10 = DateTime(now10.year, now10.month, 10);
+      final weekOf10 = monthCalendarWeeks(month10).firstWhere(
+        (w) => !w.isAfter(day10) && w.add(const Duration(days: 6)).isAfter(day10),
+      );
+      final weekBars = find.byKey(
+        ValueKey<String>(
+          'team-week-bars-${weekOf10.year}-${weekOf10.month}-${weekOf10.day}',
+        ),
+      );
+      expect(weekBars, findsOneWidget);
+      expect(
+        tester.getRect(weekBars).top,
+        greaterThanOrEqualTo(tester.getRect(dayCell).bottom - 1),
+        reason: '막대는 날짜 숫자 아래',
+      );
       // 상단 세 탭 — ① 오더 ② 근무한 날 ③ 근무한 날 + 배치 예정 (스펙 3.3, v1.10.0)
       expect(find.byKey(const Key('team-calendar-tabs')), findsOneWidget);
       for (final label in ['오더', '근무한 날', '근무한 날 + 배치 예정']) {

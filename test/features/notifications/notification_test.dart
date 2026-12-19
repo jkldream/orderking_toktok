@@ -304,10 +304,17 @@ void main() {
     await tester.pumpAndSettle();
 
     // 오늘 목록의 입금대기 현장을 펼치면 '입금 확인 요청' 버튼이 있다.
+    // (2026-12-19 — 카드 탭은 인력배치로 가므로 펼침은 카드의 화살표 버튼으로)
     await tester.tap(
       find.descendant(
-        of: find.byType(EmployerSiteCard),
-        matching: find.text('분당 정자 오피스'),
+        of: find.ancestor(
+          of: find.descendant(
+            of: find.byType(EmployerSiteCard),
+            matching: find.text('분당 정자 오피스'),
+          ),
+          matching: find.byType(EmployerSiteCard),
+        ),
+        matching: find.byKey(const ValueKey('site-expand-toggle')),
       ),
     );
     await tester.pumpAndSettle();

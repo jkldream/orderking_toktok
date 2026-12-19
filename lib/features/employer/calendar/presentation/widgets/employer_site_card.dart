@@ -214,6 +214,16 @@ class EmployerSiteCard extends ConsumerWidget {
     );
   }
 
+  /// 배치 줄에 찍을 이름 — 개인 계약은 이름, **팀원 배치(비공개 계약)는 이름이
+  /// 비공개(스펙 3.3)** 라 등급으로 구분합니다(예: `기공 팀원`).
+  /// (2026-12-19 구름이 검수 3 — 봉담 카드처럼 팀 배치만 있는 현장은 날짜만 나열됐습니다)
+  static String _placementName(ContractMock c) {
+    final name = c.workerName.trim();
+    if (name.isNotEmpty) return name;
+    final tier = c.techTier.trim();
+    return tier.isEmpty ? '팀원' : '$tier 팀원';
+  }
+
   /// 이 현장의 구인 공고 — 현장이 들고 있는 공고 id 우선, 없으면 **같은 현장 이름**의
   /// 공고를 씁니다. (채용으로 현장이 생길 때 공고와 같은 이름으로 만들어집니다)
   JobPostingMock? _linkedJob(List<JobPostingMock> jobs) {
@@ -298,7 +308,9 @@ class EmployerSiteCard extends ConsumerWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onToggle,
+        // 2026-12-19 구름이 검수 2 — 카드(제목 포함)를 누르면 **인력배치 페이지**로 갑니다.
+        // 상세 펼치기/접기는 오른쪽의 화살표 버튼(`site-expand-toggle`)으로 합니다.
+        onTap: onDispatch,
         child: Container(
           decoration: BoxDecoration(
             border: Border(
@@ -343,6 +355,25 @@ class EmployerSiteCard extends ConsumerWidget {
                     ),
                     const SizedBox(width: AppSpacing.xxs),
                     OkChip(label: site.statusLabelOn(today)),
+                    // 상세 펼치기/접기 — 카드 탭은 인력배치로 가므로 여기서 엽니다.
+                    IconButton(
+                      key: const ValueKey('site-expand-toggle'),
+                      tooltip: expanded ? '상세 접기' : '상세 펼치기',
+                      onPressed: onToggle,
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: AppSpacing.xl,
+                        minHeight: AppSpacing.xl,
+                      ),
+                      icon: Icon(
+                        expanded
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        size: AppSpacing.iconMd,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xxs),
@@ -362,7 +393,7 @@ class EmployerSiteCard extends ConsumerWidget {
                 if (placements.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xxs),
                   Text(
-                    '배치 · ${placements.map((c) => '${c.workerName}'
+                    '배치 · ${placements.map((c) => '${_placementName(c)}'
                         '(${DateFormat('M/d').format(c.startDate)}'
                         '~${DateFormat('M/d').format(c.endDate)})').join(', ')}',
                     maxLines: 2,
@@ -474,7 +505,7 @@ class _DispatchSummaryRow extends StatelessWidget {
         style: textTheme.labelSmall,
         children: [
           TextSpan(
-            text: '인력배치',
+            text: '인력배치 합계(전체 공종)',
             style: textTheme.labelSmall?.copyWith(
               color: AppColors.gold,
               fontWeight: FontWeight.bold,
@@ -609,8 +640,9 @@ class _MiniDashboard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: AppSpacing.xl),
-          // 2. 오늘 요약
-          Text('오늘', style: textTheme.titleSmall),
+          // 2. 오늘 요약 — 카드의 숫자는 이 현장 **전체 공종 합계**입니다
+          // (공종 하나만 보는 인력배치 화면과 기준이 다르므로 제목에 밝힙니다 — 검수 4).
+          Text('오늘 · 전체 공종 합계', style: textTheme.titleSmall),
           const SizedBox(height: AppSpacing.xs),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

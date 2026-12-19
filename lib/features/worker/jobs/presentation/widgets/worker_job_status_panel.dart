@@ -7,6 +7,7 @@ import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/applications/presentation/widgets/application_confirm_sheet.dart';
+import 'package:order_king/features/common/contacts/presentation/widgets/contact_filter_widgets.dart';
 import 'package:order_king/features/worker/jobs/application/worker_job_board_provider.dart';
 import 'package:order_king/features/worker/jobs/presentation/widgets/job_snapshot_sheet.dart';
 import 'package:order_king/core/utils/tel_launcher.dart';
@@ -527,7 +528,10 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
   }
 }
 
-/// 네 단계 탭 — 폰 폭에서 네 칸이 나란히 서도록 같은 너비로 나눕니다.
+/// 네 단계 탭 — 인맥의 파일 책갈피 탭(ContactBookmarkTabs) 패턴으로 통일 (2026-12-19).
+///
+/// 단계 이름은 따로 그리는 Text라 `입금대기` 같은 이름으로 그대로 찾을 수 있고,
+/// 숫자는 그 옆에 붙습니다. 키(`worker-stage-*`)는 그대로 유지합니다.
 class _StageTabs extends StatelessWidget {
   const _StageTabs({
     required this.selected,
@@ -539,81 +543,32 @@ class _StageTabs extends StatelessWidget {
   final Map<WorkerJobStage, int> counts;
   final ValueChanged<WorkerJobStage> onSelect;
 
+  static Color _colorOf(WorkerJobStage stage) => switch (stage) {
+    WorkerJobStage.applied => AppColors.gold,
+    WorkerJobStage.hired => AppColors.info,
+    WorkerJobStage.paymentDue => AppColors.warning,
+    WorkerJobStage.done => AppColors.success,
+  };
+
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
         AppSpacing.xs,
         AppSpacing.md,
-        AppSpacing.xs,
+        0,
       ),
-      padding: const EdgeInsets.all(AppSpacing.hairline),
-      decoration: BoxDecoration(
-        color: AppColors.navyElevated,
-        borderRadius: AppRadii.borderSm,
-      ),
-      child: Row(
-        children: [
+      child: ContactBookmarkTabs(
+        tabs: [
           for (final stage in WorkerJobStage.values)
-            Expanded(
-              child: Semantics(
-                selected: stage == selected,
-                button: true,
-                label: '${stage.label} ${counts[stage] ?? 0}건',
-                child: InkWell(
-                  borderRadius: AppRadii.borderXs,
-                  onTap: () => onSelect(stage),
-                  child: Container(
-                    key: ValueKey<String>('worker-stage-${stage.name}'),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: stage == selected
-                          ? AppColors.goldSoft
-                          : Colors.transparent,
-                      borderRadius: AppRadii.borderXs,
-                      border: stage == selected
-                          ? Border.all(
-                              color: AppColors.gold,
-                              width: AppSpacing.hairline,
-                            )
-                          : null,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // 좁은 폰에서도 네 칸이 다 서도록 글자를 줄여 맞춥니다.
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            stage.label,
-                            maxLines: 1,
-                            softWrap: false,
-                            style: textTheme.labelSmall!.copyWith(
-                              color: stage == selected
-                                  ? AppColors.gold
-                                  : AppColors.textSecondary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          '${counts[stage] ?? 0}',
-                          style: textTheme.labelMedium!.copyWith(
-                            color: stage == selected
-                                ? AppColors.textPrimary
-                                : AppColors.textSecondary,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            ContactBookmarkTab(
+              key: ValueKey<String>('worker-stage-${stage.name}'),
+              label: stage.label,
+              count: '${counts[stage] ?? 0}',
+              selected: stage == selected,
+              color: _colorOf(stage),
+              onTap: () => onSelect(stage),
             ),
         ],
       ),

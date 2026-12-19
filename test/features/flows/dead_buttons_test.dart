@@ -45,6 +45,15 @@ void main() {
     matching: find.text(name),
   );
 
+  /// 2026-12-19 — 카드 탭은 인력배치로 가므로, 상세 펼침은 카드의 화살표 버튼으로 합니다.
+  Finder siteExpandToggle(String name) => find.descendant(
+    of: find.ancestor(
+      of: siteCardText(name),
+      matching: find.byType(EmployerSiteCard),
+    ),
+    matching: find.byKey(const ValueKey('site-expand-toggle')),
+  );
+
   Future<void> tapVisible(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
@@ -115,7 +124,7 @@ void main() {
       await tester.pumpAndSettle();
       await goEmployerSchedule(tester);
 
-      await tapVisible(tester, siteCardText('강남 자이 아파트 인테리어'));
+      await tapVisible(tester, siteExpandToggle('강남 자이 아파트 인테리어'));
 
       // 전에는 탭 콜백이 없어 아무 일도 일어나지 않았습니다.
       await tapVisible(
@@ -125,7 +134,7 @@ void main() {
 
       expect(find.text('인력배치'), findsWidgets);
       // 2026-12-18 팀장 직접 검수 13: '배치된 인력'이 차수별 '체결 리스트'로 바뀌었습니다.
-      expect(find.text('체결 리스트'), findsWidgets);
+      expect(find.textContaining('체결 리스트'), findsWidgets);
     });
 
     testWidgets('지원자 N명 대기 칩은 그 공고 지원자 관리로 가고, 공고가 없으면 칩도 없다',
@@ -171,7 +180,7 @@ void main() {
       await tester.pumpAndSettle();
       await goEmployerSchedule(tester);
 
-      await tapVisible(tester, siteCardText('봉담 중문 교체'));
+      await tapVisible(tester, siteExpandToggle('봉담 중문 교체'));
 
       final waiting = openApplicants(container, 'job-1');
       expect(waiting, greaterThan(0), reason: 'job-1 에 답을 기다리는 지원이 있어야 합니다');
@@ -206,7 +215,7 @@ void main() {
 
       // 데모 현장은 waitingApplicants 3 이지만 이 현장으로 낸 공고가 없습니다.
       expect(Mocks.sites.first.waitingApplicants, 3);
-      await tapVisible(tester, siteCardText('강남 자이 아파트 인테리어'));
+      await tapVisible(tester, siteExpandToggle('강남 자이 아파트 인테리어'));
 
       expect(
         find.byKey(const ValueKey<String>('site-applicants-chip')),
@@ -225,7 +234,7 @@ void main() {
       await goEmployerSchedule(tester);
 
       final site = Mocks.sites.firstWhere((s) => s.acceptedContacts > 0);
-      await tapVisible(tester, siteCardText(site.siteName));
+      await tapVisible(tester, siteExpandToggle(site.siteName));
 
       expect(find.text('인맥 ${site.acceptedContacts}명 수락'), findsOneWidget);
 
@@ -285,7 +294,7 @@ void main() {
       await tester.pumpAndSettle();
       await goEmployerSchedule(tester);
 
-      await tapVisible(tester, siteCardText('강남 자이 아파트 인테리어'));
+      await tapVisible(tester, siteExpandToggle('강남 자이 아파트 인테리어'));
       await tapVisible(tester, find.text('+ 공종 스케줄'));
 
       // 전에는 여기서 '공종 폼 저장은 추후 연동됩니다.'만 떴습니다.

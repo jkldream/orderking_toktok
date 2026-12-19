@@ -19,6 +19,15 @@ enum TeamTab {
 /// 지금 보고 있는 하위 탭. 화면을 떠났다 와도 보던 탭으로 돌아옵니다.
 final teamTabProvider = StateProvider<TeamTab>((ref) => TeamTab.settlement);
 
+/// 팀장 월 달력이 보고 있는 달(1일 기준).
+///
+/// 팀 달력에서 달을 넘기면 **정산 탭·팀원 탭의 배정 일수·총 지급액도 같은 달 기준**으로
+/// 바뀌어야 해서 달을 화면 밖(프로바이더)에 둡니다 (2026-12-19 통일).
+final teamCalendarMonthProvider = StateProvider<DateTime>((ref) {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month);
+});
+
 // 팀장/팀원 수동 전환(`teamMemberViewProvider`)은 2026-12-19 확정으로 없앴습니다 —
 // 팀 탭은 내 팀 상태(`workerTeamRoleProvider`, user_id == team_leader_id 비교)에
 // 따라 팀장·팀원·미소속 화면을 스스로 가릅니다 (team_role_provider.dart).

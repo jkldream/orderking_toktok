@@ -495,7 +495,9 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
       paymentMethods: state.paymentMethods.toList()..sort(),
       employerName: state.employerName.trim(),
       employerPhone: state.employerPhone.trim(),
-      employer: Mocks.employers.first,
+      // 새로 올리는 공고도 **내 업체(봉담 인테리어)** 공고입니다 — 게시판 카드의 회사명과
+      // My 회사명이 같아야 하고, `내 구인 현황`에도 이 기준으로 들어옵니다 (2026-12-19 확인 1건).
+      employer: Mocks.myEmployerBundle,
       viewCount: 0,
       supportCount: 0,
       siteId: state.siteId,

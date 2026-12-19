@@ -9,6 +9,7 @@ import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
+import 'package:order_king/features/worker/team/application/team_tab_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
 
 /// 팀원 단가·스탬프 대시보드 — **팀장 전용** (스펙 3.3).
@@ -76,7 +77,9 @@ class TeamDashboardSection extends ConsumerWidget {
         .toList();
     final activities = ref.watch(teamActivityProvider);
     // 일수·금액은 팀 달력 배정에서 — 정산 탭과 같은 값 (2026-12-18 검수 2)
+    // 달력에서 달을 넘기면 그 달 기준으로 함께 바뀝니다 (2026-12-19 통일).
     final calendar = ref.watch(teamCalendarProvider);
+    final month = ref.watch(teamCalendarMonthProvider);
     final today = DateTime.now();
 
     return Column(
@@ -151,7 +154,7 @@ class TeamDashboardSection extends ConsumerWidget {
                         const SizedBox(height: AppSpacing.hairline),
                         Text(
                           '내부 일당 ${MoneyFormat.won(m.dailyWage)} · '
-                          '${teamMemberFigures(m, calendar, today: today).days}일 · '
+                          '${teamMemberFigures(m, calendar, today: today, month: month).days}일 · '
                           '${MoneyFormat.poom(m.poom)}품',
                           style: textTheme.bodySmall,
                         ),

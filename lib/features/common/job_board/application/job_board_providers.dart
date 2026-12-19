@@ -160,6 +160,48 @@ final filteredJobsProvider = Provider<List<JobPostingMock>>(
   },
 );
 
+/// 목록에 지금 필터(공종·지역·등급·팀 단위)를 적용합니다.
+///
+/// 활성 목록과 마감 목록이 **같은 조건**을 써야 필터를 걸었을 때 두 숫자가 어긋나지
+/// 않습니다 (2026-12-19 구름이 검수 6 — 필터를 걸어도 마감 숫자가 그대로였습니다).
+List<JobPostingMock> applyJobBoardFilter(
+  List<JobPostingMock> list,
+  JobBoardFilter filter,
+) {
+  var out = List<JobPostingMock>.from(list);
+  if (filter.trade != null) {
+    out = out.where((j) => j.tradeName == filter.trade).toList();
+  }
+  if (filter.region != null) {
+    out = out.where((j) => j.region == filter.region).toList();
+  }
+  if (filter.skillLevels.isNotEmpty) {
+    final levels = filter.skillLevels;
+    out = out
+        .where((j) => levels.any((l) => _jobMatchesSkillLevel(j, l)))
+        .toList();
+  }
+  if (filter.teamOnly) {
+    out = out.where((j) => j.recruitAsTeam).toList();
+  }
+  return out;
+}
+
+/// 마감·지난 공고를 **지금 필터와 같은 기준**으로 걸러 낸 목록.
+///
+/// 화면의 `마감 N건` 숫자와 접어 둔 목록이 이 하나를 같이 씁니다.
+final archivedJobsFilteredProvider = Provider<List<JobPostingMock>>(
+  dependencies: [
+    jobBoardJobsProvider,
+    jobBoardFilterProvider,
+    archivedJobsProvider,
+  ],
+  (ref) {
+    final filter = ref.watch(jobBoardFilterProvider);
+    return applyJobBoardFilter(ref.watch(archivedJobsProvider), filter);
+  },
+);
+
 /// 마감·지난 공고 — 업체가 자기 이력과 마감 상태를 보는 목록입니다.
 /// (활성 목록에서는 빠지지만 완전히 사라지지는 않습니다)
 final archivedJobsProvider = Provider<List<JobPostingMock>>(

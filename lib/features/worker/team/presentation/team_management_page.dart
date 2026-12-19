@@ -5,6 +5,7 @@ import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/features/common/notifications/application/notification_time.dart';
+import 'package:order_king/features/common/contacts/presentation/widgets/contact_filter_widgets.dart';
 import 'package:order_king/features/common/applications/application/application_models.dart'
     show UnpaidClaimState;
 import 'package:order_king/core/constants/app_font_sizes.dart';
@@ -79,8 +80,15 @@ class TeamManagementPage extends ConsumerWidget {
         .where((m) => m.membership.isMember && !isMySelfName(m.name))
         .toList();
     // 일수·금액은 **팀 달력 배정**에서 셉니다 — 팀원별 'N일'과 같은 함수·같은 값.
+    // 달력에서 달을 넘기면 그 달 기준으로 함께 바뀝니다 (2026-12-19 통일).
+    final month = ref.watch(teamCalendarMonthProvider);
+    final monthName = month.year == now.year
+        ? '${month.month}월'
+        : '${month.year}년 ${month.month}월';
+    final isCurrentMonth = month.year == now.year && month.month == now.month;
     final figures = <String, TeamMemberFigures>{
-      for (final m in team) m.id: teamMemberFigures(m, calendar, today: now),
+      for (final m in team)
+        m.id: teamMemberFigures(m, calendar, today: now, month: month),
     };
     final invitedCount = team
         .where((m) => m.membership == TeamMembership.invited)
@@ -200,6 +208,8 @@ class TeamManagementPage extends ConsumerWidget {
                       self: members.first,
                       figures: figures[members.first.id]!,
                       now: now,
+                      monthName: monthName,
+                      isCurrentMonth: isCurrentMonth,
                     ),
                   ] else ...[
                     _progressCard(
@@ -385,6 +395,8 @@ class TeamManagementPage extends ConsumerWidget {
             total: total,
             doneCount: doneCount,
             doneSum: doneSum,
+            monthName: monthName,
+            isCurrentMonth: isCurrentMonth,
           ),
       ],
     );
@@ -631,6 +643,8 @@ class TeamManagementPage extends ConsumerWidget {
     required TeamMember self,
     required TeamMemberFigures figures,
     required DateTime now,
+    required String monthName,
+    required bool isCurrentMonth,
   }) {
     final textTheme = Theme.of(context).textTheme;
     final stageLabel = switch (self.stage) {
@@ -655,7 +669,7 @@ class TeamManagementPage extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.xxs),
           Text(
-            '이번 달 출역 ${figures.days}일 · 하루 품수 ${_poom(figures.poomPerDay)}품 · '
+            '${isCurrentMonth ? '이번 달' : monthName} 출역 ${figures.days}일 · 하루 품수 ${_poom(figures.poomPerDay)}품 · '
             '내 일당 ${_won(self.dailyWage)}',
             style: textTheme.bodySmall,
           ),
@@ -685,51 +699,22 @@ class TeamManagementPage extends ConsumerWidget {
 
   /// 하위 탭 줄 — [정산 | 팀원 | 일정 | 공고·초대].
   ///
-  /// 폰 폭(360dp)에서도 네 칸이 넘치지 않게 같은 너비로 나눠 그립니다.
+  /// 하위 탭 줄 — [정산 | 팀원 | 공고·초대].
+  ///
+  /// 인맥의 파일 책갈피 탭(ContactBookmarkTabs) 패턴으로 통일 (2026-12-19).
   Widget _subTabBar(BuildContext context, WidgetRef ref, TeamTab current) {
-    final textTheme = Theme.of(context).textTheme;
-    return Container(
+    return ContactBookmarkTabs(
       key: const Key('team-sub-tabs'),
-      padding: const EdgeInsets.all(AppSpacing.n3),
-      decoration: BoxDecoration(
-        color: AppColors.navySurface,
-        borderRadius: AppRadii.borderMd,
-        border: Border.all(color: AppColors.divider),
-      ),
-      child: Row(
-        children: [
-          for (final tab in TeamTab.values)
-            Expanded(
-              child: GestureDetector(
-                key: Key('team-tab-${tab.name}'),
-                onTap: () => ref.read(teamTabProvider.notifier).state = tab,
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: AppSpacing.xs,
-                    horizontal: AppSpacing.hairline,
-                  ),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: tab == current ? AppColors.gold : Colors.transparent,
-                    borderRadius: AppRadii.borderSm,
-                  ),
-                  child: Text(
-                    tab.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelMedium!.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: tab == current
-                          ? AppColors.textOnGold
-                          : AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+      tabs: [
+        for (final tab in TeamTab.values)
+          ContactBookmarkTab(
+            key: Key('team-tab-${tab.name}'),
+            label: tab.label,
+            selected: tab == current,
+            color: tab == current ? AppColors.gold : AppColors.textTertiary,
+            onTap: () => ref.read(teamTabProvider.notifier).state = tab,
+          ),
+      ],
     );
   }
 
@@ -1636,6 +1621,8 @@ class TeamManagementPage extends ConsumerWidget {
     required int total,
     required int doneCount,
     required int doneSum,
+    required String monthName,
+    required bool isCurrentMonth,
   }) {
     final textTheme = Theme.of(context).textTheme;
     return Container(
@@ -1655,7 +1642,10 @@ class TeamManagementPage extends ConsumerWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('이번 달 총 지급액 (팀원)', style: textTheme.bodySmall),
+              Text(
+                '${isCurrentMonth ? '이번 달' : monthName} 총 지급액 (팀원)',
+                style: textTheme.bodySmall,
+              ),
               const SizedBox(height: AppSpacing.hairline),
               Text(
                 _won(total),

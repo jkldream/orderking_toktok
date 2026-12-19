@@ -70,7 +70,7 @@ void main() {
       // 순서는 총 체결 건수 → 총 구인 품수 → 입금 완료 → 미지불.
       expect(
         employer.headline,
-        '총 체결 13건 · 총 구인 70품 · 입금 완료 12 · 미지불 1',
+        '총 체결 13건 · 총 구인 70품 · 입금 완료 12건 · 미지불 1건',
       );
       expect(
         employer.factRows.map((r) => r.label).toList(),
@@ -497,7 +497,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(navLabel('My'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('내 프로필'));
+      await tester.tap(find.byKey(const Key('my-profile-card')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('worker-nickname-warning')), findsOneWidget);
       expect(find.text('가입 후 30일 내 1회만 변경 가능'), findsOneWidget);

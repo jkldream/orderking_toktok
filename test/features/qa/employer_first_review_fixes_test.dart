@@ -144,7 +144,13 @@ void main() {
         of: find.byType(EmployerSiteCard),
         matching: find.text(longName),
       );
-      await tester.tap(cardTitle);
+      // 2026-12-19 — 카드 탭은 인력배치로 가므로 펼침은 카드의 화살표 버튼으로 합니다.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(EmployerSiteCard),
+          matching: find.byKey(const ValueKey('site-expand-toggle')),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 

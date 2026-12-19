@@ -337,7 +337,11 @@ class EmployerCalendarPage extends ConsumerWidget {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+            // 현장명 간편 추가 줄이 하단 탭바·키보드에 가리지 않게 아래 여유를 둡니다
+            // (2026-12-19 구름이 검수 5).
+            padding: EdgeInsets.only(
+              bottom: AppSpacing.xxl + MediaQuery.viewInsetsOf(context).bottom,
+            ),
             children: [
               // 화면 상단 제목 — 하단 탭 '현장' 안은 '내 현장' (2026-12-18 확정 검수안).
               Padding(
@@ -447,8 +451,12 @@ class EmployerCalendarPage extends ConsumerWidget {
                       onToggle: () => notifier.toggleExpanded(site.id),
                       onAddProcess: () =>
                           context.push('/order/schedule/process/${site.id}'),
-                      onDispatch: () =>
-                          context.push('/order/schedule/dispatch/${site.id}'),
+                      // 카드(제목 포함) 탭 → 인력배치 (2026-12-19).
+                      // 관리자 열람(읽기 전용)에서는 편집 화면으로 들어가지 않고 펼치기만 합니다.
+                      onDispatch: readOnly
+                          ? () => notifier.toggleExpanded(site.id)
+                          : () =>
+                                context.push('/order/schedule/dispatch/${site.id}'),
                       onRequestPayment: readOnly
                           ? null
                           : () => _requestPayment(context, ref, site),

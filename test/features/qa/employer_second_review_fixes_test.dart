@@ -101,7 +101,14 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      await pumpPage(tester, const EmployerCalendarPage(), container: container);
+      // 2026-12-19 통일 — 좁은 막대에서는 이름을 `…`로 줄이므로, 전체 이름이 들어가는
+      // 넓이(800)에서 막대에 이름이 그대로 찍힘을 확인합니다.
+      await pumpPage(
+        tester,
+        const EmployerCalendarPage(),
+        container: container,
+        size: const Size(800, 1800),
+      );
 
       // 색 범례는 없앴고, 막대가 현장 이름을 직접 들고 있습니다.
       expect(find.byKey(const ValueKey('site-color-legend')), findsNothing);

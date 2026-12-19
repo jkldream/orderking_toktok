@@ -6,6 +6,7 @@ import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/month_bar_layout.dart';
+import 'package:order_king/shared/widgets/month_calendar_parts.dart';
 
 /// 공종 페인팅 오버레이 데이터
 class ProcessPaintOverlay {
@@ -336,8 +337,10 @@ class _WeekRow extends StatelessWidget {
 
 /// 현장 막대 하나 — **현장 이름이 막대 위에 직접** 찍힙니다 (색 범례 대신).
 ///
-/// · 막대가 좌우로 좁으면 글자를 숨기고 Tooltip 으로만 보여 줍니다(글자 잘림 방지).
-/// · 누르면 그 현장의 날짜로 이동해 아래 현장 카드를 펼립니다.
+/// · 좁은 칸에서는 이름 끝을 `…`로 줄여 막대 안에 들어가는 만큼만 보여 줍니다
+///   (2026-12-19 구름이 검수 1 — `평택 고`처럼 중간에서 잘리던 것).
+///   아주 좁으면 글자를 숨기고 Tooltip 으로만 보여 줍니다.
+/// · 누르면 그 현장의 날짜로 이동해 아래 현장 카드를 펼칩니다.
 class _SiteBar extends StatelessWidget {
   const _SiteBar({
     super.key,
@@ -350,51 +353,11 @@ class _SiteBar extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
 
-  /// 이 폭보다 좁으면 막대 안에 글자를 넣지 않습니다.
-  static const minLabelWidth = 34.0;
-
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    // 파스텔 최종 15색 — 연한 배경 위에는 같은 계열 진한 글자(흰 글자 없음, 스펙 1.15).
-    final foreground = SiteColorPalette.inkFor(color);
-    final body = LayoutBuilder(
-      builder: (context, constraints) {
-        final showLabel =
-            label.isNotEmpty && constraints.maxWidth >= minLabelWidth;
-        return Container(
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.hairline),
-          decoration: BoxDecoration(color: color, borderRadius: AppRadii.borderXs),
-          child: showLabel
-              ? Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.clip,
-                  textAlign: TextAlign.center,
-                  style: textTheme.labelSmall!.copyWith(
-                    height: 1.1,
-                    fontWeight: FontWeight.w700,
-                    color: foreground,
-                  ),
-                )
-              : null,
-        );
-      },
-    );
-
-    final wrapped = onTap == null
-        ? body
-        : GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTap,
-            child: body,
-          );
-
-    return Tooltip(message: label, child: wrapped);
+    return MonthBar(color: color, label: label, onTap: onTap);
   }
 }
-
 /// 팔레트에서 칠하는 동안의 한 주 — 공종별 막대에 색과 **공종명 라벨**을 함께 보여
 /// 막대만 보고 어느 공종인지 알 수 있게 합니다 (스펙 2.1.1).
 ///

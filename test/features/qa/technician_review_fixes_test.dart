@@ -306,12 +306,32 @@ void main() {
         matching: find.text('10'),
       );
       expect(dayText, findsOneWidget);
-      final bars = find.byKey(const Key('team-cal-bars-10'));
-      expect(bars, findsOneWidget);
+      // 2026-12-19 통일 — 팀 달력도 업체·개인처럼 주별 기간 막대가 날짜 숫자 아래에 있고,
+      // 막대 안에 이름이 찍힙니다.
+      final now = DateTime.now();
+      final month = DateTime(now.year, now.month);
+      final day10 = DateTime(now.year, now.month, 10);
+      final weekOf10 = monthCalendarWeeks(month).firstWhere(
+        (w) => !w.isAfter(day10) && w.add(const Duration(days: 6)).isAfter(day10),
+      );
+      final weekBars = find.byKey(
+        ValueKey<String>(
+          'team-week-bars-${weekOf10.year}-${weekOf10.month}-${weekOf10.day}',
+        ),
+      );
+      expect(weekBars, findsOneWidget);
       expect(
-        tester.getRect(bars).top,
+        tester.getRect(weekBars).top,
         greaterThanOrEqualTo(tester.getRect(dayText).bottom - 1),
         reason: '팀 달력도 색 막대는 날짜 아래',
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              (w.key as ValueKey<String>).value.startsWith('team-cal-bar-'),
+        ),
+        findsWidgets,
       );
 
       expect(

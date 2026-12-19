@@ -6,9 +6,13 @@ import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/core/utils/self_identity.dart';
+import 'package:order_king/features/common/contacts/presentation/widgets/contact_filter_widgets.dart';
 import 'package:order_king/features/worker/team/application/team_models.dart';
 import 'package:order_king/features/worker/team/application/team_settlement_provider.dart';
+import 'package:order_king/features/worker/team/application/team_tab_provider.dart';
 import 'package:order_king/features/worker/team/application/team_workspace_provider.dart';
+import 'package:order_king/shared/widgets/month_bar_layout.dart';
+import 'package:order_king/shared/widgets/month_calendar_parts.dart';
 
 /// 팀장 월 달력 상단 **세 탭** (스펙 3.3, 2026-12-18 개정, v1.10.0).
 ///
@@ -42,7 +46,6 @@ enum TeamCalendarTab {
 class _TeamMonthCalendarSectionState
     extends ConsumerState<TeamMonthCalendarSection> {
   TeamCalendarTab _tab = TeamCalendarTab.order;
-  late DateTime _month;
   DateTime? _selectedDay;
   final Set<String> _hiddenMembers = <String>{};
   final Set<String> _expandedContracts = <String>{};
@@ -51,7 +54,6 @@ class _TeamMonthCalendarSectionState
   void initState() {
     super.initState();
     final now = DateTime.now();
-    _month = DateTime(now.year, now.month);
     _selectedDay = DateTime(now.year, now.month, now.day);
   }
 
@@ -59,11 +61,13 @@ class _TeamMonthCalendarSectionState
 
   String _dayLabel(DateTime d) => '${d.month}/${d.day}';
 
+  /// 월 이동 — 업체·개인 달력과 같이 **새 달 1일을 자동 선택**하고,
+  /// 같은 달 기준으로 정산 숫자(배정 일수·총 지급액)가 함께 바뀝니다 (2026-12-19 통일).
   void _shiftMonth(int delta) {
-    setState(() {
-      _month = DateTime(_month.year, _month.month + delta);
-      _selectedDay = null;
-    });
+    final current = ref.read(teamCalendarMonthProvider);
+    final next = DateTime(current.year, current.month + delta);
+    ref.read(teamCalendarMonthProvider.notifier).state = next;
+    setState(() => _selectedDay = DateTime(next.year, next.month, 1));
   }
 
   void _selectDay(DateTime d) => setState(() => _selectedDay = d);
@@ -336,15 +340,48 @@ class _TeamMonthCalendarSectionState
         .where((m) => m.membership.isMember && !isMySelfName(m.name))
         .toList();
     final calendar = ref.watch(teamCalendarProvider);
-    final firstDay = DateTime(_month.year, _month.month, 1);
-    final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
-    final startOffset = firstDay.weekday % 7;
-    final cellCount = ((startOffset + daysInMonth + 6) ~/ 7) * 7;
+    final month = ref.watch(teamCalendarMonthProvider);
+    final monthStart = DateTime(month.year, month.month, 1);
+    final monthEnd = DateTime(month.year, month.month + 1, 0);
+    final weeks = monthCalendarWeeks(month);
     final hiddenIds = _hiddenMembers;
     final memberById = {for (final m in members) m.id: m};
     final today = _dayOnly(DateTime.now());
     final isOrder = _tab == TeamCalendarTab.order;
     final includePlanned = _tab == TeamCalendarTab.workedPlanned;
+
+    // 막대 재료 — 업체·개인 월 달력과 같은 방식(기간이 이어지는 막대 + 막대 안 이름).
+    // ① 오더: 팀 계약 → 현장 색 + 현장명
+    // ② 근무한 날(들): 팀원 배정(확정) → 팀원 색 + 팀원 이름
+    final List<MonthBarRun> runs;
+    if (isOrder) {
+      runs = [
+        for (final c in calendar.contracts)
+          MonthBarRun(
+            id: c.id,
+            start: _dayOnly(c.startDate),
+            end: _dayOnly(c.endDate),
+            color: SiteColorPalette.at(c.siteColorIndex),
+            label: c.siteName,
+          ),
+      ];
+    } else {
+      final days = <String, List<MonthBarDay>>{};
+      for (final a in calendar.confirmedAssignments) {
+        if (!includePlanned && a.day.isAfter(today)) continue;
+        final m = memberById[a.memberId];
+        if (m == null || hiddenIds.contains(m.id)) continue;
+        (days[m.id] ??= <MonthBarDay>[]).add(
+          MonthBarDay(
+            id: 'member-${m.id}',
+            day: a.day,
+            color: SiteColorPalette.at(m.memberColorIndex),
+            label: m.name,
+          ),
+        );
+      }
+      runs = mergeDayRuns([for (final list in days.values) ...list]);
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -369,50 +406,19 @@ class _TeamMonthCalendarSectionState
         ),
         const SizedBox(height: AppSpacing.xs),
         // 세 탭 — ① 오더 ② 근무한 날 ③ 근무한 날 + 배치 예정 (스펙 3.3, v1.10.0)
-        Container(
+        // 인맥의 파일 책갈피 탭(ContactBookmarkTabs) 패턴으로 통일 (2026-12-19).
+        ContactBookmarkTabs(
           key: const Key('team-calendar-tabs'),
-          padding: const EdgeInsets.all(AppSpacing.n3),
-          decoration: BoxDecoration(
-            color: AppColors.navySurface,
-            borderRadius: AppRadii.borderMd,
-            border: Border.all(color: AppColors.divider),
-          ),
-          child: Row(
-            children: [
-              for (final tab in TeamCalendarTab.values)
-                Expanded(
-                  child: GestureDetector(
-                    key: Key('team-calendar-tab-${tab.name}'),
-                    onTap: () => setState(() => _tab = tab),
-                    behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.xs,
-                        horizontal: AppSpacing.hairline,
-                      ),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: tab == _tab
-                            ? AppColors.gold
-                            : Colors.transparent,
-                        borderRadius: AppRadii.borderSm,
-                      ),
-                      child: Text(
-                        tab.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.labelSmall!.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: tab == _tab
-                              ? AppColors.textOnGold
-                              : AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          tabs: [
+            for (final tab in TeamCalendarTab.values)
+              ContactBookmarkTab(
+                key: Key('team-calendar-tab-${tab.name}'),
+                label: tab.label,
+                selected: tab == _tab,
+                color: tab == _tab ? AppColors.gold : AppColors.textTertiary,
+                onTap: () => setState(() => _tab = tab),
+              ),
+          ],
         ),
         const SizedBox(height: AppSpacing.xs),
         Row(
@@ -425,7 +431,7 @@ class _TeamMonthCalendarSectionState
             ),
             Expanded(
               child: Text(
-                '${_month.year}년 ${_month.month}월',
+                '${month.year}년 ${month.month}월',
                 textAlign: TextAlign.center,
                 style: textTheme.titleSmall,
               ),
@@ -459,35 +465,17 @@ class _TeamMonthCalendarSectionState
         const SizedBox(height: AppSpacing.xxs),
         Column(
           children: [
-            for (var week = 0; week * 7 < cellCount; week++) ...[
-              if (week > 0) const SizedBox(height: AppSpacing.n3),
-              SizedBox(
-                height: AppSpacing.xxl + AppSpacing.xxs,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var col = 0; col < 7; col++)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.hairline,
-                          ),
-                          child: _dayCell(
-                            context,
-                            index: week * 7 + col,
-                            startOffset: startOffset,
-                            daysInMonth: daysInMonth,
-                            calendar: calendar,
-                            memberById: memberById,
-                            hiddenIds: hiddenIds,
-                            today: today,
-                            includePlanned: includePlanned,
-                            textTheme: textTheme,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+            for (var i = 0; i < weeks.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppSpacing.xs),
+              _TeamWeekRow(
+                weekStart: weeks[i],
+                focusedMonth: month,
+                monthStart: monthStart,
+                monthEnd: monthEnd,
+                today: today,
+                selectedDay: _selectedDay,
+                runs: runs,
+                onSelectDay: _selectDay,
               ),
             ],
           ],
@@ -509,8 +497,8 @@ class _TeamMonthCalendarSectionState
               context,
               m,
               dayCount: includePlanned
-                  ? calendar.daysForMember(m.id, _month)
-                  : calendar.workedDaysForMember(m.id, _month, today),
+                  ? calendar.daysForMember(m.id, month)
+                  : calendar.workedDaysForMember(m.id, month, today),
               hidden: hiddenIds.contains(m.id),
             ),
           const SizedBox(height: AppSpacing.xs),
@@ -899,100 +887,6 @@ class _TeamMonthCalendarSectionState
     ];
   }
 
-  Widget _dayCell(
-    BuildContext context, {
-    required int index,
-    required int startOffset,
-    required int daysInMonth,
-    required TeamCalendarState calendar,
-    required Map<String, TeamMember> memberById,
-    required Set<String> hiddenIds,
-    required DateTime today,
-    required bool includePlanned,
-    required TextTheme textTheme,
-  }) {
-    final dayNum = index - startOffset + 1;
-    if (dayNum < 1 || dayNum > daysInMonth) {
-      return const SizedBox.shrink();
-    }
-    final day = DateTime(_month.year, _month.month, dayNum);
-    final colors = <int>[];
-    if (_tab == TeamCalendarTab.order) {
-      // 오더 막대 — 현장 색 (계약 기간이 이 날을 덮으면 보입니다)
-      for (final c in calendar.contracts) {
-        if (_dayOnly(day).isBefore(_dayOnly(c.startDate)) ||
-            _dayOnly(day).isAfter(_dayOnly(c.endDate))) {
-          continue;
-        }
-        if (!colors.contains(c.siteColorIndex)) {
-          colors.add(c.siteColorIndex);
-        }
-      }
-    } else {
-      // 근무한 날(들) — 팀원 고유 색. 확정 배치만, '근무한 날'은 오늘까지
-      for (final a in calendar.confirmedAssignments) {
-        if (a.day != day) continue;
-        if (!includePlanned && day.isAfter(today)) continue;
-        final m = memberById[a.memberId];
-        if (m == null || hiddenIds.contains(m.id)) continue;
-        if (!colors.contains(m.memberColorIndex)) {
-          colors.add(m.memberColorIndex);
-        }
-      }
-    }
-    final selected =
-        _selectedDay != null &&
-        _selectedDay!.year == day.year &&
-        _selectedDay!.month == day.month &&
-        _selectedDay!.day == day.day;
-    return GestureDetector(
-      key: Key('team-cal-day-$dayNum'),
-      onTap: () => _selectDay(day),
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.n3),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.goldSoft : AppColors.navySurface,
-          borderRadius: AppRadii.borderSm,
-          border: Border.all(
-            color: selected ? AppColors.gold : AppColors.divider,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              '$dayNum',
-              style: textTheme.labelSmall!.copyWith(
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                color: day.weekday == DateTime.sunday
-                    ? AppColors.error
-                    : AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.hairline),
-            // 막대(색)는 **날짜 숫자 아래** — 내 스케줄 달력과 같은 규칙
-            Column(
-              key: Key('team-cal-bars-$dayNum'),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final c in colors.take(3))
-                  Container(
-                    height: AppSpacing.n5,
-                    margin: const EdgeInsets.only(bottom: AppSpacing.hairline),
-                    decoration: BoxDecoration(
-                      color: SiteColorPalette.at(c),
-                      borderRadius: AppRadii.borderPill,
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _memberRow(
     BuildContext context,
     TeamMember m, {
@@ -1104,6 +998,183 @@ class _TeamMonthCalendarSectionState
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 팀 월 달력의 한 주 — 업체·개인 월 달력과 같은 형식(2026-12-19 통일).
+///
+/// 날짜 숫자 줄이 위, 그 아래로 **기간이 이어지는 막대**가 붙고 막대 안에 이름
+/// (오더 = 현장명, 근무한 날 = 팀원 이름)이 직접 찍힙니다.
+class _TeamWeekRow extends StatelessWidget {
+  const _TeamWeekRow({
+    required this.weekStart,
+    required this.focusedMonth,
+    required this.monthStart,
+    required this.monthEnd,
+    required this.today,
+    required this.selectedDay,
+    required this.runs,
+    required this.onSelectDay,
+  });
+
+  final DateTime weekStart;
+  final DateTime focusedMonth;
+  final DateTime monthStart;
+  final DateTime monthEnd;
+  final DateTime today;
+  final DateTime? selectedDay;
+  final List<MonthBarRun> runs;
+  final ValueChanged<DateTime> onSelectDay;
+
+  @override
+  Widget build(BuildContext context) {
+    // 전월/익월로 이어지는 막대는 이 달에 들어오는 부분만 잘라 그립니다
+    // (업체 달력과 같은 규칙).
+    final clipped = <MonthBarRun>[
+      for (final run in runs)
+        if (!run.end.isBefore(monthStart) && !run.start.isAfter(monthEnd))
+          MonthBarRun(
+            id: run.id,
+            start: run.start.isBefore(monthStart) ? monthStart : run.start,
+            end: run.end.isAfter(monthEnd) ? monthEnd : run.end,
+            color: run.color,
+            label: run.label,
+          ),
+    ];
+    final segments = layoutWeekBarSegments(weekStart: weekStart, runs: clipped);
+    final laneCount = segments.isEmpty
+        ? 0
+        : segments.map((e) => e.lane).reduce((a, b) => a > b ? a : b) + 1;
+    final barHeight = MonthCalendarBarMetrics.barHeight;
+    final barGap = MonthCalendarBarMetrics.barGap;
+    final barsHeight = laneCount == 0
+        ? AppSpacing.xs
+        : laneCount * (barHeight + barGap) + AppSpacing.xxs;
+
+    return Column(
+      children: [
+        SizedBox(
+          height: MonthCalendarMetrics.dayCellHeight,
+          child: Row(
+            children: List.generate(7, (col) {
+              final day = weekStart.add(Duration(days: col));
+              return Expanded(
+                child: _TeamDayCell(
+                  day: day,
+                  focusedMonth: focusedMonth,
+                  today: today,
+                  selectedDay: selectedDay,
+                  onTap: () => onSelectDay(day),
+                ),
+              );
+            }),
+          ),
+        ),
+        const SizedBox(height: MonthCalendarMetrics.dayToBarGap),
+        SizedBox(
+          key: ValueKey<String>(
+            'team-week-bars-${weekStart.year}-${weekStart.month}-${weekStart.day}',
+          ),
+          height: barsHeight,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final cellWidth = constraints.maxWidth / 7;
+              return Stack(
+                children: [
+                  for (final segment in segments)
+                    Positioned(
+                      left: segment.startCol * cellWidth + AppSpacing.hairline,
+                      width:
+                          (segment.endCol - segment.startCol + 1) * cellWidth -
+                          AppSpacing.hairline * 2,
+                      top: segment.lane * (barHeight + barGap),
+                      height: barHeight,
+                      child: MonthBar(
+                        key: ValueKey<String>(
+                          'team-cal-bar-${segment.id}-${segment.startCol}',
+                        ),
+                        color: segment.color,
+                        label: segment.label,
+                        onTap: () => onSelectDay(
+                          weekStart.add(Duration(days: segment.startCol)),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TeamDayCell extends StatelessWidget {
+  const _TeamDayCell({
+    required this.day,
+    required this.focusedMonth,
+    required this.today,
+    required this.selectedDay,
+    required this.onTap,
+  });
+
+  final DateTime day;
+  final DateTime focusedMonth;
+  final DateTime today;
+  final DateTime? selectedDay;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final inMonth =
+        day.year == focusedMonth.year && day.month == focusedMonth.month;
+    final selected =
+        selectedDay != null &&
+        selectedDay!.year == day.year &&
+        selectedDay!.month == day.month &&
+        selectedDay!.day == day.day;
+    final isToday =
+        day.year == today.year &&
+        day.month == today.month &&
+        day.day == today.day;
+    final weekdayColor = day.weekday == DateTime.sunday
+        ? AppColors.error
+        : (day.weekday == DateTime.saturday
+              ? AppColors.info
+              : AppColors.textPrimary);
+
+    return GestureDetector(
+      key: inMonth ? Key('team-cal-day-${day.day}') : null,
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        margin: const EdgeInsets.all(AppSpacing.hairline),
+        alignment: Alignment.center,
+        decoration: selected
+            ? BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.goldSoft,
+                border: Border.all(color: AppColors.gold),
+              )
+            : (isToday
+                  ? BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.divider),
+                    )
+                  : null),
+        child: Text(
+          '${day.day}',
+          style: textTheme.labelSmall!.copyWith(
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+            color: inMonth
+                ? (selected ? AppColors.gold : weekdayColor)
+                : AppColors.textTertiary.withValues(alpha: 0.4),
+          ),
         ),
       ),
     );

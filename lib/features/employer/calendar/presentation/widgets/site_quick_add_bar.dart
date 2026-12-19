@@ -19,10 +19,34 @@ class SiteQuickAddBar extends StatefulWidget {
 
 class _SiteQuickAddBarState extends State<SiteQuickAddBar> {
   final _controller = TextEditingController();
+  final _focusNode = FocusNode();
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    // 입력창을 누르면 **키보드·하단 탭바에 가리지 않게** 그 자리까지 스크롤합니다
+    // (2026-12-19 구름이 검수 5 — 현장명 입력줄이 하단에 가려 보이던 것).
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  void _onFocusChanged() {
+    if (!_focusNode.hasFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.35,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  @override
   void dispose() {
+    _focusNode.removeListener(_onFocusChanged);
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -59,6 +83,9 @@ class _SiteQuickAddBarState extends State<SiteQuickAddBar> {
                 Expanded(
                   child: TextField(
                     controller: _controller,
+                    focusNode: _focusNode,
+                    // 키보드가 올라와도 입력줄 위로 자리를 남깁니다.
+                    scrollPadding: const EdgeInsets.only(bottom: 120),
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _submit(),
                     onChanged: (_) {

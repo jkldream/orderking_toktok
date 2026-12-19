@@ -5,6 +5,7 @@ import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/theme/site_color_palette.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/widgets/month_bar_layout.dart';
+import 'package:order_king/shared/widgets/month_calendar_parts.dart';
 
 /// 기술자 '내 스케줄' 월 달력 — 내가 실제로 일한 날.
 ///
@@ -65,12 +66,14 @@ class WorkerMonthCalendar extends StatelessWidget {
         .toList();
 
     // 연속한 날은 현장별로 한 막대 — 주가 바뀌면 _WorkerWeekRow가 잘라 그립니다.
+    // 막대 안에는 **현장명**을 찍습니다 (업체 월 달력과 같은 방식 — 2026-12-19 통일).
     final runs = mergeDayRuns([
       for (final shift in monthShifts)
         MonthBarDay(
           id: siteKeyOf(shift),
           day: shift.day,
           color: SiteColorPalette.at(shift.colorIndex),
+          label: shift.siteName,
         ),
     ]);
 
@@ -159,12 +162,11 @@ class _WorkerWeekRow extends StatelessWidget {
     final laneCount = segments.isEmpty
         ? 0
         : segments.map((e) => e.lane).reduce((a, b) => a > b ? a : b) + 1;
+    final barHeight = MonthCalendarBarMetrics.barHeight;
+    final barGap = MonthCalendarBarMetrics.barGap;
     final barsHeight = laneCount == 0
         ? AppSpacing.xs
-        : laneCount *
-                  (MonthCalendarMetrics.barHeight +
-                      MonthCalendarMetrics.barGap) +
-              AppSpacing.xxs;
+        : laneCount * (barHeight + barGap) + AppSpacing.xxs;
 
     // 날짜 숫자 **아래로** 막대가 붙습니다 — 업체 스케줄 달력과 같은 규칙
     // (막대가 숫자 위에 있으면 앞 주 일정으로 읽혀서, 2026-12-17 구름이 1차 검수).
@@ -223,16 +225,21 @@ class _WorkerWeekRow extends StatelessWidget {
                       width:
                           (segment.endCol - segment.startCol + 1) * cellWidth -
                           AppSpacing.hairline * 2,
-                      top:
-                          segment.lane *
-                          (MonthCalendarMetrics.barHeight +
-                              MonthCalendarMetrics.barGap),
-                      height: MonthCalendarMetrics.barHeight,
-                      child: Container(
-                        key: ValueKey<String>('worker-bar-lane${segment.lane}'),
-                        decoration: BoxDecoration(
+                      top: segment.lane * (barHeight + barGap),
+                      height: barHeight,
+                      child: KeyedSubtree(
+                        key: ValueKey<String>(
+                          'worker-bar-lane${segment.lane}',
+                        ),
+                        child: MonthBar(
+                          key: ValueKey<String>(
+                            'worker-bar-${segment.id}-${segment.startCol}',
+                          ),
                           color: segment.color,
-                          borderRadius: BorderRadius.zero,
+                          label: segment.label,
+                          onTap: () => onSelectDate(
+                            weekStart.add(Duration(days: segment.startCol)),
+                          ),
                         ),
                       ),
                     ),

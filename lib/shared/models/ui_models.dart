@@ -132,10 +132,12 @@ class NicknameBundleData {
   int get employerContractCount => paidCompletedCount + unpaidCount;
 
   /// 평소 표시 — 사실 숫자 한 줄
+  /// (2026-12-19 구름이 검수 9 — 평판 카드의 숫자 단위를 모두 `건`으로 맞춥니다:
+  ///  전에는 `입금 완료 86 · 미지불 0`만 단위가 빠져 있었습니다)
   String get headline => role == BundleRole.employer
       ? '총 체결 $employerContractCount건'
             ' · 총 구인 ${_poom(totalPoom)}품'
-            ' · 입금 완료 $paidCompletedCount · 미지불 $unpaidCount'
+            ' · 입금 완료 $paidCompletedCount건 · 미지불 $unpaidCount건'
       : '체결 $contractCount건 · 취소 $cancelCount건 · 재고용 $rehireCount건';
 
   /// 평소 표시를 **항목별로 나눈 목록** — 좁은 화면에서도 "…품 · 누적"처럼
@@ -145,8 +147,8 @@ class NicknameBundleData {
       ? [
           '총 체결 $employerContractCount건',
           '총 구인 ${_poom(totalPoom)}품',
-          '입금 완료 $paidCompletedCount',
-          '미지불 $unpaidCount',
+          '입금 완료 $paidCompletedCount건',
+          '미지불 $unpaidCount건',
         ]
       : [
           '체결 $contractCount건',

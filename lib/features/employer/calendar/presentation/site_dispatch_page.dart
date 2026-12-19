@@ -286,11 +286,15 @@ class _ProcessDispatchPanel extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        Text('필요 인원 · 일당', style: textTheme.titleSmall),
+        Text(
+          '이 공종 필요 인원 · 일당 · ${process.name}',
+          style: textTheme.titleSmall,
+        ),
         const SizedBox(height: AppSpacing.hairline),
         Text(
           '등급별 인원 옆에서 일당을 +/− 하거나 직접 고칠 수 있습니다. '
-          '저장한 일당은 그대로 구인공고에 실립니다.',
+          '저장한 일당은 그대로 구인공고에 실립니다. '
+          '(현장 카드의 인원은 전체 공종 합계, 여기는 ${process.name} 공종만)',
           style: textTheme.labelSmall!.copyWith(
             color: AppColors.textTertiary,
           ),
@@ -393,7 +397,7 @@ class _ProcessDispatchPanel extends ConsumerWidget {
         ],
 
         const SizedBox(height: AppSpacing.md),
-        Text('체결 리스트', style: textTheme.titleSmall),
+        Text('체결 리스트 · ${process.name}', style: textTheme.titleSmall),
         const SizedBox(height: AppSpacing.xxs),
         Text(
           '차수별로 나눠 보여 줍니다. 워커 줄을 누르면 그 자리에서 날짜별 품수를 고칠 수 있습니다. '
@@ -515,7 +519,7 @@ class _ProcessDispatchPanel extends ConsumerWidget {
             '${group.label} · '
             '${DateFormat('M/d').format(group.start)}~'
             '${DateFormat('M/d').format(group.end)} · $days일 · '
-            '${group.rows.length}명',
+            '체결 ${group.rows.length}명',
             key: ValueKey('contract-group-${group.label}'),
             style: Theme.of(context).textTheme.labelMedium!.copyWith(
               color: AppColors.gold,
@@ -705,7 +709,7 @@ class _RoundCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '체결 ${contracts.length}명',
+                  '이 공고 체결 ${contracts.length}명',
                   style: textTheme.labelSmall!.copyWith(
                     color: contracts.isEmpty
                         ? AppColors.textTertiary

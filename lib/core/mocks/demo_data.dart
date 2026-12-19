@@ -562,6 +562,9 @@ abstract final class Mocks {
       totalPoom: 512,
       statsMonth: '2026-12',
     ),
+    // 내 업체(emp-me · 봉담 인테리어)도 목업 업체 목록의 하나입니다 —
+    // 공고의 employer가 이 목록과 이어져야 하고, 내가 올린 공고는 이 닉네임을 씁니다.
+    myEmployerBundle,
   ];
 
   /// 내(업체 모드) 평판 — My 화면의 사실 숫자 카드
@@ -654,7 +657,7 @@ abstract final class Mocks {
         workEndDate: now.add(const Duration(days: 10)),
         description: '내부 붙박이장·몰딩 시공. 우마 준비 부탁드립니다. 점심 제공.',
         equipmentNeeded: const ['우마', '전동드릴'],
-        employer: employers[0],
+        employer: myEmployerBundle,
         // 급구 공고 기능은 삭제됐습니다(2026-12-18 팀장 검수 24) — 목업도 일반 공고입니다.
         isUrgent: false,
         viewCount: 186,
@@ -684,7 +687,7 @@ abstract final class Mocks {
         workEndDate: now.add(const Duration(days: 12)),
         description: '화장실·주방 타일 교체. 자재는 현장 반입 완료.',
         equipmentNeeded: const ['컷터', '수평기'],
-        employer: employers[1],
+        employer: myEmployerBundle,
         viewCount: 94,
         supportCount: 1,
         comments: const [
@@ -714,7 +717,7 @@ abstract final class Mocks {
         workEndDate: now.add(const Duration(days: 3)),
         description: '실크벽지 교체. 초공 가능, 팀장 동행.',
         equipmentNeeded: const ['도배칼', '솔'],
-        employer: employers[2],
+        employer: myEmployerBundle,
         viewCount: 41,
         supportCount: 2,
       ),
@@ -730,7 +733,7 @@ abstract final class Mocks {
         workEndDate: now.add(const Duration(days: 9)),
         description: '조명·콘센트 추가 배선. 자격증 사본 지참.',
         equipmentNeeded: const ['테스터', '절단기'],
-        employer: employers[0],
+        employer: myEmployerBundle,
         viewCount: 210,
         supportCount: 3,
         comments: const [
@@ -756,7 +759,7 @@ abstract final class Mocks {
         workEndDate: now.add(const Duration(days: 6)),
         description: '전면 창호 교체. 주차 가능.',
         equipmentNeeded: const ['실리콘건'],
-        employer: employers[2],
+        employer: myEmployerBundle,
         viewCount: 67,
         supportCount: 0,
       ),

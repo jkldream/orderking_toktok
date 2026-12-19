@@ -46,11 +46,19 @@ class MonthBarRun {
 
 /// 하루짜리 출역 표시 — 연속한 날은 [mergeDayRuns]에서 하나로 이어집니다.
 class MonthBarDay {
-  const MonthBarDay({required this.id, required this.day, required this.color});
+  const MonthBarDay({
+    required this.id,
+    required this.day,
+    required this.color,
+    this.label = '',
+  });
 
   final String id;
   final DateTime day;
   final Color color;
+
+  /// 이어진 막대 안에 찍을 이름 (개인=현장명, 팀=팀원 이름)
+  final String label;
 }
 
 /// 주 안에서 자리를 잡은 막대 조각
@@ -111,10 +119,17 @@ List<MonthBarRun> mergeDayRuns(List<MonthBarDay> days) {
   var runEnd = sorted.first.day;
   var runId = sorted.first.id;
   var runColor = sorted.first.color;
+  var runLabel = sorted.first.label;
 
   void flush() {
     runs.add(
-      MonthBarRun(id: runId, start: runStart, end: runEnd, color: runColor),
+      MonthBarRun(
+        id: runId,
+        start: runStart,
+        end: runEnd,
+        color: runColor,
+        label: runLabel,
+      ),
     );
   }
 
@@ -130,6 +145,7 @@ List<MonthBarRun> mergeDayRuns(List<MonthBarDay> days) {
     runStart = day;
     runEnd = day;
     runColor = item.color;
+    runLabel = item.label;
   }
   flush();
   return runs;

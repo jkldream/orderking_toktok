@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
+import 'package:order_king/features/common/contacts/presentation/widgets/contact_filter_widgets.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
 import 'package:order_king/shared/models/ui_models.dart';
@@ -76,8 +78,16 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
     final sites = ref.watch(employerSitesProvider).sites;
     final siteById = <String, EmployerSiteMock>{for (final s in sites) s.id: s};
 
-    // 업체가 올린 공고 — 운영자가 내린 공고는 뺍니다.
-    final myJobs = jobs.where((j) => !j.isHidden).toList();
+    // **내가 올린 공고**만 — 목업에서는 내 업체 닉네임 덩어리(`봉담 인테리어`)를 단 공고입니다.
+    // (전에는 운영자가 내리지 않은 전체 공고를 내 것처럼 보여 줘서, 게시판의 다른 회사
+    //  공고까지 여기 섮여 회사명이 어긋나 보였습니다 — 2026-12-19 확인 1건)
+    final myJobs = jobs
+        .where(
+          (j) =>
+              !j.isHidden &&
+              j.employer.profileId == Mocks.myEmployerBundle.profileId,
+        )
+        .toList();
     // 공고는 모집 중인 것이 먼저, 마감·지난 공고는 아래로.
     final openJobs = myJobs.where((j) => j.isRecruitActiveOn(today)).toList();
     final closedJobs = myJobs.where((j) => !j.isRecruitActiveOn(today)).toList()
@@ -104,6 +114,8 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
     );
 
     final counts = <EmployerJobStage, int>{
+      // 탭 숫자 = 그 탭에 보이는 **모집중 공고 카드** 수. 마감·지난 공고는
+      // 아래 별도 묶음(제목에 건수를 적어 둠)이라 숫자와 카드가 어긋나지 않습니다 (검수 6).
       EmployerJobStage.recruiting: openJobs.length,
       EmployerJobStage.hired: byStage[EmployerJobStage.hired]!.length,
       EmployerJobStage.paymentDue: byStage[EmployerJobStage.paymentDue]!.length,
@@ -153,8 +165,7 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
               selected: _stage,
               counts: counts,
               onSelect: (stage) => setState(() => _stage = stage),
-            ),
-            Expanded(
+            ),            Expanded(
               child: _stage == EmployerJobStage.recruiting
                   ? _recruitingList(
                       context,
@@ -235,9 +246,28 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
         AppSpacing.lg,
       ),
       children: [
-        for (final job in all) ...[
+        for (final job in openJobs) ...[
           _jobRow(context, job, applications, today, textTheme),
           const SizedBox(height: AppSpacing.sm),
+        ],
+        // 마감·지난 공고 — 모집중 탭 숫자(openJobs 수)에 넣지 않고, 별도 제목으로 구분합니다.
+        if (closedJobs.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: Text(
+              '마감·지난 공고 ${closedJobs.length}건',
+              key: const Key('employer-status-closed-header'),
+              style: textTheme.bodySmall!.copyWith(
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          for (final job in closedJobs) ...[
+            _jobRow(context, job, applications, today, textTheme),
+            const SizedBox(height: AppSpacing.sm),
+          ],
         ],
       ],
     );
@@ -516,7 +546,10 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
   }
 }
 
-/// 네 단계 탭 — 폰 폭(360dp)에서도 네 칸이 나란히 서도록 같은 너비로 나눕니다.
+/// 네 단계 탭 — 인맥의 파일 책갈피 탭(ContactBookmarkTabs) 패턴으로 통일 (2026-12-19).
+///
+/// 단계 이름은 따로 그리는 Text라 `입금대기` 같은 이름으로 그대로 찾을 수 있고,
+/// 숫자는 그 옆에 붙습니다. 키(`employer-stage-*`)는 그대로 유지합니다.
 class _StageTabs extends StatelessWidget {
   const _StageTabs({
     required this.selected,
@@ -528,80 +561,32 @@ class _StageTabs extends StatelessWidget {
   final Map<EmployerJobStage, int> counts;
   final ValueChanged<EmployerJobStage> onSelect;
 
+  static Color _colorOf(EmployerJobStage stage) => switch (stage) {
+    EmployerJobStage.recruiting => AppColors.gold,
+    EmployerJobStage.hired => AppColors.info,
+    EmployerJobStage.paymentDue => AppColors.warning,
+    EmployerJobStage.done => AppColors.success,
+  };
+
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
         AppSpacing.xs,
         AppSpacing.md,
-        AppSpacing.xs,
+        0,
       ),
-      padding: const EdgeInsets.all(AppSpacing.hairline),
-      decoration: BoxDecoration(
-        color: AppColors.navyElevated,
-        borderRadius: AppRadii.borderSm,
-      ),
-      child: Row(
-        children: [
+      child: ContactBookmarkTabs(
+        tabs: [
           for (final stage in EmployerJobStage.values)
-            Expanded(
-              child: Semantics(
-                selected: stage == selected,
-                button: true,
-                label: '${stage.label} ${counts[stage] ?? 0}건',
-                child: InkWell(
-                  borderRadius: AppRadii.borderXs,
-                  onTap: () => onSelect(stage),
-                  child: Container(
-                    key: ValueKey<String>('employer-stage-${stage.name}'),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: stage == selected
-                          ? AppColors.goldSoft
-                          : Colors.transparent,
-                      borderRadius: AppRadii.borderXs,
-                      border: stage == selected
-                          ? Border.all(
-                              color: AppColors.gold,
-                              width: AppSpacing.hairline,
-                            )
-                          : null,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            stage.label,
-                            maxLines: 1,
-                            softWrap: false,
-                            style: textTheme.labelSmall!.copyWith(
-                              color: stage == selected
-                                  ? AppColors.gold
-                                  : AppColors.textSecondary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          '${counts[stage] ?? 0}',
-                          style: textTheme.labelMedium!.copyWith(
-                            color: stage == selected
-                                ? AppColors.textPrimary
-                                : AppColors.textSecondary,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            ContactBookmarkTab(
+              key: ValueKey<String>('employer-stage-${stage.name}'),
+              label: stage.label,
+              count: '${counts[stage] ?? 0}',
+              selected: stage == selected,
+              color: _colorOf(stage),
+              onTap: () => onSelect(stage),
             ),
         ],
       ),

@@ -211,10 +211,13 @@ class MyPage extends ConsumerWidget {
           ),
         ),
         // 내 정보 카드 — 이름·전화번호가 보이고, 누르면 프로필/회사 정보로.
+        // 2026-12-19 구름이 검수 9 — 아래 '내 프로필/회사 정보' 행과 진입이 둘로
+        // 나뉘어 있던 것을 이 카드 하나로 정리했습니다(행은 삭제).
         Material(
           color: AppColors.navySurface,
           borderRadius: AppRadii.borderMd,
           child: InkWell(
+            key: const Key('my-profile-card'),
             borderRadius: AppRadii.borderMd,
             onTap: () => context.push(
               isWorker ? '/worker/profile' : '/employer/company',
@@ -362,14 +365,9 @@ class MyPage extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
 
-        _menuRow(
-          context,
-          icon: isWorker ? Icons.badge_outlined : Icons.storefront_outlined,
-          label: isWorker ? '내 프로필' : '회사 정보',
-          detail: isWorker ? '이름 · 공종 · 등급 · 지역' : '회사명 · 담당자',
-          onTap: () =>
-              context.push(isWorker ? '/worker/profile' : '/employer/company'),
-        ),
+        // `내 프로필`·`회사 정보` 행은 위 정보 카드와 같은 곳으로 들어가고,
+        // 바로 위 평판 카드(내 닉네임 덩어리)와도 겹쳐서 2026-12-19 정리했습니다 —
+        // 진입은 위 **프로필 카드 하나**만 둡니다.
         if (isWorker)
           _menuSwitchRow(
             context,

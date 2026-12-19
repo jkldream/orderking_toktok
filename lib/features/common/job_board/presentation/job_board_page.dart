@@ -163,16 +163,27 @@ class JobBoardPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(jobBoardFilterProvider);
     var jobs = ref.watch(filteredJobsProvider);
-    final archived = ref.watch(archivedJobsProvider);
+    // 마감·지난 공고도 **같은 필터 기준**으로 셉니다 (2026-12-19 구름이 검수 6).
+    final archived = ref.watch(archivedJobsFilteredProvider);
     final expandedId = ref.watch(expandedJobIdProvider);
     final mode = ref.watch(modeProvider);
     final applications = ref.watch(applicationsProvider);
+    final sortOrder = ref.watch(jobSortOrderProvider);
 
     final isWorker = mode == AppMode.worker;
     final canApply = !readOnly && isWorker;
     final isEmployer = !readOnly && !isWorker;
 
     final hasFilter = filter.hasAny;
+    // 정렬도 기본(최신순)이 아니면 초기화 대상입니다 — 버튼 이름으로 무엇이 풀리는지 알립니다.
+    final sortChanged = sortOrder != JobSortOrder.latest;
+    final resetLabel = sortChanged
+        ? (hasFilter ? '필터·정렬 초기화' : '정렬 초기화')
+        : (hasFilter ? '필터 초기화' : null);
+    void resetAll() {
+      ref.read(jobBoardFilterProvider.notifier).update(const JobBoardFilter());
+      ref.read(jobSortOrderProvider.notifier).select(JobSortOrder.latest);
+    }
 
     // 지원자 총 인원 — 목록에 보이는 공고들의 지원자 수 합 (검수 22)
     final totalApplicants = isEmployer
@@ -201,7 +212,7 @@ class JobBoardPage extends ConsumerWidget {
           ),
         if (!readOnly)
           _SortBar(
-            order: ref.watch(jobSortOrderProvider),
+            order: sortOrder,
             onChanged: (order) =>
                 ref.read(jobSortOrderProvider.notifier).select(order),
             // 정렬 줄 오른쪽 끝 — 업체만 `내 구인 현황` 버튼을 둡니다.
@@ -214,17 +225,8 @@ class JobBoardPage extends ConsumerWidget {
               '구인공고 ${jobs.length}건'
               '${isEmployer ? ' · 지원자 총 $totalApplicants명' : ''}'
               '${isEmployer && archived.isNotEmpty ? ' · 마감 ${archived.length}건' : ''}',
-          actionLabel:
-              !readOnly &&
-                  (filter.trade != null ||
-                      filter.region != null ||
-                      filter.skillLevels.isNotEmpty ||
-                      filter.teamOnly)
-              ? '필터 초기화'
-              : null,
-          onAction: () => ref
-              .read(jobBoardFilterProvider.notifier)
-              .update(const JobBoardFilter()),
+          actionLabel: !readOnly ? resetLabel : null,
+          onAction: resetAll,
         ),
         Expanded(
           child: jobs.isEmpty && !(isEmployer && archived.isNotEmpty)
@@ -489,11 +491,15 @@ class _SortBar extends StatelessWidget {
           for (final value in JobSortOrder.values)
             Padding(
               padding: const EdgeInsets.only(right: AppSpacing.xs),
-              child: ChoiceChip(
-                label: Text(value.label),
+              // Material ChoiceChip은 웹 첫 로드(한글 긴급 폰트가 늦게 올 때)에서
+              // 글자 폭을 잘못 캐싱해 라벨이 `최`·`시작`처럼 잘렸습니다
+              // (2026-12-19 구름이 검수 — 업체 구인 갔다 오면 그때는 정상).
+              // 글자를 직접 그리는 버튼으로 바꿔 첫 실행부터 끝까지 보이게 합니다.
+              child: _SortChip(
+                key: Key('job-sort-${value.name}'),
+                label: value.label,
                 selected: order == value,
-                visualDensity: VisualDensity.compact,
-                onSelected: (_) => onChanged(value),
+                onTap: () => onChanged(value),
               ),
             ),
           // 남은 폭을 전부 오른쪽 진입 버튼 자리에 주어, 360dp에서도 라벨이
@@ -503,6 +509,67 @@ class _SortBar extends StatelessWidget {
               child: Align(alignment: Alignment.centerRight, child: trailing!),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// 정렬 버튼(최신순·시작일순) — Material Chip을 쓰지 않고 직접 그립니다.
+///
+/// Chip은 글자 폭을 한 번 재서 저장해 두는데, 웹 첫 로드에서 한글 폴백 폰트가
+/// 늦게 내려오면 예전에 잰 좁은 폭으로 라벨을 잘라 버립니다. 일반 Text는 폰트가
+/// 올라오면 다시 재므로, 첫 실행부터 같은 모양으로 보입니다.
+class _SortChip extends StatelessWidget {
+  const _SortChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final fg = selected ? AppColors.textOnGold : AppColors.textPrimary;
+    return Material(
+      color: selected ? AppColors.gold : AppColors.chipBackground,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadii.borderPill,
+        side: BorderSide(
+          color: selected ? AppColors.gold : AppColors.divider,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xxs + AppSpacing.hairline,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected) ...[
+                Icon(Icons.check_rounded, size: AppSpacing.iconSm, color: fg),
+                const SizedBox(width: AppSpacing.xxs),
+              ],
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: textTheme.labelMedium!.copyWith(
+                  color: fg,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

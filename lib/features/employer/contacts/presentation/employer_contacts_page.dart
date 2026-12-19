@@ -142,6 +142,13 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
     final list = byKind
         .where((c) => _gradeFilter == null || c.grade == _gradeFilter)
         .toList();
+    // 상단 저장 인원 — 필터를 걸면 **지금 보이는 인원 / 전체 저장 인원**을 같이 적어
+    // 숫자가 그대로라 헷갈리지 않게 합니다 (2026-12-19 구름이 검수 7).
+    final hasAnyFilter =
+        _tradeFilter != null || _kindFilter != null || _gradeFilter != null;
+    final countLabel = hasAnyFilter
+        ? '표시 ${list.length}명 / 저장 ${all.length}명'
+        : '${all.length}명 저장';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -164,7 +171,11 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                 ),
               ),
               const Spacer(),
-              Text('${all.length}명 저장', style: textTheme.bodySmall),
+              Text(
+                countLabel,
+                key: const Key('contact-count-label'),
+                style: textTheme.bodySmall,
+              ),
             ],
           ),
         ),

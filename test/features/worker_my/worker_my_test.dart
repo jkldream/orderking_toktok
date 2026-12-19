@@ -188,7 +188,7 @@ void main() {
       await tester.tap(find.byTooltip('뒤로'));
       await tester.pumpAndSettle();
 
-      await tapAt(tester, find.text('내 프로필'));
+      await tapAt(tester, find.byKey(const Key('my-profile-card')));
       expect(find.text('기초안전교육 이수 · 보유 자격 목공 기능사'), findsOneWidget);
       expect(find.byKey(const Key('worker-profile-tier')), findsOneWidget);
       expect(find.byKey(const Key('worker-profile-safety-edit')), findsOneWidget);
@@ -196,7 +196,7 @@ void main() {
 
     testWidgets('프로필은 전화번호가 필수다 — 비우고 저장하면 안 된다', (tester) async {
       final container = await pumpWorkerMy(tester);
-      await tapAt(tester, find.text('내 프로필'));
+      await tapAt(tester, find.byKey(const Key('my-profile-card')));
 
       await tester.enterText(find.byKey(const Key('worker-profile-phone')), '');
       await tester.pumpAndSettle();

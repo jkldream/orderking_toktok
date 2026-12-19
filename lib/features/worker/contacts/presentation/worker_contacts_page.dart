@@ -201,8 +201,16 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
       if (!trades.contains(c.tradeCode)) trades.add(c.tradeCode);
     }
 
+    // 공종 필터를 먼저 적용 — 책가피 탭 건수도 지금 보이는 기준으로 셀니다 (업체 인맥과 통일).
+    final byTradeVisible = visibleAll
+        .where((c) => _tradeFilter == null || c.tradeCode == _tradeFilter)
+        .toList();
+    final byTradeHidden = hiddenAll
+        .where((c) => _tradeFilter == null || c.tradeCode == _tradeFilter)
+        .toList();
+
     // 기본 정렬 A→B→C (스펙 1.8), 같은 등급 안에서는 최근 함께 일한 순
-    final sorted = [...(_showHidden ? hiddenAll : visibleAll)]
+    final sorted = [...(_showHidden ? byTradeHidden : byTradeVisible)]
       ..sort((a, b) {
         final byGrade = a.grade.code.compareTo(b.grade.code);
         if (byGrade != 0) return byGrade;
@@ -215,9 +223,15 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
 
     final list = sorted.where((c) {
       if (_gradeFilter != null && c.grade != _gradeFilter) return false;
-      if (_tradeFilter != null && c.tradeCode != _tradeFilter) return false;
       return true;
     }).toList();
+
+    // 상단 저장 인원 — 필터를 걸면 **지금 보이는 인원 / 전체 저장 인원**을 같이 적어
+    // 숫자가 그대로라 헷갈리지 않게 합니다 (2026-12-19 구름이 검수 7).
+    final hasAnyFilter = _tradeFilter != null || _gradeFilter != null;
+    final countLabel = hasAnyFilter
+        ? '표시 ${list.length}명 / 저장 ${visibleAll.length}명'
+        : '${visibleAll.length}명 저장';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -241,7 +255,11 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
                 ),
               ),
               const Spacer(),
-              Text('${visibleAll.length}명 저장', style: textTheme.bodySmall),
+              Text(
+                countLabel,
+                key: const Key('worker-contact-count-label'),
+                style: textTheme.bodySmall,
+              ),
             ],
           ),
         ),
@@ -286,7 +304,7 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
           tabs: [
             ContactBookmarkTab(
               key: const Key('worker-contact-filter-all'),
-              label: '전체 ${visibleAll.length}',
+              label: '전체 ${byTradeVisible.length}',
               selected: _gradeFilter == null && !_showHidden,
               color: AppColors.gold,
               onTap: () => setState(() {
@@ -299,7 +317,7 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
                 key: Key('worker-contact-filter-${grade.code}'),
                 label:
                     '${grade.label} '
-                    '${visibleAll.where((c) => c.grade == grade).length}',
+                    '${byTradeVisible.where((c) => c.grade == grade).length}',
                 selected: _gradeFilter == grade && !_showHidden,
                 color: _gradeColor(grade),
                 onTap: () => setState(() {
@@ -309,7 +327,7 @@ class _WorkerContactsPageState extends ConsumerState<WorkerContactsPage> {
               ),
             ContactBookmarkTab(
               key: const Key('worker-contact-filter-hidden'),
-              label: '숨긴 ${hiddenAll.length}',
+              label: '숨긴 ${byTradeHidden.length}',
               selected: _showHidden,
               color: AppColors.textSecondary,
               onTap: () => setState(() {

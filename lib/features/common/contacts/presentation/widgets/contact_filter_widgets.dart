@@ -112,6 +112,7 @@ class ContactBookmarkTab {
   const ContactBookmarkTab({
     required this.key,
     required this.label,
+    this.count,
     required this.selected,
     required this.color,
     required this.onTap,
@@ -119,6 +120,11 @@ class ContactBookmarkTab {
 
   final Key key;
   final String label;
+
+  /// 라벨 옆에 따로 그리는 숫자 (예: 탭 건수). 라벨과 다른 Text라
+  /// 화면·테스트에서 `입금대기` 같은 단계 이름으로 그대로 찾을 수 있습니다.
+  final String? count;
+
   final bool selected;
   final Color color;
   final VoidCallback onTap;
@@ -186,15 +192,33 @@ class ContactBookmarkTabs extends StatelessWidget {
                                         ),
                                         child: FittedBox(
                                           fit: BoxFit.scaleDown,
-                                          child: Text(
-                                            tabs[i].label,
-                                            maxLines: 1,
-                                            softWrap: false,
-                                            style: textTheme.labelSmall!
-                                                .copyWith(
-                                                  color: tabs[i].color,
-                                                  fontWeight: FontWeight.w800,
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                tabs[i].label,
+                                                maxLines: 1,
+                                                softWrap: false,
+                                                style: textTheme.labelSmall!
+                                                    .copyWith(
+                                                      color: tabs[i].color,
+                                                      fontWeight: FontWeight.w800,
+                                                    ),
+                                              ),
+                                              if (tabs[i].count != null) ...[
+                                                const SizedBox(width: AppSpacing.n3),
+                                                Text(
+                                                  tabs[i].count!,
+                                                  maxLines: 1,
+                                                  softWrap: false,
+                                                  style: textTheme.labelSmall!
+                                                      .copyWith(
+                                                        color: tabs[i].color,
+                                                        fontWeight: FontWeight.w800,
+                                                      ),
                                                 ),
+                                              ],
+                                            ],
                                           ),
                                         ),
                                       ),
@@ -216,14 +240,31 @@ class ContactBookmarkTabs extends StatelessWidget {
                                 ),
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    tabs[i].label,
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    style: textTheme.labelSmall!.copyWith(
-                                      color: AppColors.textSecondary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        tabs[i].label,
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        style: textTheme.labelSmall!.copyWith(
+                                          color: AppColors.textSecondary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      if (tabs[i].count != null) ...[
+                                        const SizedBox(width: AppSpacing.n3),
+                                        Text(
+                                          tabs[i].count!,
+                                          maxLines: 1,
+                                          softWrap: false,
+                                          style: textTheme.labelSmall!.copyWith(
+                                            color: AppColors.textSecondary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
                               ),

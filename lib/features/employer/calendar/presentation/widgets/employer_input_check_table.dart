@@ -133,7 +133,11 @@ class EmployerInputCheckTable extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: AppSpacing.sm),
-          _TodayCard(table: table, textTheme: textTheme),
+          _TodayCard(
+            table: table,
+            textTheme: textTheme,
+            processName: process.name,
+          ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             table.tomorrowSummary,
@@ -272,10 +276,11 @@ class EmployerInputCheckTable extends ConsumerWidget {
     );
   }
 
-  /// 오늘 투입 — 크게. 등급별 인원을 한눈에.
+  /// 오늘 투입 — 크게. 등급별 인원을 한눈에. **이 공종 하나의** 숫자입니다.
   Widget _TodayCard({
     required InputCheckTableData table,
     required TextTheme textTheme,
+    required String processName,
   }) {
     final today = table.today;
     return Container(
@@ -291,8 +296,8 @@ class EmployerInputCheckTable extends ConsumerWidget {
         children: [
           Text(
             today == null
-                ? '오늘 투입 없음 (공사 기간 밖)'
-                : '오늘 투입 · ${today.monthDayLabel}',
+                ? '오늘 투입 없음 (공사 기간 밖) · $processName'
+                : '오늘 투입 · ${today.monthDayLabel} · $processName 공종',
             style: textTheme.labelMedium!.copyWith(
               color: AppColors.gold,
               fontWeight: FontWeight.w700,
