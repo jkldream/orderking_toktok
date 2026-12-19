@@ -434,22 +434,21 @@ void main() {
 
   // ── [2] 구인 ──────────────────────────────────────────────────────
   group('[2] 구인', () {
-    test('18·19·20 닉네임 상세는 총 체결 → 총 구인 품수 → 입금 완료 → 미지불', () {
+    test('닉네임 상세는 누적 구인 수 → 입금 완료 → 미지불 (품수 표기 없음)', () {
       const bundle = NicknameBundleData(
         profileId: 'e1',
         nickname: '한빛소장',
         paidCompletedCount: 12,
         unpaidCount: 1,
-        monthRecruitPoom: 14.5,
-        totalPoom: 70,
+        totalRecruitCount: 70,
       );
       expect(bundle.factRows.map((r) => r.label).toList(), [
-        '총 체결 건수',
-        '총 구인 품수',
+        '누적 구인 수',
         '입금 완료',
         '미지불',
       ]);
-      expect(bundle.factRows.any((r) => r.label.contains('월')), isFalse);
+      expect(bundle.factRows.any((r) => r.label.contains('품수')), isFalse);
+      expect(bundle.headline.contains('품'), isFalse);
       expect(bundle.headline.contains('미확인'), isFalse);
     });
 

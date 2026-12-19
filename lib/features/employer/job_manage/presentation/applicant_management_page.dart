@@ -18,7 +18,6 @@ import 'package:order_king/shared/widgets/ok_chip.dart';
 import 'package:order_king/shared/widgets/ok_empty_state.dart';
 import 'package:order_king/features/employer/job_manage/presentation/widgets/team_contract_exposure_card.dart';
 
-
 /// 업체 — **지원자 관리** (스펙 2.2·1.2·1.8).
 ///
 /// - 맨 위 **인맥 제안 구역** — A/B 등급 표시와 함께. 아직 응답 없는 순번은
@@ -62,10 +61,48 @@ class _ApplicantManagementPageState
   Future<void> _dial(String phone, {String? name}) =>
       TelLauncher.call(context, phone, name: name);
 
-  void _hire(JobApplication application) {
+  Future<void> _hire(JobApplication application) async {
+    final notifier = ref.read(applicationsProvider.notifier);
+    final job = _jobOf();
+    var allowGradeMismatch = false;
+    if (job != null &&
+        notifier.isHireGradeMismatch(job, application.techTier)) {
+      // 2026-12-19 조민2 검수 8 (팀장 확정) — 공고 희망 등급과 다른 등급 지원자는
+      // 바로 확정하지 않고 확인 경고를 띄운 뒤, 확인하면 채용합니다.
+      final desired = job.effectiveGradeRequirements
+          .where((g) => g.headcount > 0)
+          .map((g) => g.skillLevel.label)
+          .toSet()
+          .join('·');
+      final desiredLabel = desired.isEmpty ? job.skillLevel.label : desired;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('등급이 다른 지원자입니다'),
+          content: Text(
+            '희망 등급($desiredLabel)과 다른 등급(${application.techTier}) '
+            '지원자입니다. 그래도 채용할까요?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('취소'),
+            ),
+            TextButton(
+              key: const Key('grade-mismatch-hire-confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('채용'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      allowGradeMismatch = true;
+    }
     final outcome = ref
         .read(applicationsProvider.notifier)
-        .hire(application.id);
+        .hire(application.id, allowGradeMismatch: allowGradeMismatch);
+    if (!mounted) return;
     final message = switch (outcome) {
       HireOutcome.hired => '채용했습니다 · 스케줄에 이 워커를 배치했습니다',
       HireOutcome.full => '정원이 이미 찼습니다',
@@ -349,7 +386,8 @@ class _ApplicantManagementPageState
                               spacing: AppSpacing.xxs,
                               runSpacing: AppSpacing.xxs,
                               children: [
-                                for (final req in job.effectiveGradeRequirements)
+                                for (final req
+                                    in job.effectiveGradeRequirements)
                                   if (req.headcount > 0)
                                     OkChip(
                                       label:
@@ -515,7 +553,10 @@ class _ApplicantManagementPageState
                                     onToggleSelect: null,
                                     onCall: application.phone.isEmpty
                                         ? null
-                                        : () => _dial(application.phone, name: application.workerName),
+                                        : () => _dial(
+                                            application.phone,
+                                            name: application.workerName,
+                                          ),
                                     onOffer: null,
                                     // 인맥 제안은 기술자 수락(=확정) 전에는 채용 불가
                                     onHire:
@@ -576,7 +617,10 @@ class _ApplicantManagementPageState
                                       : null,
                                   onCall: application.phone.isEmpty
                                       ? null
-                                      : () => _dial(application.phone, name: application.workerName),
+                                      : () => _dial(
+                                          application.phone,
+                                          name: application.workerName,
+                                        ),
                                   onOffer:
                                       application.status ==
                                               ApplicationStatus.applied &&
@@ -800,10 +844,7 @@ class _ApplicantCard extends ConsumerWidget {
                           style: textTheme.titleSmall,
                         ),
                         if (gradeCode != null)
-                          OkChip(
-                            label: '$gradeLabel',
-                            color: gradeColor,
-                          ),
+                          OkChip(label: '$gradeLabel', color: gradeColor),
                         if (application.fromNetwork)
                           OkChip(
                             label: '인맥 ${application.offerOrder ?? 1}순번',
@@ -957,8 +998,7 @@ class _ApplicantCard extends ConsumerWidget {
                 height: AppSpacing.xxl - AppSpacing.xs,
                 child: OutlinedButton.icon(
                   key: Key('application-contract-doc-${application.id}'),
-                  onPressed: () =>
-                      context.push('/contract/${docContract!.id}'),
+                  onPressed: () => context.push('/contract/${docContract!.id}'),
                   icon: const Icon(Icons.description_outlined, size: 16),
                   label: const Text('계약 문서 보기'),
                 ),
@@ -1163,12 +1203,13 @@ class _NetworkProposalSheetState extends ConsumerState<_NetworkProposalSheet> {
       .seatsLeftForGrade(widget.job, grade);
 
   List<DirectoryContactMock> get _contacts {
-    final list = ref
-        .watch(employerDirectoryProvider)
-        .contacts
-        .where((c) => c.techTier == _grade)
-        .toList()
-      ..sort((a, b) => a.grade.code.compareTo(b.grade.code));
+    final list =
+        ref
+            .watch(employerDirectoryProvider)
+            .contacts
+            .where((c) => c.techTier == _grade)
+            .toList()
+          ..sort((a, b) => a.grade.code.compareTo(b.grade.code));
     return list;
   }
 

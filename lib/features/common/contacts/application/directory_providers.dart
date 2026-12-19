@@ -76,6 +76,73 @@ class EmployerDirectoryState {
 /// - 제외 C로 두어도 차단하지 않습니다. 그 기술자가 다시 지원하면 지원자
 ///   목록에 빨간 경고 마커가 붙습니다 (스펙 1.8·2.3).
 /// - 이 장부는 나만 보는 비공개 기록입니다 (상대에게 노출되지 않음).
+/// 초기 목업 인맥의 기본 활동 이력 (2026-12-19 조민2 검수 3).
+///
+/// 카드에는 `체결 9건 · 취소 0건 · 재고용 7건` 같은 실적이 있는데 상세 시트의
+/// '활동 이력'이 "아직 기록이 없습니다"로 비어 보이지 않도록, 연락처마다
+/// 인맥 등록·일 제안·(최우선은) 분류 변경 기록을 기본으로 붙입니다.
+List<DirectoryEvent> defaultDirectoryEvents(
+  List<DirectoryContactMock> contacts, {
+  DateTime? now,
+}) {
+  final t = now ?? DateTime.now();
+  DateTime at(DateTime? lastWorked, int daysBefore, int hour) {
+    final base = lastWorked ?? DateTime(t.year, t.month, t.day);
+    return DateTime(base.year, base.month, base.day - daysBefore, hour);
+  }
+
+  final events = <DirectoryEvent>[];
+  for (final c in contacts) {
+    if (c.isTeam) {
+      final mix = c.teamMixLabel.isEmpty ? '' : ' (${c.teamMixLabel})';
+      events.add(
+        DirectoryEvent(
+          id: 'dir-evt-seed-${c.workerId}-proposal',
+          workerId: c.workerId,
+          type: DirectoryEventType.proposalSent,
+          summary: '일 제안 · ${c.tradeCode} 팀$mix',
+          at: at(c.lastWorked, 1, 9),
+        ),
+      );
+    } else {
+      events.add(
+        DirectoryEvent(
+          id: 'dir-evt-seed-${c.workerId}-proposal',
+          workerId: c.workerId,
+          type: DirectoryEventType.proposalSent,
+          summary: '일 제안 · ${c.tradeCode} ${c.techTier}',
+          at: at(c.lastWorked, 1, 9),
+        ),
+      );
+    }
+    if (c.grade == DirectoryGrade.ace) {
+      events.add(
+        DirectoryEvent(
+          id: 'dir-evt-seed-${c.workerId}-grade',
+          workerId: c.workerId,
+          type: DirectoryEventType.gradeChanged,
+          summary:
+              '분류 변경 · ${DirectoryGrade.reserve.label} → '
+              '${DirectoryGrade.ace.label}',
+          fromGrade: DirectoryGrade.reserve,
+          toGrade: DirectoryGrade.ace,
+          at: at(c.lastWorked, 8, 10),
+        ),
+      );
+    }
+    events.add(
+      DirectoryEvent(
+        id: 'dir-evt-seed-${c.workerId}-registered',
+        workerId: c.workerId,
+        type: DirectoryEventType.registered,
+        summary: '인맥 등록 · ${c.tradeCode} ${c.techTier}',
+        at: at(c.lastWorked, 30, 18),
+      ),
+    );
+  }
+  return events;
+}
+
 class EmployerDirectoryNotifier extends StateNotifier<EmployerDirectoryState> {
   EmployerDirectoryNotifier({
     List<DirectoryContactMock>? initialContacts,
@@ -87,7 +154,13 @@ class EmployerDirectoryNotifier extends StateNotifier<EmployerDirectoryState> {
            contacts: List<DirectoryContactMock>.from(
              initialContacts ?? Mocks.directory,
            ),
-           events: List<DirectoryEvent>.from(initialEvents ?? const []),
+           events: List<DirectoryEvent>.from(
+             initialEvents ??
+                 defaultDirectoryEvents(
+                   initialContacts ?? Mocks.directory,
+                   now: (clock ?? DateTime.now)(),
+                 ),
+           ),
          ),
        );
 

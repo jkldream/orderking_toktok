@@ -15,7 +15,8 @@ enum BundleRole {
 /// 닉네임 덩어리 (랭킹/공고/인맥 공통) — **객관적 사실 숫자만** 표시합니다.
 ///
 /// 스펙 1.9(확정, v1 필수): 별점·평점·칭호는 없다.
-/// - 업체: 총 체결 건수 · 총 구인 품수 · 입금 완료 · 미지불 (2026-12-18 팀장 검수 18·20)
+/// - 업체: 누적 구인 수(명) · 입금 완료(건) · 미지불(건) — 품수 표기는 쓰지 않습니다
+///   (스펙 v1.12.1 1.9·2.2: 누적 구인 수 → 입금 완료 → 미지불)
 /// - 기술자: 체결 건수 · 취소 건수 · 재고용 건수
 /// (스키마 후보: `user_stats_snapshot`)
 class NicknameBundleData {
@@ -25,8 +26,7 @@ class NicknameBundleData {
     this.role = BundleRole.employer,
     this.paidCompletedCount = 0,
     this.unpaidCount = 0,
-    this.monthRecruitPoom = 0,
-    this.totalPoom = 0,
+    this.totalRecruitCount = 0,
     this.contractCount = 0,
     this.cancelCount = 0,
     this.rehireCount = 0,
@@ -52,11 +52,9 @@ class NicknameBundleData {
   /// 업체 — **미지불** 건수 (약속한 지급 기한 경과 다음 날부터 카운트, 스펙 1.4)
   final int unpaidCount;
 
-  /// 업체 — 월 구인 품수 (화면 표시에는 쓰지 않음 — 총 구인 품수로 바뀌었습니다)
-  final double monthRecruitPoom;
-
-  /// 업체 — 누적 품수
-  final double totalPoom;
+  /// 업체 — **누적 구인 수**(명) = 계약 당시 구한 사람 수 합계
+  /// (공사 기간·품수는 곱하지 않습니다 — 스펙 1.9, DB `total_recruit_count`)
+  final int totalRecruitCount;
 
   /// 기술자 — 체결 건수
   final int contractCount;
@@ -90,8 +88,7 @@ class NicknameBundleData {
         role: role,
         paidCompletedCount: paidCompletedCount,
         unpaidCount: unpaidCount,
-        monthRecruitPoom: monthRecruitPoom,
-        totalPoom: totalPoom,
+        totalRecruitCount: totalRecruitCount,
         contractCount: contractCount,
         cancelCount: cancelCount,
         rehireCount: rehireCount,
@@ -110,8 +107,7 @@ class NicknameBundleData {
         role: role,
         paidCompletedCount: paidCompletedCount,
         unpaidCount: unpaidCount,
-        monthRecruitPoom: monthRecruitPoom,
-        totalPoom: totalPoom,
+        totalRecruitCount: totalRecruitCount,
         contractCount: contractCount,
         cancelCount: cancelCount,
         rehireCount: rehireCount,
@@ -122,47 +118,32 @@ class NicknameBundleData {
         historyStamps: stamps,
       );
 
-  static String _poom(double value) => value == value.roundToDouble()
-      ? value.toStringAsFixed(0)
-      : value.toStringAsFixed(1);
-
-  /// 업체 — **총 체결 건수** = 정산 대상 계약 수(입금 완료 + 미지불).
-  /// (2026-12-18 팀장 직접 검수 18·20: 월 구인 품수를 빼고 총 구인 품수로,
-  ///  순서는 총 체결 건수 → 총 구인 품수 → 입금 완료 → 미지불)
+  /// 업체 — **총 누적 체결 건수** = 정산 대상 계약 수(입금 완료 + 미지불).
   int get employerContractCount => paidCompletedCount + unpaidCount;
 
-  /// 평소 표시 — 사실 숫자 한 줄
-  /// (2026-12-19 구름이 검수 9 — 평판 카드의 숫자 단위를 모두 `건`으로 맞춥니다:
-  ///  전에는 `입금 완료 86 · 미지불 0`만 단위가 빠져 있었습니다)
+  /// 평소 표시 — 사실 숫자 한 줄 (스펙 v1.12.1 1.9·2.2 — 품수 표기 없음)
   String get headline => role == BundleRole.employer
-      ? '총 체결 $employerContractCount건'
-            ' · 총 구인 ${_poom(totalPoom)}품'
+      ? '누적 구인 $totalRecruitCount명'
             ' · 입금 완료 $paidCompletedCount건 · 미지불 $unpaidCount건'
       : '체결 $contractCount건 · 취소 $cancelCount건 · 재고용 $rehireCount건';
 
-  /// 평소 표시를 **항목별로 나눈 목록** — 좁은 화면에서도 "…품 · 누적"처럼
-  /// 숫자 묶음 중간이 잘려 줄이 바뀌지 않게 합니다 (2026-12-17 구름이 1차 검수).
+  /// 평소 표시를 **항목별로 나눈 목록** — 좁은 화면에서도 숫자 묶음 중간이
+  /// 잘려 줄이 바뀌지 않게 합니다 (2026-12-17 구름이 1차 검수).
   /// 화면은 항목 사이에서만 줄을 바꿉니다.
   List<String> get headlineFacts => role == BundleRole.employer
       ? [
-          '총 체결 $employerContractCount건',
-          '총 구인 ${_poom(totalPoom)}품',
+          '누적 구인 $totalRecruitCount명',
           '입금 완료 $paidCompletedCount건',
           '미지불 $unpaidCount건',
         ]
-      : [
-          '체결 $contractCount건',
-          '취소 $cancelCount건',
-          '재고용 $rehireCount건',
-        ];
+      : ['체결 $contractCount건', '취소 $cancelCount건', '재고용 $rehireCount건'];
 
   /// 터치/호버 시 상세 팝오버에 보여 줄 항목
-  /// 순서(2026-12-18 팀장 직접 검수 20):
-  /// 총 체결 건수 → 총 구인 품수 → 입금 완료 → 미지불
-  List<({String label, String value})> get factRows => role == BundleRole.employer
+  /// (스펙 v1.12.1 1.9 — 누적 구인 수 → 입금 완료 → 미지불, 품수 제외)
+  List<({String label, String value})> get factRows =>
+      role == BundleRole.employer
       ? [
-          (label: '총 체결 건수', value: '$employerContractCount건'),
-          (label: '총 구인 품수', value: '${_poom(totalPoom)}품'),
+          (label: '누적 구인 수', value: '$totalRecruitCount명'),
           (label: '입금 완료', value: '$paidCompletedCount건'),
           (label: '미지불', value: '$unpaidCount건'),
         ]
@@ -655,15 +636,11 @@ class JobBoardFilter {
   SkillLevel? get skillLevel => skillLevels.isEmpty ? null : skillLevels.first;
 
   bool get hasAny =>
-      trade != null ||
-      region != null ||
-      skillLevels.isNotEmpty ||
-      teamOnly;
+      trade != null || region != null || skillLevels.isNotEmpty || teamOnly;
 
   /// 등급 하나만 지정 (옛 호출 호환).
-  JobBoardFilter withSkillLevel(SkillLevel? level) => copyWith(
-    skillLevels: level == null ? const <SkillLevel>{} : {level},
-  );
+  JobBoardFilter withSkillLevel(SkillLevel? level) =>
+      copyWith(skillLevels: level == null ? const <SkillLevel>{} : {level});
 
   /// 등급 하나를 켜고/끄기 — 체크박스 동작.
   JobBoardFilter toggleSkillLevel(SkillLevel level) {

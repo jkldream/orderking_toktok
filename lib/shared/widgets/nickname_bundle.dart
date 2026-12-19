@@ -7,7 +7,7 @@ import 'package:order_king/shared/models/ui_models.dart';
 /// 닉네임 덩어리 — 닉네임 + **객관적 사실 숫자** (스펙 1.9, v1 필수).
 ///
 /// 별점·평점·칭호는 없습니다.
-/// - 업체: 총 체결 건수 · 총 구인 품수 · 입금 완료 · 미지불
+/// - 업체: 누적 구인 수(명) · 입금 완료 · 미지불 (스펙 v1.12.1 — 품수 표기 없음)
 /// - 기술자: 체결 · 취소 · 재고용
 /// 평소에는 사실 숫자를 한 줄로 간략히 보여 주고, 터치하면 상세 팝오버
 /// (바텀시트)로 항목별 숫자와 한 달 달력(일정 있는 날/빈 날만)을 보여 줍니다.
@@ -72,15 +72,12 @@ class NicknameBundle extends StatelessWidget {
                     // "…품 · 누적"처럼 숫자 묶음 중간이 잘리지 않습니다.
                     // (2026-12-17 구름이 1차 검수: "품·누적"만 다음 줄로 떨어짐)
                     Wrap(
-                      key: ValueKey<String>(
-                        'nickname-facts-${data.profileId}',
-                      ),
+                      key: ValueKey<String>('nickname-facts-${data.profileId}'),
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: AppSpacing.xxs,
                       runSpacing: 0,
                       children: [
-                        for (final (i, fact)
-                            in data.headlineFacts.indexed) ...[
+                        for (final (i, fact) in data.headlineFacts.indexed) ...[
                           if (i > 0)
                             Text(
                               '·',

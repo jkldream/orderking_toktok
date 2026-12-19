@@ -75,7 +75,9 @@ void main() {
 
       // 업체가 채용 → 계약 → 그 계약의 날짜가 출역이 됩니다.
       expect(
-        container.read(applicationsProvider.notifier).hire('app-3'),
+        container
+            .read(applicationsProvider.notifier)
+            .hire('app-3', allowGradeMismatch: true),
         HireOutcome.hired,
       );
 

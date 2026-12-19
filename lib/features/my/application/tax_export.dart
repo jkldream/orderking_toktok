@@ -160,6 +160,14 @@ String buildTaxLedgerCsv(List<TaxLedgerRow> rows) {
   return buffer.toString();
 }
 
+/// **화면 미리보기용** CSV — 내용은 [buildTaxLedgerCsv]와 같고 줄바꿈만 LF로 맞춥니다.
+///
+/// 실제 CSV는 엑셀에서 줄이 제대로 나뉘도록 CRLF(`\r\n`)를 쓰지만, Flutter의
+/// SelectableText는 `\r`을 줄바꿈으로 읽지 않고 글자로 그려 줄 끝에 `☒`가
+/// 붙습니다 (2026-12-19 조민2 검수 4). 복사·저장용은 CRLF 그대로 둡니다.
+String buildTaxLedgerCsvPreview(List<TaxLedgerRow> rows) =>
+    buildTaxLedgerCsv(rows).replaceAll('\r\n', '\n');
+
 /// 탈퇴 보류 판정 (스펙 1.14) — 진행 중이거나 미확인 정산이 남은 계약.
 /// 해당 건이 모두 종료·확인된 뒤에만 탈퇴할 수 있습니다.
 class WithdrawalBlocker {

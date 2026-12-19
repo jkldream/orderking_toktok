@@ -139,7 +139,11 @@ void main() {
       final job = jobOf(container, 'job-3');
       final notifier = container.read(applicationsProvider.notifier);
 
-      expect(notifier.hire('app-3'), HireOutcome.hired);
+      // job-3은 초공 희망인데 app-3 이현우는 준공 — 확인 후 채용(allowGradeMismatch).
+      expect(
+        notifier.hire('app-3', allowGradeMismatch: true),
+        HireOutcome.hired,
+      );
 
       // 지원은 확정 — 기술자 쪽 지원 현황도 같은 행을 봅니다.
       expect(notifier.byId('app-3')!.status, ApplicationStatus.hired);
@@ -185,7 +189,10 @@ void main() {
       final notifier = container.read(applicationsProvider.notifier);
       // job-3 은 1명 모집에 제안 하나(app-2 오세영)·지원 하나(app-3 이현우)
       expect(notifier.byId('app-2')!.status, ApplicationStatus.offered);
-      expect(notifier.hire('app-3'), HireOutcome.hired);
+      expect(
+        notifier.hire('app-3', allowGradeMismatch: true),
+        HireOutcome.hired,
+      );
 
       // 남의 제안을 함부로 내리지 않습니다 — 자리만 0이 됩니다.
       // (늦게 누른 사람에게는 그때 '이미 체결된 건입니다'로 답합니다)
@@ -360,8 +367,11 @@ void main() {
       expect(find.textContaining('함께 일한'), findsNWidgets(2));
       expect(find.textContaining('지원 '), findsWidgets);
 
-      // 채용 → 확정 · 정원(1명)이 차서 남은 제안은 그대로 두고 버튼만 닫힌다.
+      // 채용 → (희망 등급 초공과 다른 준공 지원자라) 확인 다이얼로그 → 확인
       await tester.tap(find.text('채용').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('그래도 채용할까요?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('grade-mismatch-hire-confirm')));
       await tester.pumpAndSettle();
       expect(find.text('채용 확정 · 스케줄의 이 현장에 배치했습니다'), findsOneWidget);
       expect(find.text('제안 보냄'), findsOneWidget);

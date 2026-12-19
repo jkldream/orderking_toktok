@@ -79,10 +79,9 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
       _dirtyBeforeHydrate = true;
       return;
     }
-    OkLocalStore.write(
-      OkLocalStore.applicationsKey,
-      [for (final a in state) OkLocalCodec.applicationToJson(a)],
-    );
+    OkLocalStore.write(OkLocalStore.applicationsKey, [
+      for (final a in state) OkLocalCodec.applicationToJson(a),
+    ]);
   }
 
   /// 제안 시각·테스트용 시계. 만료 계산에는 쓰지 않습니다.
@@ -151,6 +150,19 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     const known = {'초공', '준공', '기공'};
     if (!known.contains(gradeLabel)) return false;
     return !isGradeRecruited(job, gradeLabel);
+  }
+
+  /// **채용할 때** 공고의 희망 등급과 다른 지원자인가 — 확인 경고 팝업을 띄우는 판정.
+  /// 등급표가 없는 단일 등급 공고(공고의 대표 등급)도 희망 등급으로 봅니다.
+  /// (2026-12-19 조민2 검수 8 — 희망 등급(기공)과 다른 등급(준공) 지원자)
+  bool isHireGradeMismatch(JobPostingMock job, String gradeLabel) {
+    const known = {'초공', '준공', '기공'};
+    if (!known.contains(gradeLabel)) return false;
+    final grades = job.effectiveGradeRequirements
+        .where((g) => g.headcount > 0)
+        .toList();
+    if (grades.isEmpty) return false;
+    return !grades.any((g) => g.skillLevel.label == gradeLabel);
   }
 
   /// 등급별 잔여 정원. 모집하지 않는 등급이면 **0자리**를 돌려줍니다.
@@ -530,7 +542,7 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
   /// 정원이 차면 남은 '지원·제안 보냄'은 그대로 두고 버튼만 닫습니다
   /// ('모집이 끝났습니다') — 남의 제안을 함부로 내리지 않고, 늦게 누른 사람에게
   /// 그 순간 '이미 체결된 건입니다'로 답합니다.
-  HireOutcome hire(String applicationId) {
+  HireOutcome hire(String applicationId, {bool allowGradeMismatch = false}) {
     final application = byId(applicationId);
     if (application == null || !application.status.isOpen) {
       return HireOutcome.notHireable;
@@ -544,11 +556,14 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
     final job = _jobOf(application.jobId);
     if (job == null) return HireOutcome.jobMissing;
     if (hiredCountForJob(job.id) >= job.headcount) return HireOutcome.full;
-    // 모집하지 않는 등급은 채용하지 않습니다 (검수: 등급 불일치 채용 허용).
-    if (isGradeMismatch(job, application.techTier)) {
+    // 모집하지 않는 등급의 지원자 — 화면이 확인 경고를 띄운 뒤
+    // allowGradeMismatch로 다시 부릅니다 (2026-12-19 조민2 검수 8 팀장 확정).
+    final mismatch = isHireGradeMismatch(job, application.techTier);
+    if (mismatch && !allowGradeMismatch) {
       return HireOutcome.gradeNotRecruited;
     }
-    if (isGradeRecruited(job, application.techTier) &&
+    if (!mismatch &&
+        isGradeRecruited(job, application.techTier) &&
         seatsLeftForGrade(job, application.techTier) <= 0) {
       return HireOutcome.gradeFull;
     }
@@ -638,8 +653,12 @@ class ApplicationsNotifier extends StateNotifier<List<JobApplication>> {
       for (final g in grades)
         if (g.headcount > 0) g.skillLevel.label: g.headcount,
     };
-    final gradeMix = application.confirmedGradeMix ??
-        (desiredMix.isEmpty
+    // 희망 등급과 다른 등급을 확인 후 채용한 경우에는 계약 등급 구성을
+    // 실제 채용한 사람의 등급으로 적습니다 (희망 구성이 계약서에 남지 않게).
+    final mismatchHire = isHireGradeMismatch(job, application.techTier);
+    final gradeMix =
+        application.confirmedGradeMix ??
+        (desiredMix.isEmpty || mismatchHire
             ? <String, int>{application.techTier: 1}
             : desiredMix);
     final isTeamContract = job.recruitAsTeam;
@@ -781,7 +800,22 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
         for (final row in raw)
           if (OkLocalCodec.contractFromJson(row) case final ContractMock c) c,
       ];
-      if (restored.isNotEmpty) state = restored;
+      if (restored.isNotEmpty) {
+        // 기기에 남은 목업 배치 계약의 업체명을 새 목업과 맞춥니다 (2026-12-19 검수 2).
+        // site-2 배치 계약에 현장명(분당 정자 오피스)이 업체명으로 저장돼 있던 것을
+        // 내 회사명(봉담 인테리어)으로 이관합니다. 사용자가 만든 계약은 그대로입니다.
+        final freshById = {for (final c in Mocks.employerPlacements) c.id: c};
+        state = [
+          for (final c in restored)
+            if (freshById[c.id] case final fresh?)
+              c.copyWith(
+                employerName: fresh.employerName,
+                employerPhone: fresh.employerPhone,
+              )
+            else
+              c,
+        ];
+      }
     }
     _hydrated = true;
     if (_dirtyBeforeHydrate) {
@@ -796,10 +830,9 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
       _dirtyBeforeHydrate = true;
       return;
     }
-    OkLocalStore.write(
-      OkLocalStore.contractsKey,
-      [for (final c in state) OkLocalCodec.contractToJson(c)],
-    );
+    OkLocalStore.write(OkLocalStore.contractsKey, [
+      for (final c in state) OkLocalCodec.contractToJson(c),
+    ]);
   }
 
   List<ContractMock> forSite(String siteId) =>
@@ -840,9 +873,7 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
     // 정산 대상(0품 제외)이 하나도 없으면 표시하지 않습니다.
     if (contract.payableDays.isEmpty) return PaymentMarkOutcome.noPayableDays;
 
-    update(
-      contract.copyWith(paymentSentMethod: method, paymentSentAt: now),
-    );
+    update(contract.copyWith(paymentSentMethod: method, paymentSentAt: now));
     return PaymentMarkOutcome.sent;
   }
 
@@ -873,10 +904,11 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
   List<ContractMock> familyOf(String contractId) {
     final root = rootOf(contractId);
     if (root == null) return const <ContractMock>[];
-    final rows = state
-        .where((c) => c.id == root.id || c.parentContractId == root.id)
-        .toList()
-      ..sort((a, b) => a.contractRound.compareTo(b.contractRound));
+    final rows =
+        state
+            .where((c) => c.id == root.id || c.parentContractId == root.id)
+            .toList()
+          ..sort((a, b) => a.contractRound.compareTo(b.contractRound));
     return List<ContractMock>.unmodifiable(rows);
   }
 
@@ -1033,8 +1065,7 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
           .emit(
             kind: AlertKind.system,
             title: '계약 확정 문서가 잠겼습니다',
-            body:
-                '${after.trade} · 양쪽 확인 완료 — 계약 방식·금액·품수를 더 고칠 수 없습니다',
+            body: '${after.trade} · 양쪽 확인 완료 — 계약 방식·금액·품수를 더 고칠 수 없습니다',
             targetRoute: 'schedule',
             actionLabel: '보기',
             audience: AlertAudience.both,
@@ -1114,10 +1145,8 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
         .emit(
           id: 'payment-confirmed-all-$contractId-${now.millisecondsSinceEpoch}',
           kind: AlertKind.paymentConfirm,
-          title:
-              '${site?.siteName ?? contract.trade} 입금 확인 완료',
-          body:
-              '${contract.workerName} 님이 ${unpaid.length}일치 입금을 확인했습니다',
+          title: '${site?.siteName ?? contract.trade} 입금 확인 완료',
+          body: '${contract.workerName} 님이 ${unpaid.length}일치 입금을 확인했습니다',
           targetRoute: 'schedule',
           actionLabel: '스케줄 보기',
           // 업체가 보는 알림 — 기술자가 확인했다는 소식
@@ -1176,7 +1205,8 @@ class ContractsNotifier extends StateNotifier<List<ContractMock>> {
         .emit(
           kind: AlertKind.paymentConfirm,
           title: '무응답 자동 확정 $count건',
-          body: '상대가 3일 동안 확인하지 않아 자동 확정했습니다. '
+          body:
+              '상대가 3일 동안 확인하지 않아 자동 확정했습니다. '
               '실제 미입금이면 미입금 이의 제기를 할 수 있습니다.',
           targetRoute: 'schedule',
           actionLabel: '보기',

@@ -140,7 +140,9 @@ class _TaxExportPageState extends ConsumerState<TaxExportPage> {
               decoration: BoxDecoration(
                 color: AppColors.navySurface,
                 borderRadius: AppRadii.borderMd,
-                border: Border.all(color: AppColors.gold.withValues(alpha: 0.4)),
+                border: Border.all(
+                  color: AppColors.gold.withValues(alpha: 0.4),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -300,7 +302,7 @@ class _TaxExportPageState extends ConsumerState<TaxExportPage> {
                   border: Border.all(color: AppColors.divider),
                 ),
                 child: SelectableText(
-                  buildTaxLedgerCsv(rows),
+                  buildTaxLedgerCsvPreview(rows),
                   key: const Key('tax-export-csv-preview'),
                   style: textTheme.bodySmall,
                 ),
@@ -328,7 +330,12 @@ class _LedgerTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
-    Widget cell(String text, {int flex = 2, bool bold = false, bool right = false}) {
+    Widget cell(
+      String text, {
+      int flex = 2,
+      bool bold = false,
+      bool right = false,
+    }) {
       return Expanded(
         flex: flex,
         child: Text(

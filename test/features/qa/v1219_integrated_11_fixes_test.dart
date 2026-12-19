@@ -259,8 +259,15 @@ void main() {
       expect(bar, findsWidgets);
       final label = find.descendant(of: bar.first, matching: find.byType(Text));
       expect(label, findsOneWidget);
-      final data = tester.widget<Text>(label).data ?? '';
-      expect(data.endsWith('…'), isTrue, reason: '잘리지 않고 줄임 표기로 끝난다: $data');
+      final text = tester.widget<Text>(label);
+      expect(text.data, '평택 고덕 신축 목공');
+      expect(text.maxLines, 1);
+      expect(text.softWrap, isFalse);
+      expect(
+        text.overflow,
+        TextOverflow.ellipsis,
+        reason: '2026-12-19 조민2 검수 10 — Text의 말줄임에 맡긴다',
+      );
       expect(
         tester.getRect(label).width,
         lessThanOrEqualTo(tester.getRect(bar.first).width + 0.5),
@@ -671,8 +678,7 @@ void main() {
                       role: BundleRole.employer,
                       paidCompletedCount: 129,
                       unpaidCount: 1,
-                      monthRecruitPoom: 10,
-                      totalPoom: 340,
+                      totalRecruitCount: 130,
                       statsMonth: '2026-12',
                     ),
                   )

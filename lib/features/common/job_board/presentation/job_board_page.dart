@@ -238,12 +238,13 @@ class JobBoardPage extends ConsumerWidget {
                 )
               : ListView(
                   key: const ValueKey('job-board-list'),
-                  // 아래 FAB('구인공고 추가')가 카드의 버튼을 가리지 않게 여유를 둡니다.
+                  // 아래 FAB('구인공고 추가')가 카드 텍스트를 가리지 않게 여유를 둡니다
+                  // (2026-12-19 조민2 검수 12 — 360px에서 92dp 이상 확보).
                   padding: EdgeInsets.fromLTRB(
                     AppSpacing.md,
                     0,
                     AppSpacing.md,
-                    isEmployer ? 96 : AppSpacing.xxl,
+                    isEmployer ? 120 : AppSpacing.xxl,
                   ),
                   children: [
                     for (final job in jobs) ...[
@@ -539,9 +540,7 @@ class _SortChip extends StatelessWidget {
       color: selected ? AppColors.gold : AppColors.chipBackground,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadii.borderPill,
-        side: BorderSide(
-          color: selected ? AppColors.gold : AppColors.divider,
-        ),
+        side: BorderSide(color: selected ? AppColors.gold : AppColors.divider),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

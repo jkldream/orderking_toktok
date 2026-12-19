@@ -39,12 +39,10 @@ abstract final class OkLocalCodec {
   static String asString(Object? value, [String fallback = '']) =>
       value is String ? value : fallback;
 
-  static bool? asBoolOrNull(Object? value) =>
-      value is bool ? value : null;
+  static bool? asBoolOrNull(Object? value) => value is bool ? value : null;
 
-  static List<String> asStrings(Object? value) => value is List
-      ? value.whereType<String>().toList()
-      : const <String>[];
+  static List<String> asStrings(Object? value) =>
+      value is List ? value.whereType<String>().toList() : const <String>[];
 
   /// 등급 구성 같은 `Map<String, int>` (예: `{'기공': 2, '준공': 1}`) ↔ JSON
   static Map<String, int>? intMapFromJson(Object? raw) {
@@ -118,7 +116,8 @@ abstract final class OkLocalCodec {
     'budget': s.budgetWon,
     'spent': s.spentWon,
     'laborByTrade': [
-      for (final row in s.laborCostsByTrade) {'trade': row.trade, 'won': row.won},
+      for (final row in s.laborCostsByTrade)
+        {'trade': row.trade, 'won': row.won},
     ],
     'shares': [
       for (final row in s.topTradeShares)
@@ -147,7 +146,8 @@ abstract final class OkLocalCodec {
     final id = asString(map['id']);
     if (start == null || end == null || id.isEmpty) return null;
     final processes = <SiteProcessMock>[
-      for (final p in (map['processes'] is List ? map['processes'] as List : []))
+      for (final p
+          in (map['processes'] is List ? map['processes'] as List : []))
         if (processFromJson(p) case final SiteProcessMock process) process,
     ];
     return EmployerSiteMock(
@@ -164,22 +164,15 @@ abstract final class OkLocalCodec {
       budgetWon: asInt(map['budget']),
       spentWon: asInt(map['spent']),
       laborCostsByTrade: [
-        for (final row in (map['laborByTrade'] is List
-            ? map['laborByTrade'] as List
-            : []))
+        for (final row
+            in (map['laborByTrade'] is List ? map['laborByTrade'] as List : []))
           if (row is Map)
-            (
-              trade: asString(row['trade']),
-              won: asInt(row['won']),
-            ),
+            (trade: asString(row['trade']), won: asInt(row['won'])),
       ],
       topTradeShares: [
         for (final row in (map['shares'] is List ? map['shares'] as List : []))
           if (row is Map)
-            (
-              trade: asString(row['trade']),
-              percent: asInt(row['percent']),
-            ),
+            (trade: asString(row['trade']), percent: asInt(row['percent'])),
       ],
       confirmedProcessNames: asStrings(map['confirmed']),
       waitingApplicants: asInt(map['waiting']),
@@ -204,8 +197,7 @@ abstract final class OkLocalCodec {
     'role': b.role.name,
     'paidCompleted': b.paidCompletedCount,
     'unpaid': b.unpaidCount,
-    'monthRecruitPoom': b.monthRecruitPoom,
-    'totalPoom': b.totalPoom,
+    'totalRecruitCount': b.totalRecruitCount,
     'contractCount': b.contractCount,
     'cancelCount': b.cancelCount,
     'rehireCount': b.rehireCount,
@@ -217,16 +209,22 @@ abstract final class OkLocalCodec {
       return const NicknameBundleData(profileId: 'saved', nickname: '업체');
     }
     final map = raw.cast<Object?, Object?>();
+    final paid = asInt(map['paidCompleted']);
+    final unpaid = asInt(map['unpaid']);
+    // 옛 저장값(월·총 구인 품수)에는 누적 구인이 없습니다 — 이때는 정산 대상
+    // 계약 수(입금 완료 + 미지불)를 누적 구인으로 써서 0명이 보이지 않게 합니다.
+    final recruit = map.containsKey('totalRecruitCount')
+        ? asInt(map['totalRecruitCount'])
+        : paid + unpaid;
     return NicknameBundleData(
       profileId: asString(map['profileId'], 'saved'),
       nickname: asString(map['nickname'], '업체'),
       role: asString(map['role']) == BundleRole.worker.name
           ? BundleRole.worker
           : BundleRole.employer,
-      paidCompletedCount: asInt(map['paidCompleted']),
-      unpaidCount: asInt(map['unpaid']),
-      monthRecruitPoom: asDouble(map['monthRecruitPoom']),
-      totalPoom: asDouble(map['totalPoom']),
+      paidCompletedCount: paid,
+      unpaidCount: unpaid,
+      totalRecruitCount: recruit,
       contractCount: asInt(map['contractCount']),
       cancelCount: asInt(map['cancelCount']),
       rehireCount: asInt(map['rehireCount']),
@@ -337,9 +335,12 @@ abstract final class OkLocalCodec {
       status: status,
       parkingAvailable: asBoolOrNull(map['parking']),
       mealProvided: asBoolOrNull(map['meal']),
-      latitude: map['latitude'] is num ? (map['latitude'] as num).toDouble() : null,
-      longitude:
-          map['longitude'] is num ? (map['longitude'] as num).toDouble() : null,
+      latitude: map['latitude'] is num
+          ? (map['latitude'] as num).toDouble()
+          : null,
+      longitude: map['longitude'] is num
+          ? (map['longitude'] as num).toDouble()
+          : null,
       isPrivate: map['isPrivate'] == true,
       entryPath: _entryPathFrom(asString(map['entryPath'])),
       isHidden: map['isHidden'] == true,
@@ -573,9 +574,10 @@ abstract final class OkLocalCodec {
       paymentSentAt: parseStamp(map['paymentSentAt']),
       payMethod: asString(map['payMethod']),
       snapshot: snapshotFromJson(map['snapshot']),
-      contractType: ContractType.values
-          .where((t) => t.name == asString(map['contractType']))
-          .firstOrNull ??
+      contractType:
+          ContractType.values
+              .where((t) => t.name == asString(map['contractType']))
+              .firstOrNull ??
           ContractType.personal,
       teamLeaderName: asString(map['teamLeaderName']),
       unpaidClaimAt: parseStamp(map['unpaidClaimAt']),
@@ -725,14 +727,16 @@ abstract final class OkLocalCodec {
       contractId: asString(raw['contractId']),
       siteId: asString(raw['siteId']),
       scopeLabel: asString(raw['scopeLabel']),
-      kind: ContractChangeKind.values
+      kind:
+          ContractChangeKind.values
               .where((k) => k.name == kindName)
               .firstOrNull ??
           ContractChangeKind.poomAdjust,
       before: asString(raw['before']),
       after: asString(raw['after']),
       at: at,
-      status: ContractChangeStatus.values
+      status:
+          ContractChangeStatus.values
               .where((s) => s.name == statusName)
               .firstOrNull ??
           ContractChangeStatus.notified,

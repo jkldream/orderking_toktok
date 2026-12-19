@@ -22,13 +22,19 @@ class OkFilterBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    // 2026-12-19 조민2 검수 9 — 360px에서 가로 스크롤 안에 있던 오른쪽 칩
+    // (`기…`, `팀 단위`)이 잘려 보이지 않았습니다. 줄바꿈(Wrap)으로 바꿔
+    // 360px에서도 모든 필터가 온전히 보이고 누를 수 있게 합니다.
+    return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.xs,
       ),
-      child: Row(
+      child: Wrap(
+        key: const Key('job-filter-bar'),
+        spacing: AppSpacing.xs,
+        runSpacing: AppSpacing.xxs,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           _FilterDropdown(
             label: filter.trade ?? '공종',
@@ -42,7 +48,6 @@ class OkFilterBar extends ConsumerWidget {
               }
             },
           ),
-          const SizedBox(width: AppSpacing.xs),
           _FilterDropdown(
             label: filter.region ?? '지역',
             selected: filter.region != null,
@@ -55,27 +60,20 @@ class OkFilterBar extends ConsumerWidget {
               }
             },
           ),
-          const SizedBox(width: AppSpacing.xs),
           // 등급 필터 — **체크박스(복수 선택)** (2026-12-18 팀장 직접 검수 17)
           for (final level in SkillLevel.values)
-            Padding(
-              padding: const EdgeInsets.only(right: AppSpacing.xs),
-              child: _CheckChip(
-                key: Key('grade-check-${level.label}'),
-                label: level.label,
-                checked: filter.skillLevels.contains(level),
-                onTap: () => onChanged(filter.toggleSkillLevel(level)),
-              ),
+            _CheckChip(
+              key: Key('grade-check-${level.label}'),
+              label: level.label,
+              checked: filter.skillLevels.contains(level),
+              onTap: () => onChanged(filter.toggleSkillLevel(level)),
             ),
           // 팀 단위 보기 — 팀으로 구하는 공고만 (검수 21)
-          Padding(
-            padding: const EdgeInsets.only(right: AppSpacing.xs),
-            child: _CheckChip(
-              key: const Key('team-only-check'),
-              label: '팀 단위',
-              checked: filter.teamOnly,
-              onTap: () => onChanged(filter.copyWith(teamOnly: !filter.teamOnly)),
-            ),
+          _CheckChip(
+            key: const Key('team-only-check'),
+            label: '팀 단위',
+            checked: filter.teamOnly,
+            onTap: () => onChanged(filter.copyWith(teamOnly: !filter.teamOnly)),
           ),
         ],
       ),
@@ -103,14 +101,10 @@ class _CheckChip extends StatelessWidget {
       color: checked ? AppColors.goldSoft : AppColors.chipBackground,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadii.borderPill,
-        side: BorderSide(
-          color: checked ? AppColors.gold : AppColors.divider,
-        ),
+        side: BorderSide(color: checked ? AppColors.gold : AppColors.divider),
       ),
       child: InkWell(
-        customBorder: RoundedRectangleBorder(
-          borderRadius: AppRadii.borderPill,
-        ),
+        customBorder: RoundedRectangleBorder(borderRadius: AppRadii.borderPill),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(

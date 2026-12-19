@@ -6,7 +6,9 @@ import 'package:order_king/core/constants/app_radii.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
+import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
 
 /// **계약 확정 문서 한 장** — 일당 / 도급(총 품수) / 도급(총 금액) /
 /// 현장 방문 견적 확정 (스펙 1.2, v1.10.0).
@@ -103,6 +105,31 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
     return c.trade.isNotEmpty ? c.trade : '현장';
   }
 
+  /// 계약 문서의 **업체 당사자 이름** — 회사명이어야 합니다.
+  /// 옛 목업 계약(site-2 배치)에 현장명이 업체명 자리에 저장돼 있던 것을
+  /// 거르고, 스냅샷 → 공고 → 내 회사명 순으로 실제 업체명을 찾습니다.
+  /// (2026-12-19 조민2 검수 2 — `당사자 | 업체 분당 정자 오피스`)
+  String _employerNameOf(ContractMock c) {
+    final stored = c.employerName.trim();
+    final siteName = _siteNameOf(c);
+    if (stored.isNotEmpty && stored != siteName) return stored;
+    final snapEmployer = c.snapshot?.employerName.trim() ?? '';
+    if (snapEmployer.isNotEmpty && snapEmployer != siteName)
+      return snapEmployer;
+    for (final job in ref.read(jobBoardJobsProvider)) {
+      if (job.id == c.jobId) {
+        final jobEmployer = job.employerName.trim().isNotEmpty
+            ? job.employerName.trim()
+            : job.employer.nickname.trim();
+        if (jobEmployer.isNotEmpty && jobEmployer != siteName)
+          return jobEmployer;
+      }
+    }
+    final companyName = ref.read(companyProfileProvider).companyName.trim();
+    if (companyName.isNotEmpty) return companyName;
+    return stored.isNotEmpty ? stored : '-';
+  }
+
   void _selectMethod(ContractMock c, ContractMethod method) {
     if (c.isDocumentLocked) return;
     ref
@@ -143,7 +170,9 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
       amount = parsed;
     } else if (method == ContractMethod.lumpPoom) {
       // 도급(총 품수) — 총 품수가 필수, 총 금액은 적은 경우에만 함께 남깁니다.
-      final text = _amountController.text.replaceAll(',', '').replaceAll(' ', '');
+      final text = _amountController.text
+          .replaceAll(',', '')
+          .replaceAll(' ', '');
       if (text.isNotEmpty) {
         final parsed = int.tryParse(text);
         if (parsed == null || parsed <= 0) {
@@ -198,10 +227,8 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _AdditionalContractSheet(
-        source: source,
-        nextRound: round,
-      ),
+      builder: (_) =>
+          _AdditionalContractSheet(source: source, nextRound: round),
     );
     if (created == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -242,6 +269,7 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
     final method = contract.effectiveMethod;
     final mix = _compositionOf(contract);
     final siteName = _siteNameOf(contract);
+    final employerName = _employerNameOf(contract);
     final days = contract.endDate.difference(contract.startDate).inDays + 1;
     final payMethod = contract.payMethod.trim().isNotEmpty
         ? contract.payMethod
@@ -263,7 +291,9 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
             width: AppSpacing.iconHero + AppSpacing.xxs,
             child: Text(label, style: textTheme.bodySmall),
           ),
-          Expanded(child: KeyedSubtree(key: key, child: child)),
+          Expanded(
+            child: KeyedSubtree(key: key, child: child),
+          ),
         ],
       ),
     );
@@ -447,8 +477,9 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
                   row(
                     '당사자',
                     Text(
-                      '업체 ${contract.employerName.isEmpty ? '-' : contract.employerName}'
+                      '업체 ${employerName.isEmpty ? '-' : employerName}'
                       ' / 워커 ${contract.workerName}',
+                      key: const Key('contract-doc-party'),
                       style: textTheme.bodyMedium,
                     ),
                   ),
@@ -472,7 +503,9 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
                           label: Text(m.label),
                           selected: method == m,
                           visualDensity: VisualDensity.compact,
-                          onSelected: locked ? null : (_) => _selectMethod(contract, m),
+                          onSelected: locked
+                              ? null
+                              : (_) => _selectMethod(contract, m),
                         ),
                     ],
                   ),
@@ -498,9 +531,7 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
                   row(
                     '등급 구성',
                     Text(
-                      mix.isEmpty
-                          ? '-'
-                          : ContractDocumentPage.mixLabel(mix),
+                      mix.isEmpty ? '-' : ContractDocumentPage.mixLabel(mix),
                       key: const Key('contract-doc-mix'),
                       style: textTheme.bodyMedium!.copyWith(
                         fontWeight: FontWeight.w700,
@@ -610,8 +641,7 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
                     maxLines: 3,
                     maxLength: 300,
                     decoration: const InputDecoration(
-                      hintText:
-                          '예) 자재비 별도, 별도 사인 계약서 있음. 특약 사항을 적어 두세요',
+                      hintText: '예) 자재비 별도, 별도 사인 계약서 있음. 특약 사항을 적어 두세요',
                     ),
                   ),
                   if (_error != null) ...[
@@ -740,7 +770,9 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
                 decoration: BoxDecoration(
                   color: AppColors.info.withValues(alpha: 0.08),
                   borderRadius: AppRadii.borderMd,
-                  border: Border.all(color: AppColors.info.withValues(alpha: 0.5)),
+                  border: Border.all(
+                    color: AppColors.info.withValues(alpha: 0.5),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -817,7 +849,9 @@ class _ContractDocumentPageState extends ConsumerState<ContractDocumentPage> {
                     : '확인 시각 · ${ContractDocumentPage._stamp(at)}',
                 key: Key('confirm-time-$buttonKey'),
                 style: textTheme.bodySmall!.copyWith(
-                  color: at == null ? AppColors.textTertiary : AppColors.success,
+                  color: at == null
+                      ? AppColors.textTertiary
+                      : AppColors.success,
                   fontWeight: at == null ? null : FontWeight.w700,
                 ),
               ),
@@ -975,7 +1009,9 @@ class _AdditionalContractSheetState
       }
       amount = parsed;
     } else if (_method == ContractMethod.lumpPoom) {
-      final text = _amountController.text.replaceAll(',', '').replaceAll(' ', '');
+      final text = _amountController.text
+          .replaceAll(',', '')
+          .replaceAll(' ', '');
       if (text.isNotEmpty) {
         final parsed = int.tryParse(text);
         if (parsed == null || parsed <= 0) {
@@ -1052,7 +1088,9 @@ class _AdditionalContractSheetState
 
             Text(
               '계약 방식',
-              style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700),
+              style: textTheme.titleSmall!.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: AppSpacing.xxs),
             Wrap(
@@ -1076,7 +1114,9 @@ class _AdditionalContractSheetState
 
             Text(
               '기간',
-              style: textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700),
+              style: textTheme.titleSmall!.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: AppSpacing.xxs),
             Row(
@@ -1152,7 +1192,9 @@ class _AdditionalContractSheetState
                       children: [
                         for (final value in _poomChoices)
                           ChoiceChip(
-                            key: Key('add-round-poom-${value.toStringAsFixed(1)}'),
+                            key: Key(
+                              'add-round-poom-${value.toStringAsFixed(1)}',
+                            ),
                             label: Text('${_poomLabel(value)}품'),
                             selected: _dayPoom == value,
                             visualDensity: VisualDensity.compact,

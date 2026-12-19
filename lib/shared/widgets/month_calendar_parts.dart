@@ -93,72 +93,30 @@ class MonthBar extends StatelessWidget {
       builder: (context, constraints) {
         final maxLabelWidth = constraints.maxWidth - AppSpacing.hairline * 2;
         final trimmed = label.trim();
-        final showLabel = trimmed.isNotEmpty &&
+        final showLabel =
+            trimmed.isNotEmpty &&
             maxLabelWidth >= MonthCalendarBarMetrics.minLabelWidth;
-        Widget? textWidget;
-        if (showLabel) {
-          final direction = Directionality.of(context);
-          final scaler = MediaQuery.textScalerOf(context);
-          double measure(String s) {
-            final painter = TextPainter(
-              text: TextSpan(text: s, style: style),
-              maxLines: 1,
-              textDirection: direction,
-              textScaler: scaler,
-            )..layout();
-            final w = painter.width;
-            painter.dispose();
-            return w;
-          }
-
-          final fullWidth = measure(trimmed);
-          if (fullWidth <= maxLabelWidth) {
-            textWidget = Text(
-              trimmed,
-              maxLines: 1,
-              softWrap: false,
-              textAlign: TextAlign.center,
-              style: style,
-            );
-          } else if (fullWidth * kMonthBarMinScale <= maxLabelWidth) {
-            // 거의 들어가는 이름 — 글자를 살짝 줄여 **전체 이름**을 그대로 보여 줍니다.
-            textWidget = SizedBox(
-              width: maxLabelWidth,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  trimmed,
-                  maxLines: 1,
-                  softWrap: false,
-                  style: style,
-                ),
-              ),
-            );
-          } else {
-            // 아주 좁은 막대 — 들어가는 만큼 앞부분 + `…` (전체 이름은 Tooltip).
-            final fitted = fitMonthBarLabel(
-              trimmed,
-              style,
-              maxLabelWidth,
-              textDirection: direction,
-              textScaler: scaler,
-            );
-            if (fitted.isNotEmpty) {
-              textWidget = Text(
-                fitted,
+        // 2026-12-19 조민2 검수 10 — 전에는 TextPainter로 직접 폭을 재서 글자를
+        // 잘랐는데, 웹 첫 로드에서 한글 폴백 폰트가 늦게 올라오면 예전에 잰 폭이
+        // 남아 `분당 정자 오피ㅅ`처럼 중간에서 잘렸습니다. 일반 Text의
+        // ellipsis에 맡기면 글꼴이 올라온 뒤 제대로 다시 재어 `…`로 줄입니다.
+        final textWidget = showLabel
+            ? Text(
+                trimmed,
                 maxLines: 1,
                 softWrap: false,
-                overflow: TextOverflow.clip,
+                overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: style,
-              );
-            }
-          }
-        }
+              )
+            : null;
         return Container(
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.hairline),
-          decoration: BoxDecoration(color: color, borderRadius: AppRadii.borderXs),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: AppRadii.borderXs,
+          ),
           child: textWidget,
         );
       },

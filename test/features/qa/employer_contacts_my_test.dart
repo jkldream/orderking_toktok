@@ -62,25 +62,20 @@ void main() {
         nickname: '한빛소장',
         paidCompletedCount: 12,
         unpaidCount: 1,
-        monthRecruitPoom: 14.5,
-        totalPoom: 70,
+        totalRecruitCount: 70,
       );
-      // 2026-12-18 팀장 직접 검수 18·19·20:
-      // 월 구인 품수는 빼고 총 구인 품수로, 미확인은 미지불로,
-      // 순서는 총 체결 건수 → 총 구인 품수 → 입금 완료 → 미지불.
-      expect(
-        employer.headline,
-        '총 체결 13건 · 총 구인 70품 · 입금 완료 12건 · 미지불 1건',
-      );
+      // 스펙 v1.12.1 1.9·2.2 (2026-12-19 조민2 검수 1):
+      // 품수 표기를 빼고 누적 구인 N명 → 입금 완료 N건 → 미지불 N건으로 통일.
+      expect(employer.headline, '누적 구인 70명 · 입금 완료 12건 · 미지불 1건');
       expect(
         employer.factRows.map((r) => r.label).toList(),
-        ['총 체결 건수', '총 구인 품수', '입금 완료', '미지불'],
+        ['누적 구인 수', '입금 완료', '미지불'],
       );
       expect(
         employer.factRows.map((r) => r.value).toList(),
-        ['13건', '70품', '12건', '1건'],
+        ['70명', '12건', '1건'],
       );
-      expect(employer.headlineFacts.contains('월 14.5품'), isFalse);
+      expect(employer.headlineFacts.any((f) => f.contains('품')), isFalse);
 
       const worker = NicknameBundleData(
         profileId: 'w1',
@@ -147,22 +142,31 @@ void main() {
       final contacts = container.read(employerDirectoryProvider).contacts;
       final target = contacts.firstWhere((c) => c.grade == DirectoryGrade.ace);
 
+      final seededCount = container
+          .read(employerDirectoryProvider)
+          .eventsFor(target.workerId)
+          .length;
+      expect(
+        seededCount,
+        greaterThan(0),
+        reason: '초기 목업 인맥에도 기본 활동 이력',
+      );
       expect(notifier.setGrade(target.workerId, DirectoryGrade.normal), isTrue);
       final after = container.read(employerDirectoryProvider);
       expect(after.byId(target.workerId)!.grade, DirectoryGrade.normal);
       final events = after.eventsFor(target.workerId);
-      expect(events, hasLength(1));
-      expect(events.single.type, DirectoryEventType.gradeChanged);
+      expect(events, hasLength(seededCount + 1));
+      expect(events.first.type, DirectoryEventType.gradeChanged);
       // 2026-12-18 팀장 직접 검수 32: 장부 표시에 A/B/C를 쓰지 않습니다.
-      expect(events.single.summary, contains('최우선 → 제외'));
-      expect(events.single.summary.contains('A'), isFalse);
-      expect(events.single.summary.contains('C'), isFalse);
+      expect(events.first.summary, contains('최우선 → 제외'));
+      expect(events.first.summary.contains('A'), isFalse);
+      expect(events.first.summary.contains('C'), isFalse);
 
       // 같은 등급을 다시 고르면 이력이 늘지 않는다.
       expect(notifier.setGrade(target.workerId, DirectoryGrade.normal), isFalse);
       expect(
         container.read(employerDirectoryProvider).eventsFor(target.workerId),
-        hasLength(1),
+        hasLength(seededCount + 1),
       );
 
       // 메모 저장도 이력으로 남는다.

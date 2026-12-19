@@ -44,11 +44,8 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
 
   /// 전화 버튼 — 열 수 없는 환경(웹·인앱 브라우저)에서도 번호 안내 다이얼로그가
   /// 반드시 뜹니다. (전에는 예외를 삼켜 버튼이 무반응처럼 보였습니다)
-  Future<void> _dial(DirectoryContactMock contact) => TelLauncher.call(
-    context,
-    contact.phone,
-    name: contact.nickname,
-  );
+  Future<void> _dial(DirectoryContactMock contact) =>
+      TelLauncher.call(context, contact.phone, name: contact.nickname);
 
   void _openDetail(DirectoryContactMock contact) {
     showModalBottomSheet<void>(
@@ -407,9 +404,9 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                         Text(
                           c.isTeam
                               ? '공종 ${c.tradeCode} · 팀장 ${c.nickname} · '
-                                '${c.teamMixLabel.isEmpty ? '구성 미정' : c.teamMixLabel}'
+                                    '${c.teamMixLabel.isEmpty ? '구성 미정' : c.teamMixLabel}'
                               : '공종 ${c.tradeCode} · ${c.techTier} · '
-                                '${c.lastWorked == null ? '함께 일한 기록 없음' : '$days일 전 함께 일함'}',
+                                    '${c.lastWorked == null ? '함께 일한 기록 없음' : '$days일 전 함께 일함'}',
                           style: textTheme.bodySmall,
                         ),
                         if (c.memo.isNotEmpty) ...[
@@ -474,7 +471,9 @@ class _EmployerContactsPageState extends ConsumerState<EmployerContactsPage> {
                       child: ElevatedButton.icon(
                         key: Key('contact-propose-${c.workerId}'),
                         // 제외 C — 일 보내기 버튼을 끄고 이유를 바로 아래에 적습니다.
-                        onPressed: _isExcluded(c) ? null : () => _openProposal(c),
+                        onPressed: _isExcluded(c)
+                            ? null
+                            : () => _openProposal(c),
                         style: ElevatedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.xxs,
@@ -520,7 +519,8 @@ class _ContactDetailSheet extends ConsumerStatefulWidget {
   final VoidCallback onPropose;
 
   @override
-  ConsumerState<_ContactDetailSheet> createState() => _ContactDetailSheetState();
+  ConsumerState<_ContactDetailSheet> createState() =>
+      _ContactDetailSheetState();
 }
 
 class _ContactDetailSheetState extends ConsumerState<_ContactDetailSheet> {
@@ -554,9 +554,7 @@ class _ContactDetailSheetState extends ConsumerState<_ContactDetailSheet> {
         .read(employerDirectoryProvider.notifier)
         .setMemo(widget.workerId, _memoController.text);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(saved ? '메모를 저장했습니다.' : '바뀐 내용이 없습니다.'),
-      ),
+      SnackBar(content: Text(saved ? '메모를 저장했습니다.' : '바뀐 내용이 없습니다.')),
     );
   }
 
@@ -614,10 +612,10 @@ class _ContactDetailSheetState extends ConsumerState<_ContactDetailSheet> {
             Text(
               contact.isTeam
                   ? '팀 · 공종 ${contact.tradeCode} · 팀장 ${contact.nickname} · '
-                    '${contact.teamMixLabel.isEmpty ? '구성 미정' : contact.teamMixLabel}'
+                        '${contact.teamMixLabel.isEmpty ? '구성 미정' : contact.teamMixLabel}'
                   : '공종 ${contact.tradeCode} · ${contact.techTier} · '
-                    '체결 ${contact.contractCount}건 · 취소 ${contact.cancelCount}건 · '
-                    '재고용 ${contact.rehireCount}건',
+                        '체결 ${contact.contractCount}건 · 취소 ${contact.cancelCount}건 · '
+                        '재고용 ${contact.rehireCount}건',
               key: const Key('contact-detail-summary'),
               style: textTheme.bodySmall,
             ),
@@ -818,8 +816,7 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
     final today = DateTime(now.year, now.month, now.day);
     _start = today.add(const Duration(days: 1));
     _end = _start;
-    final manwon =
-        Mocks.defaultDailyWageManwonByLevel[contact.techTier] ?? 25;
+    final manwon = Mocks.defaultDailyWageManwonByLevel[contact.techTier] ?? 25;
     _wageController = TextEditingController(text: '${manwon * 10000}');
   }
 
@@ -887,9 +884,7 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
     Navigator.of(context).pop();
     messenger.showSnackBar(
       SnackBar(
-        content: Text(
-          '${contact.nickname} 님에게 체결 제안을 보냈습니다 · 먼저 수락하면 확정됩니다',
-        ),
+        content: Text('${contact.nickname} 님에게 체결 제안을 보냈습니다 · 먼저 수락하면 확정됩니다'),
       ),
     );
     return true;
@@ -943,11 +938,7 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
       headcount: 1,
       dailyWage: wage,
       gradeRequirements: [
-        GradeRequirement(
-          skillLevel: level,
-          headcount: 1,
-          dailyWageWon: wage,
-        ),
+        GradeRequirement(skillLevel: level, headcount: 1, dailyWageWon: wage),
       ],
       workStartDate: _start,
       workEndDate: _end,
@@ -966,8 +957,7 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
         role: BundleRole.employer,
         paidCompletedCount: Mocks.myEmployerBundle.paidCompletedCount,
         unpaidCount: Mocks.myEmployerBundle.unpaidCount,
-        monthRecruitPoom: Mocks.myEmployerBundle.monthRecruitPoom,
-        totalPoom: Mocks.myEmployerBundle.totalPoom,
+        totalRecruitCount: Mocks.myEmployerBundle.totalRecruitCount,
         statsMonth: Mocks.myEmployerBundle.statsMonth,
       ),
       isPrivate: true,
@@ -1005,9 +995,7 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
     Navigator.of(context).pop();
     messenger.showSnackBar(
       SnackBar(
-        content: Text(
-          '비공개 공고를 만들고 ${contact.nickname} 님에게 체결 제안을 보냈습니다',
-        ),
+        content: Text('비공개 공고를 만들고 ${contact.nickname} 님에게 체결 제안을 보냈습니다'),
       ),
     );
   }
@@ -1123,10 +1111,7 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
                   child: Text('공종', style: textTheme.bodySmall),
                 ),
                 Expanded(
-                  child: Text(
-                    contact.tradeCode,
-                    style: textTheme.titleSmall,
-                  ),
+                  child: Text(contact.tradeCode, style: textTheme.titleSmall),
                 ),
               ],
             ),
@@ -1142,7 +1127,9 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
                     key: const Key('propose-start-date'),
                     onPressed: () => _pickDate(isStart: true),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xxs,
+                      ),
                     ),
                     child: Text(
                       '시작 ${_md(_start)}',
@@ -1157,7 +1144,9 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
                     key: const Key('propose-end-date'),
                     onPressed: () => _pickDate(isStart: false),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xxs,
+                      ),
                     ),
                     child: Text(
                       '종료 ${_md(_end)}',
@@ -1180,9 +1169,7 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
                     key: const Key('propose-wage'),
                     controller: _wageController,
                     keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                    ],
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: const InputDecoration(
                       hintText: '예) 250000',
                       suffixText: '원',
@@ -1264,7 +1251,6 @@ class _DirectProposalSheetState extends ConsumerState<_DirectProposalSheet> {
   }
 }
 
-
 /// `전체 / 개인 / 팀` 작은 세그먼트 토글 — 공종 드롭다운과 같은 줄에 컴팩트하게 (2026-12-19 확정).
 class _KindSegment extends StatelessWidget {
   const _KindSegment({required this.value, required this.onChanged});
@@ -1281,35 +1267,30 @@ class _KindSegment extends StatelessWidget {
       bool selected,
       Color color,
       VoidCallback onTap,
-    ) =>
-        GestureDetector(
-          key: key,
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.n7,
-              vertical: AppSpacing.n3,
-            ),
-            decoration: BoxDecoration(
-              color: selected
-                  ? color.withValues(alpha: 0.2)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(AppSpacing.xxl),
-              border: Border.all(
-                color: selected ? color : Colors.transparent,
-              ),
-            ),
-            child: Text(
-              label,
-              maxLines: 1,
-              style: textTheme.labelSmall!.copyWith(
-                color: selected ? color : AppColors.textSecondary,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-              ),
-            ),
+    ) => GestureDetector(
+      key: key,
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.n7,
+          vertical: AppSpacing.n3,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? color.withValues(alpha: 0.2) : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppSpacing.xxl),
+          border: Border.all(color: selected ? color : Colors.transparent),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          style: textTheme.labelSmall!.copyWith(
+            color: selected ? color : AppColors.textSecondary,
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
           ),
-        );
+        ),
+      ),
+    );
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.hairline),
@@ -1342,7 +1323,9 @@ class _KindSegment extends StatelessWidget {
             const Key('contact-kind-team'),
             value == DirectoryKind.team,
             AppColors.gold,
-            () => onChanged(value == DirectoryKind.team ? null : DirectoryKind.team),
+            () => onChanged(
+              value == DirectoryKind.team ? null : DirectoryKind.team,
+            ),
           ),
         ],
       ),

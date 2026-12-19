@@ -538,8 +538,7 @@ abstract final class Mocks {
       role: BundleRole.employer,
       paidCompletedCount: 128,
       unpaidCount: 1,
-      monthRecruitPoom: 24,
-      totalPoom: 340,
+      totalRecruitCount: 134,
       statsMonth: '2026-12',
     ),
     const NicknameBundleData(
@@ -548,8 +547,7 @@ abstract final class Mocks {
       role: BundleRole.employer,
       paidCompletedCount: 67,
       unpaidCount: 0,
-      monthRecruitPoom: 11.5,
-      totalPoom: 154,
+      totalRecruitCount: 71,
       statsMonth: '2026-12',
     ),
     const NicknameBundleData(
@@ -558,8 +556,7 @@ abstract final class Mocks {
       role: BundleRole.employer,
       paidCompletedCount: 203,
       unpaidCount: 2,
-      monthRecruitPoom: 38,
-      totalPoom: 512,
+      totalRecruitCount: 212,
       statsMonth: '2026-12',
     ),
     // 내 업체(emp-me · 봉담 인테리어)도 목업 업체 목록의 하나입니다 —
@@ -574,8 +571,7 @@ abstract final class Mocks {
     role: BundleRole.employer,
     paidCompletedCount: 86,
     unpaidCount: 0,
-    monthRecruitPoom: 14.5,
-    totalPoom: 214,
+    totalRecruitCount: 92,
     statsMonth: '2026-12',
   );
 
@@ -1648,8 +1644,10 @@ abstract final class Mocks {
         startDate: tileStart,
         endDate: t,
         dailyWage: 250000,
-        employerName: '분당 정자 오피스',
-        employerPhone: '010-2222-3333',
+        // 2026-12-19 검수 2 — 당사자 업체명 자리에 현장명이 들어가 있던 목업 오류.
+        // site-2는 내 회사(봉담 인테리어) 현장이므로 회사명·대표 전화를 씁니다.
+        employerName: myProfile.companyName,
+        employerPhone: myProfile.phone,
         isMockPlacement: true,
       ),
       ContractMock(
@@ -1663,8 +1661,8 @@ abstract final class Mocks {
         startDate: tileStart,
         endDate: t,
         dailyWage: 200000,
-        employerName: '분당 정자 오피스',
-        employerPhone: '010-2222-3333',
+        employerName: myProfile.companyName,
+        employerPhone: myProfile.phone,
         isMockPlacement: true,
       ),
     ];
@@ -1695,9 +1693,8 @@ abstract final class Mocks {
   /// 신고 접수함 — 공고 `⋯ > 신고`로 들어온 신고 (스펙 1.1·2.4.2)
   ///
   /// 관리자 신고 목록 탭이 비어 보이지 않게 접수 2건 + 처리 완료 1건을 심어 둡니다.
-  static List<JobReport> get jobReports => kUseMockData
-      ? _jobReports()
-      : const <JobReport>[];
+  static List<JobReport> get jobReports =>
+      kUseMockData ? _jobReports() : const <JobReport>[];
 
   static List<JobReport> _jobReports() {
     final now = DateTime.now();
@@ -1998,48 +1995,42 @@ abstract final class Mocks {
       nickname: '봉담 인테리어',
       paidCompletedCount: 86,
       unpaidCount: 0,
-      monthRecruitPoom: 14.5,
-      totalPoom: 214,
+      totalRecruitCount: 92,
     );
     const dongtanBundle = NicknameBundleData(
       profileId: 'admin-emp-2',
       nickname: '동탄 한빛인테리어',
       paidCompletedCount: 41,
       unpaidCount: 1,
-      monthRecruitPoom: 9,
-      totalPoom: 97,
+      totalRecruitCount: 43,
     );
     const suwonBundle = NicknameBundleData(
       profileId: 'admin-emp-3',
       nickname: '수원 공간디자인',
       paidCompletedCount: 63,
       unpaidCount: 0,
-      monthRecruitPoom: 12,
-      totalPoom: 155,
+      totalRecruitCount: 66,
     );
     const osanBundle = NicknameBundleData(
       profileId: 'admin-emp-4',
       nickname: '오산 대성목공',
       paidCompletedCount: 28,
       unpaidCount: 0,
-      monthRecruitPoom: 7.5,
-      totalPoom: 61,
+      totalRecruitCount: 30,
     );
     const pyeongtaekBundle = NicknameBundleData(
       profileId: 'admin-emp-5',
       nickname: '평택 우성건설',
       paidCompletedCount: 52,
       unpaidCount: 2,
-      monthRecruitPoom: 11,
-      totalPoom: 130,
+      totalRecruitCount: 56,
     );
     const gangnamBundle = NicknameBundleData(
       profileId: 'admin-emp-6',
       nickname: '강남 라인파트너스',
       paidCompletedCount: 203,
       unpaidCount: 0,
-      monthRecruitPoom: 16,
-      totalPoom: 512,
+      totalRecruitCount: 207,
     );
 
     return [

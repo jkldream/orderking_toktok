@@ -11,7 +11,10 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
-    final outcome = container.read(applicationsProvider.notifier).hire('app-7');
+    // job-4는 기공 희망, app-7은 준공 — 확인 후 채용(allowGradeMismatch).
+    final outcome = container
+        .read(applicationsProvider.notifier)
+        .hire('app-7', allowGradeMismatch: true);
     expect(outcome, HireOutcome.hired);
 
     final job = container
@@ -60,10 +63,12 @@ void main() {
     final contracts = container.read(contractsProvider.notifier);
 
     // 채용으로 계약 하나를 만듭니다.
-    container.read(applicationsProvider.notifier).hire('app-7');
-    final contract = container.read(contractsProvider).firstWhere(
-          (c) => c.jobId == 'job-4',
-        );
+    container
+        .read(applicationsProvider.notifier)
+        .hire('app-7', allowGradeMismatch: true);
+    final contract = container
+        .read(contractsProvider)
+        .firstWhere((c) => c.jobId == 'job-4');
 
     contracts.setNoShow(contract.id, true);
     expect(contracts.byId(contract.id)!.noShow, isTrue);
@@ -80,7 +85,6 @@ void main() {
       contracts.markPaymentSent(contract.id, '익일'),
       PaymentMarkOutcome.alreadySent,
     );
-
   });
 
   test('저장된 공정의 일당·자재비를 고치면 인건비가 다시 계산된다', () {

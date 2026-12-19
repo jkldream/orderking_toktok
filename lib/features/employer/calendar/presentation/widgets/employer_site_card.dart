@@ -61,13 +61,13 @@ class SiteMetrics {
     for (final contract in contracts) {
       for (final workDay in contract.days) {
         if (workDay.isAfter(day)) continue;
-        actualLabor += (poom.poomFor(contract, workDay) * contract.dailyWage).round();
+        actualLabor += (poom.poomFor(contract, workDay) * contract.dailyWage)
+            .round();
       }
     }
 
     final plannedByGrade = <String, int>{
-      for (final grade in ['기공', '준공', '초공'])
-        grade: site.plannedPoomOf(grade),
+      for (final grade in ['기공', '준공', '초공']) grade: site.plannedPoomOf(grade),
     };
     final actualByGrade = <String, double>{
       for (final grade in ['기공', '준공', '초공']) grade: actualPoomOfGrade(grade),
@@ -231,12 +231,18 @@ class EmployerSiteCard extends ConsumerWidget {
       final key = (_placementName(c), c.startDate, c.endDate);
       groups.update(key, (v) => v + 1, ifAbsent: () => 1);
     }
-    return groups.entries.map((e) {
-      final (name, start, end) = e.key;
-      final count = e.value > 1 ? ' ${e.value}명' : '';
-      return '$name$count(${DateFormat('M/d').format(start)}'
-          '~${DateFormat('M/d').format(end)})';
-    }).join(', ');
+    return groups.entries
+        .map((e) {
+          final (name, start, end) = e.key;
+          // 팀원 배치는 등급만 보이므로 1명이어도 인원을 붙입니다 — `기공 팀원 2명`,
+          // `준공 팀원 1명` (2026-12-19 조민2 검수 5). 개인 계약은 이름이 곧 한 사람이라
+          // 1명일 때는 이름만, 2명 이상 묶일 때만 인원을 붙입니다.
+          final teamLabel = name.endsWith('팀원');
+          final count = (e.value > 1 || teamLabel) ? ' ${e.value}명' : '';
+          return '$name$count(${DateFormat('M/d').format(start)}'
+              '~${DateFormat('M/d').format(end)})';
+        })
+        .join(', ');
   }
 
   /// 이 현장의 구인 공고 — 현장이 들고 있는 공고 id 우선, 없으면 **같은 현장 이름**의
@@ -306,9 +312,7 @@ class EmployerSiteCard extends ConsumerWidget {
     final job = _linkedJob(ref.watch(jobBoardJobsProvider));
     final counts = job == null
         ? JobApplicantCounts.empty
-        : ref
-              .watch(applicationsProvider.notifier)
-              .countsForJob(job.id);
+        : ref.watch(applicationsProvider.notifier).countsForJob(job.id);
     final onOpenApplicants = readOnly || job == null || counts.total <= 0
         ? null
         : () => context.push('/jobs/${job.id}/applicants');
@@ -352,7 +356,9 @@ class EmployerSiteCard extends ConsumerWidget {
                     ),
                     GestureDetector(
                       key: const ValueKey('site-edit-button'),
-                      onTap: readOnly ? null : () => _openEditSheet(context, ref),
+                      onTap: readOnly
+                          ? null
+                          : () => _openEditSheet(context, ref),
                       behavior: HitTestBehavior.opaque,
                       child: readOnly
                           ? const SizedBox.shrink()
@@ -527,8 +533,8 @@ class _DispatchSummaryRow extends StatelessWidget {
           TextSpan(text: ': ${parts.join(' · ')}'),
         ],
       ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+      // 2026-12-19 조민2 검수 11 — 360px에서 마지막 항목(`초공 1명 20만`)이
+      // 말줄임(`…`)에 가려지지 않도록 줄을 바꿔 전체를 보여 줍니다.
     );
   }
 }
@@ -639,9 +645,7 @@ class _MiniDashboard extends StatelessWidget {
               ],
             ),
           // 입금 확인을 기다리는 현장 — 기술자에게 확인을 요청하는 자리.
-          if (!readOnly &&
-              awaitingPayment &&
-              onRequestPayment != null) ...[
+          if (!readOnly && awaitingPayment && onRequestPayment != null) ...[
             const SizedBox(height: AppSpacing.xs),
             OutlinedButton.icon(
               onPressed: onRequestPayment,
@@ -698,9 +702,9 @@ class _MiniDashboard extends StatelessWidget {
                           color: inProgress
                               ? AppColors.gold
                               : (metrics.phase == SitePhase.ended ||
-                                    metrics.phase == SitePhase.closed
-                                ? AppColors.success
-                                : AppColors.textTertiary),
+                                        metrics.phase == SitePhase.closed
+                                    ? AppColors.success
+                                    : AppColors.textTertiary),
                           fontWeight: FontWeight.bold,
                         ),
                       ),

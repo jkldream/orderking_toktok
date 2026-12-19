@@ -524,9 +524,8 @@ class ContractMock {
   ContractMethod get effectiveMethod => contractMethod ?? ContractMethod.daily;
 
   /// 확정 등급 구성 — 계약에 저장된 구성 → 팀 계약 등급 인원 → 없음
-  Map<String, int> get effectiveGradeComposition => gradeComposition.isNotEmpty
-      ? gradeComposition
-      : teamGradeHeadcounts;
+  Map<String, int> get effectiveGradeComposition =>
+      gradeComposition.isNotEmpty ? gradeComposition : teamGradeHeadcounts;
 
   /// 도급·견적 확정 금액 (원). 정해진 총액이 있으면 그 값, 없으면 일당×품수 계산.
   int get documentAmount => contractAmount ?? totalAmount;
@@ -583,8 +582,7 @@ class ContractMock {
   }
 
   /// 유예가 끝나는 시각 (이의 제기 전이면 null)
-  DateTime? get unpaidClaimGraceEndAt =>
-      unpaidClaimAt?.add(kUnpaidClaimGrace);
+  DateTime? get unpaidClaimGraceEndAt => unpaidClaimAt?.add(kUnpaidClaimGrace);
 
   /// 유예에 남은 날 (올림, 이미 끝났으면 0)
   int unpaidGraceDaysLeft(DateTime today) {
@@ -638,17 +636,15 @@ class ContractMock {
   DateTime? confirmedAtOn(DateTime day) => paidConfirmedAt[_dateOnly(day)];
 
   /// 아직 입금 확인이 안 된 날 (날짜 순) — 업체 요청이 어느 날을 가리킬지 정합니다.
-  List<DateTime> get unpaidDays => payableDays
-      .where((day) => !isPaidOn(day))
-      .toList();
+  List<DateTime> get unpaidDays =>
+      payableDays.where((day) => !isPaidOn(day)).toList();
 
   /// 정산 대상 날 — **우천·결근 0품은 빠집니다** (스펙 1.4: 0품은 정산에서 제외).
   List<DateTime> get payableDays =>
       days.where((day) => poomOn(day) > 0).toList();
 
   /// 정산 대상 날 중 확인이 끝난 날
-  List<DateTime> get confirmedPayDays =>
-      payableDays.where(isPaidOn).toList();
+  List<DateTime> get confirmedPayDays => payableDays.where(isPaidOn).toList();
 
   /// 계약 전 기간 누적 품수 (0품 날 포함 — 달력 표시용)
   double get totalPoom => days.fold<double>(0, (sum, d) => sum + poomOn(d));
@@ -658,7 +654,8 @@ class ContractMock {
       days.fold<int>(0, (sum, d) => sum + (poomOn(d) * dailyWage).round());
 
   /// 약속한 지급 기한 (스펙 1.1.1)
-  DateTime get payDueDate => payDueDateFor(payMethod: payMethod, workEnd: endDate);
+  DateTime get payDueDate =>
+      payDueDateFor(payMethod: payMethod, workEnd: endDate);
 
   /// 정산 단계 — 오늘 기준 (스펙 1.4)
   ContractSettlement settlementOn(DateTime today) {
@@ -686,6 +683,8 @@ class ContractMock {
   }
 
   ContractMock copyWith({
+    String? employerName,
+    String? employerPhone,
     Map<DateTime, DateTime>? paidConfirmedAt,
     DateTime? paymentRequestedAt,
     double? poom,
@@ -727,8 +726,8 @@ class ContractMock {
     startDate: startDate,
     endDate: endDate ?? this.endDate,
     dailyWage: dailyWage,
-    employerName: employerName,
-    employerPhone: employerPhone,
+    employerName: employerName ?? this.employerName,
+    employerPhone: employerPhone ?? this.employerPhone,
     techTier: techTier,
     isMockPlacement: isMockPlacement,
     poom: poom ?? this.poom,

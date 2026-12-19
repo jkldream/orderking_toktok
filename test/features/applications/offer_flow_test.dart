@@ -151,7 +151,11 @@ void main() {
       addTearDown(container.dispose);
 
       final notifier = container.read(applicationsProvider.notifier);
-      expect(notifier.hire('app-7'), HireOutcome.hired);
+      // job-4는 기공 희망인데 app-7 문태수는 준공 — 확인 후 채용(allowGradeMismatch).
+      expect(
+        notifier.hire('app-7', allowGradeMismatch: true),
+        HireOutcome.hired,
+      );
       expect(notifier.byId('app-7')!.status, ApplicationStatus.hired);
       expect(
         container.read(contractsProvider).where((c) => c.jobId == 'job-4'),
