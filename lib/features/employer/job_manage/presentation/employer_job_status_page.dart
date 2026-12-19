@@ -10,6 +10,7 @@ import 'package:order_king/features/common/applications/application/applications
 import 'package:order_king/features/common/contacts/presentation/widgets/contact_filter_widgets.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
+import 'package:order_king/features/employer/job_manage/presentation/job_edit_actions.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 import 'package:order_king/shared/providers/mode_provider.dart';
 import 'package:order_king/shared/providers/nav_provider.dart';
@@ -326,6 +327,35 @@ class _EmployerJobStatusPageState extends ConsumerState<EmployerJobStatusPage> {
                     '${_md(job.workStartDate)}~${_md(job.workEndDate)} · $days일',
                     style: textTheme.labelSmall,
                   ),
+                  // 모집 중인 내 공고 — `⋯ > 공고 수정` (지원자 0명: 수정,
+                  // 1명 이상: 마감 후 같은 조건으로 새 공고 — 2026-12-19 팀장 확정).
+                  if (active)
+                    PopupMenuButton<String>(
+                      key: Key('employer-status-job-menu-${job.id}'),
+                      tooltip: '더보기',
+                      padding: EdgeInsets.zero,
+                      iconSize: 20,
+                      icon: Icon(
+                        Icons.more_horiz,
+                        color: AppColors.textSecondary,
+                      ),
+                      onSelected: (value) {
+                        if (value == '공고 수정') {
+                          openJobEditOrRepublish(
+                            context,
+                            ref,
+                            job,
+                            applicantCount: counts.total,
+                          );
+                        }
+                      },
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(
+                          value: '공고 수정',
+                          child: Text('공고 수정'),
+                        ),
+                      ],
+                    ),
                 ],
               ),
               const SizedBox(height: AppSpacing.xs),

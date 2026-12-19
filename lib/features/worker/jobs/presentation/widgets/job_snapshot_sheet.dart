@@ -15,6 +15,8 @@ Future<void> showJobSnapshotSheet(
   required String title,
   String statusLabel = '',
   bool showAddressDetail = false,
+  String myGrade = '',
+  int myDailyWage = 0,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -28,6 +30,8 @@ Future<void> showJobSnapshotSheet(
       title: title,
       statusLabel: statusLabel,
       showAddressDetail: showAddressDetail,
+      myGrade: myGrade,
+      myDailyWage: myDailyWage,
     ),
   );
 }
@@ -38,12 +42,18 @@ class _JobSnapshotSheet extends StatelessWidget {
     required this.title,
     required this.statusLabel,
     required this.showAddressDetail,
+    this.myGrade = '',
+    this.myDailyWage = 0,
   });
 
   final JobConditionSnapshot snapshot;
   final String title;
   final String statusLabel;
   final bool showAddressDetail;
+
+  /// 내가 골라 지원한 등급과 그 등급의 일당 — 지원·제안 시트에서만 보여 줍니다.
+  final String myGrade;
+  final int myDailyWage;
 
   static const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -127,6 +137,15 @@ class _JobSnapshotSheet extends StatelessWidget {
                           )
                           .join(' · '),
               ),
+              if (myGrade.trim().isNotEmpty)
+                _row(
+                  textTheme,
+                  '지원 등급',
+                  myDailyWage > 0
+                      ? '${myGrade.trim()} · 일당 '
+                            '${MoneyFormat.won(myDailyWage)}'
+                      : myGrade.trim(),
+                ),
               _row(textTheme, '지급 방식', snapshot.payMethod),
               if (snapshot.equipmentNeeded.isNotEmpty)
                 _row(textTheme, '준비물', snapshot.equipmentNeeded.join(' · ')),

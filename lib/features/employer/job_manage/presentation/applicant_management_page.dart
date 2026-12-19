@@ -67,8 +67,9 @@ class _ApplicantManagementPageState
     var allowGradeMismatch = false;
     if (job != null &&
         notifier.isHireGradeMismatch(job, application.techTier)) {
-      // 2026-12-19 조민2 검수 8 (팀장 확정) — 공고 희망 등급과 다른 등급 지원자는
+      // 2026-12-19 조민2 검수 8 (팀장 확정) — 공고 모집 등급과 다른 등급 지원자는
       // 바로 확정하지 않고 확인 경고를 띄운 뒤, 확인하면 채용합니다.
+      // (문구는 팀장 확정 용어인 `모집 등급`으로 통일 — 재검수 P3)
       final desired = job.recruitedGradeLevels
           .map((l) => l.label)
           .toSet()
@@ -79,7 +80,7 @@ class _ApplicantManagementPageState
         builder: (dialogContext) => AlertDialog(
           title: const Text('등급이 다른 지원자입니다'),
           content: Text(
-            '희망 등급($desiredLabel)과 다른 등급(${application.techTier}) '
+            '모집 등급($desiredLabel)과 다른 등급(${application.techTier}) '
             '지원자입니다. 그래도 채용할까요?',
           ),
           actions: [

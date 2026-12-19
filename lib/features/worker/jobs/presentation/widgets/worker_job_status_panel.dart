@@ -307,6 +307,10 @@ class _WorkerJobStatusPanelState extends ConsumerState<WorkerJobStatusPanel> {
       title: row.siteName,
       statusLabel: row.jobClosed ? row.jobStatusLabel : '',
       showAddressDetail: row.isContract,
+      // 지원·제안 건은 **내가 고른 지원 등급과 그 등급의 일당**을 함께 보여 줍니다
+      // (2026-12-19 정다현 님 피클 P2).
+      myGrade: row.isContract ? '' : row.techTier,
+      myDailyWage: row.isContract ? 0 : row.dailyWage,
     );
   }
 
@@ -715,7 +719,14 @@ class _WorkerJobTile extends StatelessWidget {
               ),
           ] else ...[
             Text(
-              '${row.employerName} · ${row.trade} · 일당 ${MoneyFormat.won(row.dailyWage)}',
+              // 지원·제안 건은 공고 대표 일당이 아니라 **내가 지원한 등급과 그 등급의
+              // 일당**을 보여 줍니다 (2026-12-19 정다현 님 피클 P2).
+              row.isContract || row.techTier.trim().isEmpty
+                  ? '${row.employerName} · ${row.trade} · '
+                        '일당 ${MoneyFormat.won(row.dailyWage)}'
+                  : '${row.employerName} · ${row.trade} · '
+                        '지원 등급 ${row.techTier.trim()} · '
+                        '일당 ${MoneyFormat.won(row.dailyWage)}',
               style: textTheme.bodySmall,
             ),
             if (row.isContract) ...[

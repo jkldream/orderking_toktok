@@ -24,6 +24,7 @@ class JobCard extends ConsumerWidget {
     this.onOpenApplicants,
     this.onReport,
     this.onCloseJob,
+    this.onEditJob,
     this.dimmed = false,
   });
 
@@ -52,6 +53,10 @@ class JobCard extends ConsumerWidget {
   /// `⋯ > 공고 마감` — 업체가 자기 공고의 모집을 끝냅니다 (스펙 1.1).
   /// null이면 메뉴를 그리지 않습니다.
   final VoidCallback? onCloseJob;
+
+  /// `⋯ > 공고 수정` — 내 업체가 올린 모집 중 공고에만 넘깁니다
+  /// (2026-12-19 팀장 확정: 지원자 0명이면 수정, 1명 이상이면 마감 후 재게시).
+  final VoidCallback? onEditJob;
 
   /// 마감·지난 공고 묶음에서 흐리게 보이기
   final bool dimmed;
@@ -142,20 +147,29 @@ class JobCard extends ConsumerWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (onReport != null || onCloseJob != null)
+                          if (onReport != null ||
+                              onCloseJob != null ||
+                              onEditJob != null)
                             PopupMenuButton<String>(
                               tooltip: '더보기',
                               padding: EdgeInsets.zero,
                               iconSize: 20,
                               icon: Icon(Icons.more_horiz, color: muted),
                               onSelected: (value) {
-                                if (value == '공고 마감') {
+                                if (value == '공고 수정') {
+                                  onEditJob?.call();
+                                } else if (value == '공고 마감') {
                                   onCloseJob?.call();
                                 } else {
                                   onReport?.call(value);
                                 }
                               },
                               itemBuilder: (context) => [
+                                if (onEditJob != null && job.isOpen)
+                                  const PopupMenuItem(
+                                    value: '공고 수정',
+                                    child: Text('공고 수정'),
+                                  ),
                                 if (onCloseJob != null && job.isOpen)
                                   const PopupMenuItem(
                                     value: '공고 마감',

@@ -74,10 +74,13 @@ void main() {
       final beforeMonthAmount = before.monthAmount;
 
       // 업체가 채용 → 계약 → 그 계약의 날짜가 출역이 됩니다.
+      // 내(봉담 목수)가 지원한 건이 채용돼야 내 달력에 생깁니다
+      // (2026-12-19 재검수 P1 — 다른 지원자 계약은 내 달력에 넣지 않음).
+      final apps = container.read(applicationsProvider.notifier);
+      expect(apps.apply(job, phone: '010-1234-5678'), ApplyOutcome.applied);
+      final myApp = apps.myApplicationFor(job.id)!;
       expect(
-        container
-            .read(applicationsProvider.notifier)
-            .hire('app-3', allowGradeMismatch: true),
+        apps.hire(myApp.id, allowGradeMismatch: true),
         HireOutcome.hired,
       );
 

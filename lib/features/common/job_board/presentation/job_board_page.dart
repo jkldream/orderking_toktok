@@ -10,6 +10,7 @@ import 'package:order_king/features/common/applications/application/applications
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_providers.dart';
 import 'package:order_king/features/common/job_board/presentation/widgets/site_comment_section.dart';
+import 'package:order_king/features/employer/job_manage/presentation/job_edit_actions.dart';
 import 'package:order_king/features/worker/jobs/presentation/widgets/worker_apply_info_sheet.dart';
 import 'package:order_king/features/worker/profile/application/worker_profile_provider.dart';
 import 'package:order_king/shared/models/ui_models.dart';
@@ -327,6 +328,19 @@ class JobBoardPage extends ConsumerWidget {
           : (reason) => _confirmReport(context, ref, job, reason),
       // 업체 — 자기 공고를 마감할 수 있습니다 (스펙 1.1 공고 마감).
       onCloseJob: isEmployer ? () => _closeJob(context, ref, job) : null,
+      // 업체 — 내 업체가 올린 모집 중 공고만 `공고 수정` (지원자 0명: 수정,
+      // 1명 이상: 마감 후 같은 조건으로 새 공고 — 2026-12-19 팀장 확정).
+      onEditJob:
+          isEmployer &&
+              job.isOpen &&
+              job.employer.profileId == Mocks.myEmployerBundle.profileId
+          ? () => openJobEditOrRepublish(
+              context,
+              ref,
+              job,
+              applicantCount: counts.total,
+            )
+          : null,
       // 관리자 읽기 전용에서는 '현장 한마디' 입력도 숨긴다.
       afterApply: expanded && !readOnly
           ? SiteCommentSection(jobId: job.id)

@@ -518,23 +518,29 @@ class _DispatchSummaryRow extends StatelessWidget {
       }
     }
     if (parts.isEmpty) return const SizedBox.shrink();
-    return Text.rich(
+    // 2026-12-19 재검수(조민2 참고) — 360px에서 `초` / `공 1명 20만`처럼 단어 중간에
+    // 줄이 바뀌지 않도록, 각 등급 항목을 **하나의 Text**로 묶어 Wrap 자식으로 둡니다.
+    // 줄바꿈은 항목과 항목 사이에서만 일어납니다.
+    return Wrap(
       key: const ValueKey('site-dispatch-summary'),
-      TextSpan(
-        style: textTheme.labelSmall,
-        children: [
-          TextSpan(
-            text: '인력배치 합계(전체 공종)',
-            style: textTheme.labelSmall?.copyWith(
-              color: AppColors.gold,
-              fontWeight: FontWeight.bold,
-            ),
+      spacing: AppSpacing.xxs,
+      runSpacing: 0,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          '인력배치 합계(전체 공종)',
+          style: textTheme.labelSmall?.copyWith(
+            color: AppColors.gold,
+            fontWeight: FontWeight.bold,
           ),
-          TextSpan(text: ': ${parts.join(' · ')}'),
-        ],
-      ),
-      // 2026-12-19 조민2 검수 11 — 360px에서 마지막 항목(`초공 1명 20만`)이
-      // 말줄임(`…`)에 가려지지 않도록 줄을 바꿔 전체를 보여 줍니다.
+        ),
+        for (var i = 0; i < parts.length; i++)
+          Text(
+            i == 0 ? ': ${parts[i]}' : '· ${parts[i]}',
+            style: textTheme.labelSmall,
+            softWrap: false,
+          ),
+      ],
     );
   }
 }

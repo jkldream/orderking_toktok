@@ -162,10 +162,43 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
     if (built == null) return;
     var job = built;
 
+    final form = ref.read(jobRegistrationProvider);
+
+    // 공고 수정 — 기존 공고를 같은 id·차수·현장으로 업데이트합니다
+    // (2026-12-19 재검수 지시: 지원자 0명인 내 모집 중 공고).
+    if (form.isEditing) {
+      final jobsNotifier = ref.read(jobBoardJobsProvider.notifier);
+      final existing = jobsNotifier.byId(form.editingJobId);
+      if (existing == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('수정할 공고를 찾을 수 없습니다.')),
+        );
+        return;
+      }
+      final updated = job.copyWith(
+        id: existing.id,
+        siteId: existing.siteId,
+        round: existing.round,
+        status: existing.status,
+        employer: existing.employer,
+        isHidden: existing.isHidden,
+        hiddenAt: existing.hiddenAt,
+        hiddenBy: existing.hiddenBy,
+        isPrivate: existing.isPrivate,
+        entryPath: existing.entryPath,
+      );
+      jobsNotifier.update(updated);
+      ref.read(expandedJobIdProvider.notifier).state = updated.id;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('구인공고를 수정했습니다: ${updated.siteName}')),
+      );
+      return;
+    }
+
     // 등록한 공고의 현장·공종·인원이 **스케줄표에도 함께** 올라갑니다 (검수 25).
     // 복수 등급 공개 모집은 등급별 정원이 없어서, 가장 높은 모집 등급에
     // 총 인원을 둡니다 (2026-12-19 팀장 지시 — `기공·준공 · 1명`).
-    final form = ref.read(jobRegistrationProvider);
     int headOf(SkillLevel level) {
       final selected = form.selectedSlots;
       if (selected.isEmpty) return 0;
@@ -241,7 +274,14 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('구인공고 등록', style: textTheme.headlineSmall),
+                        Text(
+                          ref.watch(
+                            jobRegistrationProvider.select((s) => s.isEditing),
+                          )
+                              ? '구인공고 수정'
+                              : '구인공고 등록',
+                          style: textTheme.headlineSmall,
+                        ),
                         const SizedBox(height: AppSpacing.xxs),
                         Text(
                           '정확한 현장 정보를 입력하여 최적의 워커를 매칭받으세요.',
@@ -822,6 +862,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         TextField(
+                          key: const Key('job-employer-name'),
                           controller: _employerNameController,
                           decoration: const InputDecoration(labelText: '이름'),
                           onChanged: (v) => ref
@@ -879,6 +920,7 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                       s.workDays,
                       s.canSubmit,
                       s.missingLabels,
+                      s.selectedSlots.length,
                     ),
                   ),
                 );
@@ -900,6 +942,22 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                         style: textTheme.bodySmall,
                         textAlign: TextAlign.center,
                       ),
+                      // 복수 등급을 열어 두었을 때만 — 예상총액이 어느 일당 기준인지
+                      // 짧게 알려 줍니다 (2026-12-19 재검수 P3).
+                      if (summary.$6 > 1)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: AppSpacing.hairline,
+                          ),
+                          child: Text(
+                            '선택한 등급 중 최고 일당 기준',
+                            key: const Key('register-total-wage-note'),
+                            style: textTheme.labelSmall!.copyWith(
+                              color: AppColors.textTertiary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
                       const SizedBox(height: AppSpacing.sm),
                       if (summary.$5.isNotEmpty)
                         Container(
@@ -940,7 +998,11 @@ class _JobRegistrationPageState extends ConsumerState<JobRegistrationPage> {
                         ),
                       ElevatedButton(
                         onPressed: summary.$4 ? _submit : null,
-                        child: const Text('구인 공고 등록하기'),
+                        child: ref.watch(
+                              jobRegistrationProvider.select((s) => s.isEditing),
+                            )
+                            ? const Text('수정 저장')
+                            : const Text('구인 공고 등록하기'),
                       ),
                     ],
                   ),

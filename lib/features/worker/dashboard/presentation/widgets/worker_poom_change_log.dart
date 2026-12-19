@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/constants/app_colors.dart';
 import 'package:order_king/core/constants/app_spacing.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/money_format.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/poom_ledger_notifier.dart';
@@ -27,9 +28,13 @@ class WorkerPoomChangeLog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     final logs = ref.watch(poomLedgerProvider).logs;
+    // 내 계약만 — 다른 지원자 채용으로 생긴 계약의 품수 변경은 내 기록이 아닙니다.
+    final myName = Mocks.myProfile.nickname.trim();
     final contracts = ref
         .watch(contractsProvider)
-        .where((c) => !c.isMockPlacement)
+        .where(
+          (c) => !c.isMockPlacement && c.workerName.trim() == myName,
+        )
         .toList();
     final byContract = {for (final c in contracts) c.id: c};
 

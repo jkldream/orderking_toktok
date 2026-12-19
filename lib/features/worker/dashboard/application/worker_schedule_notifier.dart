@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/features/common/applications/application/applications_notifier.dart';
 import 'package:order_king/features/common/job_board/application/job_board_jobs_notifier.dart';
 import 'package:order_king/features/employer/calendar/application/employer_sites_notifier.dart';
@@ -164,10 +165,17 @@ class WorkerScheduleNotifier extends StateNotifier<WorkerScheduleState> {
   /// 품수는 업체·팀장의 조정 장부([poomLedgerProvider])가 있으면 그 값을 씁니다
   /// — 업체가 0.5품·우천 0품으로 고친 날이 내 달력에 ** 바로** 반영됩니다.
   void rebuild() {
-    // 업체 현장 배치 목업(다른 기술자들)은 내 출역이 아닙니다.
+    // **내 계약만** — 업체 현장 배치 목업(다른 기술자들)과, 업체 모드에서
+    // 다른 지원자를 채용해 생긴 계약은 내 출역이 아닙니다 (2026-12-19 정다현 님
+    // 피클 P1). `buildWorkerJobBoard`와 같은 기준([Mocks.myProfile.nickname])으로
+    // 지금 로그인한 워커의 계약만 남깁니다.
+    final myName = Mocks.myProfile.nickname.trim();
     final myContracts = _ref
         .read(contractsProvider)
-        .where((c) => !c.isMockPlacement)
+        .where(
+          (c) =>
+              !c.isMockPlacement && c.workerName.trim() == myName,
+        )
         .toList();
     final ledger = _ref.read(poomLedgerProvider);
 

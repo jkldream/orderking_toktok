@@ -17,7 +17,7 @@ void main() {
     final state = notifier.state;
     expect(state.gradeSlots.length, 3);
     expect(state.gradeSlots.map((s) => s.skillLevel.label).toList(),
-        ['초공', '준공', '기공']);
+        ['기공', '준공', '초공']);
     // 기본은 기공 1명 (2026-12-19 팀장 지시 — 모집 등급 복수 선택 + 총 인원)
     expect(state.gradeSlots.where((s) => s.selected).map((s) => s.skillLevel),
         [SkillLevel.senior]);

@@ -318,13 +318,23 @@ void main() {
         matching: find.byKey(const ValueKey('site-dispatch-summary')),
       );
       expect(summary, findsOneWidget);
-      final summaryText = tester.widget<Text>(summary);
-      expect(summaryText.maxLines, isNull, reason: '줄바꿈을 허용한다');
-      expect(summaryText.overflow, isNot(TextOverflow.ellipsis));
-      final plain = summaryText.textSpan!.toPlainText();
+      // 등급 항목마다 하나의 Text(Wrap 자식) — 단어 중간이 아니라 항목 사이에서 줄이 바뀝니다.
+      final summaryWrap = tester.widget<Wrap>(summary);
+      final itemTexts = summaryWrap.children.whereType<Text>().toList();
+      expect(itemTexts.length, greaterThanOrEqualTo(4), reason: '제목 + 등급 항목 3개');
+      for (final item in itemTexts) {
+        expect(item.maxLines, isNull);
+        expect(item.overflow, isNot(TextOverflow.ellipsis));
+      }
+      final plain = itemTexts.map((t) => t.data ?? '').join(' ');
       expect(plain, contains('기공 2명 26만'));
       expect(plain, contains('준공 1명 24만'));
       expect(plain, contains('초공 1명 20만'));
+      // '초공 1명 20만' 한 항목이 통째로 들어 있는 Text가 따로 있다 — `초` / `공 1명 20만`처럼 쪼개지지 않음
+      expect(
+        itemTexts.where((t) => (t.data ?? '').contains('초공 1명 20만')),
+        isNotEmpty,
+      );
       expect(tester.takeException(), isNull);
     });
   });
@@ -441,7 +451,7 @@ void main() {
       await tester.tap(find.widgetWithText(ElevatedButton, '채용'));
       await tester.pumpAndSettle();
       expect(
-        find.text('희망 등급(기공)과 다른 등급(준공) 지원자입니다. 그래도 채용할까요?'),
+        find.text('모집 등급(기공)과 다른 등급(준공) 지원자입니다. 그래도 채용할까요?'),
         findsOneWidget,
       );
       // 취소하면 그대로 지원 상태입니다.

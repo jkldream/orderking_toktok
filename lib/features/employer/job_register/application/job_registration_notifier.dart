@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:order_king/core/mocks/demo_data.dart';
 import 'package:order_king/core/utils/phone_guard.dart';
 import 'package:order_king/core/utils/phone_number.dart';
+import 'package:order_king/features/employer/company/application/company_profile_provider.dart';
 import 'package:order_king/shared/models/ui_models.dart';
 
 /// 시뮬레이션(팔레트)에서 넘어온 값 — 인원·일당을 등록 폼에 미리 채웁니다.
@@ -21,7 +22,71 @@ class JobPrefillData {
     this.juniorWageWon = 150000,
     this.recruitAsTeam = false,
     this.entryPath = JobEntryPath.schedule,
+    this.editingJobId = '',
+    this.region = '',
+    this.addressDetail = '',
+    this.latitude,
+    this.longitude,
+    this.workStartTime,
+    this.workEndTime,
+    this.description = '',
+    this.equipment = const <String>[],
+    this.paymentMethods = const <String>[],
+    this.employerName = '',
+    this.employerPhone = '',
+    this.parkingAvailable,
+    this.mealProvided,
+    this.headcount,
+    this.openGrades,
   });
+
+  /// 기존 공고의 조건을 그대로 복사해 폼에 채웁니다 (공고 수정·마감 후 재게시).
+  ///
+  /// - [editingJobId]를 넘기면 같은 공고를 수정(업데이트)합니다.
+  /// - 비워 두면 기존 조건을 복사한 **새 공고**로 올리게 됩니다 (마감 후 재게시).
+  factory JobPrefillData.fromJob(
+    JobPostingMock job, {
+    String editingJobId = '',
+    JobEntryPath? entryPath,
+  }) {
+    final levels = job.isOpenGradePool
+        ? job.recruitedGradeLevels
+        : job.effectiveGradeRequirements
+              .where((r) => r.headcount > 0)
+              .map((r) => r.skillLevel)
+              .toList();
+    final open = levels.isEmpty
+        ? <SkillLevel>{job.skillLevel}
+        : levels.toSet();
+    return JobPrefillData(
+      siteName: job.siteName,
+      trade: job.tradeName,
+      startDate: job.workStartDate,
+      endDate: job.workEndDate,
+      siteId: job.siteId,
+      seniorWageWon: job.dailyWageForGrade(SkillLevel.senior.label),
+      midWageWon: job.dailyWageForGrade(SkillLevel.mid.label),
+      juniorWageWon: job.dailyWageForGrade(SkillLevel.junior.label),
+      recruitAsTeam: job.recruitAsTeam,
+      entryPath: entryPath ?? job.entryPath,
+      editingJobId: editingJobId,
+      region: job.region,
+      addressDetail: job.addressDetail,
+      latitude: job.latitude,
+      longitude: job.longitude,
+      workStartTime: job.workStartTime,
+      workEndTime: job.workEndTime,
+      description: job.description,
+      equipment: job.equipmentNeeded,
+      paymentMethods: job.paymentMethods,
+      employerName: job.employerName,
+      employerPhone: job.employerPhone,
+      parkingAvailable: job.parkingAvailable,
+      mealProvided: job.mealProvided,
+      headcount: job.headcount,
+      openGrades: open,
+    );
+  }
 
   final String siteId;
   final String siteName;
@@ -38,6 +103,29 @@ class JobPrefillData {
 
   /// 공고 입구 — 인력배치에서 넘어오면 월 달력(`SCHEDULE`) 입구 (스펙 0.4·1.1)
   final JobEntryPath entryPath;
+
+  /// 비어 있지 않으면 그 공고를 수정합니다 (2026-12-19 재검수 지시 — 공고 수정).
+  final String editingJobId;
+
+  final String region;
+  final String addressDetail;
+  final double? latitude;
+  final double? longitude;
+  final String? workStartTime;
+  final String? workEndTime;
+  final String description;
+  final List<String> equipment;
+  final List<String> paymentMethods;
+  final String employerName;
+  final String employerPhone;
+  final bool? parkingAvailable;
+  final bool? mealProvided;
+
+  /// 총 모집 인원 — 없으면 senior+mid+junior.
+  final int? headcount;
+
+  /// 열어 둔 모집 등급 — 없으면 인원>0인 등급.
+  final Set<SkillLevel>? openGrades;
 }
 
 /// 등록 폼을 열기 전에 채워 둘 값 (팔레트·인력배치에서 넘김)
@@ -96,6 +184,7 @@ class JobRegistrationState {
     this.longitude,
     this.siteId = '',
     this.entryPath = JobEntryPath.board,
+    this.editingJobId = '',
   });
 
   final String siteName;
@@ -142,29 +231,48 @@ class JobRegistrationState {
   /// `SCHEDULE` (스펙 0.4·1.1, v1.9.0). 어느 쪽이든 공개 공고입니다.
   final JobEntryPath entryPath;
 
-  static JobRegistrationState initial() {
+  /// 수정 중인 기존 공고 id — 비어 있으면 새 공고 등록
+  /// (2026-12-19 재검수 지시 — 공고 수정·마감 후 재게시).
+  final String editingJobId;
+
+  bool get isEditing => editingJobId.isNotEmpty;
+
+  static JobRegistrationState initial({
+    String employerName = '',
+    String employerPhone = '',
+  }) {
     final now = DateTime.now();
+    // 구인자 이름·연락처 기본값 — 내 업체 프로필(대표자명·대표 전화)과 연동
+    // (2026-12-19 재검수 P3: 고정 목업 `홍길동 / 010-1234-5678` 대신).
+    final resolvedEmployerName = employerName.trim().isNotEmpty
+        ? employerName.trim()
+        : Mocks.registerEmployerPrefill.name;
+    final resolvedEmployerPhone = employerPhone.trim().isNotEmpty
+        ? employerPhone.trim()
+        : Mocks.registerEmployerPrefill.phone;
     return JobRegistrationState(
+      // 등급 칩·일당 줄 순서 — 공고 카드의 모집 등급 표기와 같은 `기공 · 준공 · 초공`
+      // (2026-12-19 재검수 P3: 폼과 카드의 순서를 일관되게).
       gradeSlots: [
         GradeSlotState(
-          skillLevel: SkillLevel.junior,
-          dailyWageManwon: Mocks.defaultDailyWageManwonByLevel['초공']!,
+          skillLevel: SkillLevel.senior,
+          selected: true,
+          dailyWageManwon: Mocks.defaultDailyWageManwonByLevel['기공']!,
         ),
         GradeSlotState(
           skillLevel: SkillLevel.mid,
           dailyWageManwon: Mocks.defaultDailyWageManwonByLevel['준공']!,
         ),
         GradeSlotState(
-          skillLevel: SkillLevel.senior,
-          selected: true,
-          dailyWageManwon: Mocks.defaultDailyWageManwonByLevel['기공']!,
+          skillLevel: SkillLevel.junior,
+          dailyWageManwon: Mocks.defaultDailyWageManwonByLevel['초공']!,
         ),
       ],
       totalHeadcount: 1,
       workStartDate: now.add(const Duration(days: 2)),
       workEndDate: now.add(const Duration(days: 4)),
-      employerName: Mocks.registerEmployerPrefill.name,
-      employerPhone: Mocks.registerEmployerPrefill.phone,
+      employerName: resolvedEmployerName,
+      employerPhone: resolvedEmployerPhone,
     );
   }
 
@@ -292,6 +400,7 @@ class JobRegistrationState {
     double? longitude,
     String? siteId,
     JobEntryPath? entryPath,
+    String? editingJobId,
     bool clearTrade = false,
   }) {
     return JobRegistrationState(
@@ -319,12 +428,21 @@ class JobRegistrationState {
       longitude: longitude ?? this.longitude,
       siteId: siteId ?? this.siteId,
       entryPath: entryPath ?? this.entryPath,
+      editingJobId: editingJobId ?? this.editingJobId,
     );
   }
 }
 
 class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
-  JobRegistrationNotifier() : super(JobRegistrationState.initial());
+  JobRegistrationNotifier({
+    String employerName = '',
+    String employerPhone = '',
+  }) : super(
+         JobRegistrationState.initial(
+           employerName: employerName,
+           employerPhone: employerPhone,
+         ),
+       );
 
   void setSiteName(String value) => state = state.copyWith(siteName: value);
 
@@ -345,32 +463,60 @@ class JobRegistrationNotifier extends StateNotifier<JobRegistrationState> {
   /// 팔레트 시뮬레이션에서 넘어온 인원·일당·기간을 채웁니다 (단가는 이후 수정 가능).
   /// 인원이 있는 등급을 모집 등급으로 열고, 그 합을 총 모집 인원으로 둡니다.
   void applyPrefill(JobPrefillData prefill) {
+    final selected =
+        prefill.openGrades ??
+        {
+          if (prefill.senior > 0) SkillLevel.senior,
+          if (prefill.mid > 0) SkillLevel.mid,
+          if (prefill.junior > 0) SkillLevel.junior,
+        };
     state = state.copyWith(
       siteName: prefill.siteName,
       siteId: prefill.siteId,
       entryPath: prefill.entryPath,
       tradeName: prefill.trade,
+      region: prefill.region.isEmpty ? state.region : prefill.region,
+      addressDetail: prefill.addressDetail,
+      latitude: prefill.latitude,
+      longitude: prefill.longitude,
       workStartDate: prefill.startDate,
       workEndDate: prefill.endDate,
+      workStartTime: prefill.workStartTime,
+      workEndTime: prefill.workEndTime,
       recruitAsTeam: prefill.recruitAsTeam,
-      totalHeadcount: prefill.senior + prefill.mid + prefill.junior,
+      totalHeadcount:
+          prefill.headcount ?? (prefill.senior + prefill.mid + prefill.junior),
+      // 등급 칩·일당 줄 순서 — 공고 카드와 같은 `기공 · 준공 · 초공`.
       gradeSlots: [
         GradeSlotState(
-          skillLevel: SkillLevel.junior,
-          selected: prefill.junior > 0,
-          dailyWageManwon: (prefill.juniorWageWon / 10000).round(),
+          skillLevel: SkillLevel.senior,
+          selected: selected.contains(SkillLevel.senior),
+          dailyWageManwon: (prefill.seniorWageWon / 10000).round(),
         ),
         GradeSlotState(
           skillLevel: SkillLevel.mid,
-          selected: prefill.mid > 0,
+          selected: selected.contains(SkillLevel.mid),
           dailyWageManwon: (prefill.midWageWon / 10000).round(),
         ),
         GradeSlotState(
-          skillLevel: SkillLevel.senior,
-          selected: prefill.senior > 0,
-          dailyWageManwon: (prefill.seniorWageWon / 10000).round(),
+          skillLevel: SkillLevel.junior,
+          selected: selected.contains(SkillLevel.junior),
+          dailyWageManwon: (prefill.juniorWageWon / 10000).round(),
         ),
       ],
+      equipmentSelected: prefill.equipment.toSet(),
+      description: prefill.description,
+      descriptionHasPhone: PhoneGuard.containsPhoneNumber(prefill.description),
+      paymentMethods: prefill.paymentMethods.toSet(),
+      parkingAvailable: prefill.parkingAvailable,
+      mealProvided: prefill.mealProvided ?? state.mealProvided,
+      employerName: prefill.employerName.trim().isNotEmpty
+          ? prefill.employerName.trim()
+          : state.employerName,
+      employerPhone: prefill.employerPhone.trim().isNotEmpty
+          ? prefill.employerPhone.trim()
+          : state.employerPhone,
+      editingJobId: prefill.editingJobId,
     );
   }
 
@@ -568,4 +714,11 @@ final jobRegistrationProvider =
     StateNotifierProvider.autoDispose<
       JobRegistrationNotifier,
       JobRegistrationState
-    >((ref) => JobRegistrationNotifier());
+    >((ref) {
+      // 구인자 정보 기본값 — 내 업체 프로필(대표자명·대표 전화)과 연동.
+      final company = ref.read(companyProfileProvider);
+      return JobRegistrationNotifier(
+        employerName: company.managerName,
+        employerPhone: company.phone,
+      );
+    });

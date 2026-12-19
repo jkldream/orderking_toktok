@@ -424,11 +424,16 @@ void main() {
         ),
       );
       expect(find.byType(EmployerSiteCard), findsOneWidget);
-      final summary = tester.widget<Text>(
+      // 인력배치 합계는 등급 항목마다 하나의 Text(Wrap 자식) — 항목 단위 줄바꿈
+      final summary = tester.widget<Wrap>(
         find.byKey(const ValueKey('site-dispatch-summary')),
       );
-      expect(summary.textSpan!.toPlainText(), contains('기공 2명 25만'));
-      expect(summary.textSpan!.toPlainText(), contains('준공 1명 20만'));
+      final plain = summary.children
+          .whereType<Text>()
+          .map((t) => t.data ?? '')
+          .join(' ');
+      expect(plain, contains('기공 2명 25만'));
+      expect(plain, contains('준공 1명 20만'));
     });
   });
 

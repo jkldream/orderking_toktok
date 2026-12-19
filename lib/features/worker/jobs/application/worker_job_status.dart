@@ -236,6 +236,32 @@ class WorkerJobBoard {
   }
 }
 
+/// 지원 등급의 일당 — 공고 대표 일당(가장 높은 등급)이 아니라
+/// **내가 골라서 지원한 등급의 일당** (2026-12-19 정다현 님 피클 P2).
+///
+/// 예: `기공·준공` 공고에 `기공 250,000원 · 준공 200,000원`일 때 기공이 준공으로
+/// 하향 지원하면 지원 카드·조건 보기 시트에는 `준공 · 200,000원`이 보여야 합니다.
+/// 스냅샷(지원 당시 등급별 일당) → 현재 공고 → 공고 대표 일당 순으로 찾습니다.
+int workerApplicationDailyWage({
+  required String techTier,
+  JobConditionSnapshot? snapshot,
+  JobPostingMock? job,
+}) {
+  final tier = techTier.trim();
+  if (tier.isNotEmpty) {
+    for (final g in snapshot?.grades ?? const <GradeRequirement>[]) {
+      if (g.skillLevel.label == tier && g.dailyWageWon > 0) {
+        return g.dailyWageWon;
+      }
+    }
+    if (job != null) {
+      final wage = job.dailyWageForGrade(tier);
+      if (wage > 0) return wage;
+    }
+  }
+  return snapshot?.dailyWage ?? job?.dailyWage ?? 0;
+}
+
 /// 지원·계약·공고를 **내 일감 현황 4단계**로 묶습니다 (스펙 3.1).
 ///
 /// - 지원·제안: 아직 체결 전인 지원(`applied`·`offered`)과 정리된 지원
@@ -398,7 +424,11 @@ WorkerJobBoard buildWorkerJobBoard({
             region: snapshot?.region ?? job?.region ?? '',
             startDate: snapshot?.workStartDate ?? job?.workStartDate ?? today,
             endDate: snapshot?.workEndDate ?? job?.workEndDate ?? today,
-            dailyWage: job?.dailyWage ?? snapshot?.dailyWage ?? 0,
+            dailyWage: workerApplicationDailyWage(
+              techTier: application.techTier,
+              snapshot: snapshot,
+              job: job,
+            ),
             techTier: application.techTier,
             jobClosed: job == null || !job.isOpen || job.isHidden,
             jobStatusLabel: job == null ? '공고 종료' : job.status.label,
@@ -430,7 +460,11 @@ WorkerJobBoard buildWorkerJobBoard({
         region: snapshot?.region ?? job?.region ?? '',
         startDate: snapshot?.workStartDate ?? job?.workStartDate ?? today,
         endDate: snapshot?.workEndDate ?? job?.workEndDate ?? today,
-        dailyWage: snapshot?.dailyWage ?? job?.dailyWage ?? 0,
+        dailyWage: workerApplicationDailyWage(
+          techTier: application.techTier,
+          snapshot: snapshot,
+          job: job,
+        ),
         techTier: application.techTier,
         jobClosed: job == null || !job.isOpen || job.isHidden,
         jobStatusLabel: job == null
