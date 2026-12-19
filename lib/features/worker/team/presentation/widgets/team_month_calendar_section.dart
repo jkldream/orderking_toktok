@@ -421,64 +421,76 @@ class _TeamMonthCalendarSectionState
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
-        Row(
-          children: [
-            IconButton(
-              key: const Key('team-calendar-prev'),
-              tooltip: '이전 달',
-              onPressed: () => _shiftMonth(-1),
-              icon: const Icon(Icons.chevron_left),
-            ),
-            Expanded(
-              child: Text(
-                '${month.year}년 ${month.month}월',
-                textAlign: TextAlign.center,
-                style: textTheme.titleSmall,
-              ),
-            ),
-            IconButton(
-              key: const Key('team-calendar-next'),
-              tooltip: '다음 달',
-              onPressed: () => _shiftMonth(1),
-              icon: const Icon(Icons.chevron_right),
-            ),
-          ],
-        ),
-        Row(
-          children: [
-            for (final w in const ['일', '월', '화', '수', '목', '금', '토'])
-              Expanded(
-                child: Center(
-                  child: Text(
-                    w,
-                    style: textTheme.labelSmall!.copyWith(
-                      color: w == '일'
-                          ? AppColors.error
-                          : AppColors.textTertiary,
-                      fontWeight: FontWeight.w700,
+        // 월 달력은 개인·업체 월 달력(WorkerMonthCalendar/EmployerMonthCalendar)과
+        // 같은 Card(배경·테두리) 안에 둡니다 (2026-12-19 통일).
+        Card(
+          key: const Key('team-calendar-card'),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      key: const Key('team-calendar-prev'),
+                      tooltip: '이전 달',
+                      onPressed: () => _shiftMonth(-1),
+                      icon: const Icon(Icons.chevron_left),
                     ),
-                  ),
+                    Expanded(
+                      child: Text(
+                        '${month.year}년 ${month.month}월',
+                        textAlign: TextAlign.center,
+                        style: textTheme.titleSmall,
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('team-calendar-next'),
+                      tooltip: '다음 달',
+                      onPressed: () => _shiftMonth(1),
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
                 ),
-              ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.xxs),
-        Column(
-          children: [
-            for (var i = 0; i < weeks.length; i++) ...[
-              if (i > 0) const SizedBox(height: AppSpacing.xs),
-              _TeamWeekRow(
-                weekStart: weeks[i],
-                focusedMonth: month,
-                monthStart: monthStart,
-                monthEnd: monthEnd,
-                today: today,
-                selectedDay: _selectedDay,
-                runs: runs,
-                onSelectDay: _selectDay,
-              ),
-            ],
-          ],
+                Row(
+                  children: [
+                    for (final w in const ['일', '월', '화', '수', '목', '금', '토'])
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            w,
+                            style: textTheme.labelSmall!.copyWith(
+                              color: w == '일'
+                                  ? AppColors.error
+                                  : AppColors.textTertiary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Column(
+                  children: [
+                    for (var i = 0; i < weeks.length; i++) ...[
+                      if (i > 0) const SizedBox(height: AppSpacing.xs),
+                      _TeamWeekRow(
+                        weekStart: weeks[i],
+                        focusedMonth: month,
+                        monthStart: monthStart,
+                        monthEnd: monthEnd,
+                        today: today,
+                        selectedDay: _selectedDay,
+                        runs: runs,
+                        onSelectDay: _selectDay,
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: AppSpacing.xs),
 
@@ -866,9 +878,7 @@ class _TeamMonthCalendarSectionState
     if (rows.isEmpty) {
       return [
         Text(
-          includePlanned
-              ? '이 날은 근무·배치 예정인 팀원이 없습니다.'
-              : '이 날은 근무한 팀원이 없습니다.',
+          includePlanned ? '이 날은 근무·배치 예정인 팀원이 없습니다.' : '이 날은 근무한 팀원이 없습니다.',
           style: textTheme.bodySmall,
         ),
       ];
