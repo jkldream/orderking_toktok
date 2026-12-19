@@ -80,7 +80,7 @@ void main() {
     await tester.pumpAndSettle();
     final button = find.byKey(const Key('personal-jobseeking-button'));
     expect(button, findsOneWidget);
-    expect(find.text('구인구직'), findsWidgets);
+    expect(find.text('구인·구직 현황'), findsWidgets);
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.byType(JobSeekingHistoryPage), findsOneWidget);

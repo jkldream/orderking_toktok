@@ -158,8 +158,9 @@ class WorkerDashboardPage extends ConsumerWidget {
                 ),
               ),
               const Spacer(),
-              // `구인구직` — 개인으로 지원·체결·입금대기·완료한 건만 보는 별도 화면
-              // (2026-12-19 확정, 똑 탭 제목 줄 오른쪽 끝 — 팀 탭의 같은 버튼과 통일).
+              // `구인·구직 현황` — 개인으로 지원·체결·입금대기·완료한 건만 보는 별도 화면
+              // (2026-12-19 확정, 제목 줄 오른쪽 끝 — 팀 탭의 같은 버튼과 통일).
+              // 월 표기는 아래 달력 헤더에 있으므로 제목 줄에서는 뺐습니다.
               TextButton.icon(
                 key: const Key('personal-jobseeking-button'),
                 onPressed: () =>
@@ -177,21 +178,11 @@ class WorkerDashboardPage extends ConsumerWidget {
                   size: AppSpacing.iconSm,
                 ),
                 label: const Text(
-                  '구인구직',
+                  '구인·구직 현황',
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Flexible(
-                child: Text(
-                  '${month.year}년 ${month.month}월',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: textTheme.bodySmall,
                 ),
               ),
             ],

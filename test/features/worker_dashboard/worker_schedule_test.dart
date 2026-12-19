@@ -279,8 +279,8 @@ void main() {
     final next = DateTime(now.year, now.month + 1);
     // 달력은 그대로 있고(사용자가 돌아올 수 있게), 그 달에는 기록이 없다
     expect(find.byType(WorkerMonthCalendar), findsOneWidget);
-    // 화면 제목과 달력 제목 두 곳에 같은 달이 적힌다
-    expect(find.text('${next.year}년 ${next.month}월'), findsNWidgets(2));
+    // 달력 제목 한 곳에만 그 달이 적힌다 (제목 줄의 월 표기는 2026-12-19 제거)
+    expect(find.text('${next.year}년 ${next.month}월'), findsOneWidget);
     expect(find.text('${next.month}월에는 출역 기록이 없습니다.'), findsOneWidget);
     expect(find.text('이번 달 수입'), findsNothing);
   });

@@ -264,7 +264,7 @@ void main() {
       final button = find.byKey(const Key('personal-jobseeking-button'));
       expect(button, findsOneWidget);
       expect(
-        find.descendant(of: button, matching: find.text('구인구직')),
+        find.descendant(of: button, matching: find.text('구인·구직 현황')),
         findsOneWidget,
       );
       // 제목 줄 오른쪽 — `개인` 제목보다 오른쪽에 있다.
@@ -315,7 +315,7 @@ void main() {
       final button = find.byKey(const Key('team-status-button'));
       expect(button, findsOneWidget);
       expect(
-        find.descendant(of: button, matching: find.text('구인구직')),
+        find.descendant(of: button, matching: find.text('구인·구직 현황')),
         findsOneWidget,
       );
       expect(find.text('팀 현황'), findsNothing);

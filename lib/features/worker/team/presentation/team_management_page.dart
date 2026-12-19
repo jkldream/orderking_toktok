@@ -127,22 +127,20 @@ class TeamManagementPage extends ConsumerWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const Spacer(),
-                      // 구인구직 별도 페이지 진입 — 일감·구인 게시판과 같은 패턴 (2026-12-19 확정)
-                      _jobSeekingButton(context),
-                      const SizedBox(width: AppSpacing.xs),
-                      Flexible(
+                      const SizedBox(width: AppSpacing.xxs),
+                      // 팀원 수만 제목 옆에 작게 — 월·초대 수는 다른 자리에서 보입니다 (2026-12-19 확정).
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
                         child: Text(
-                          memberView
-                              ? '${info.name} · 팀원'
-                              : '${now.month}월 · 팀원 ${members.length}명'
-                                    '${invitedCount > 0 ? ' · 초대 $invitedCount' : ''}',
+                          '(팀원 ${members.length}명)',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
                           style: textTheme.bodySmall,
                         ),
                       ),
+                      const Spacer(),
+                      // 구인·구직 현황 별도 페이지 진입 — 개인 탭의 같은 버튼과 통일 (2026-12-19 확정)
+                      _jobSeekingButton(context),
                     ],
                   ),
                 ),
@@ -392,8 +390,8 @@ class TeamManagementPage extends ConsumerWidget {
     );
   }
 
-  /// 구인구직 별도 페이지 진입 버튼 — 팀 범위(`scope=team`)로 엽니다.
-  /// `개인` 탭의 `구인구직` 버튼과 같은 아이콘·버튼 패턴 (2026-12-19 확정).
+  /// 구인·구직 현황 별도 페이지 진입 버튼 — 팀 범위(`scope=team`)로 엽니다.
+  /// `개인` 탭의 `구인·구직 현황` 버튼과 같은 아이콘·버튼 패턴 (2026-12-19 확정).
   Widget _jobSeekingButton(BuildContext context) {
     return TextButton.icon(
       key: const Key('team-status-button'),
@@ -406,7 +404,7 @@ class TeamManagementPage extends ConsumerWidget {
       ),
       icon: const Icon(Icons.assignment_outlined, size: AppSpacing.iconSm),
       label: const Text(
-        '구인구직',
+        '구인·구직 현황',
         maxLines: 1,
         softWrap: false,
         overflow: TextOverflow.ellipsis,

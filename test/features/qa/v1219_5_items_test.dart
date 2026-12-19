@@ -169,7 +169,7 @@ void main() {
       final button = find.byKey(const Key('personal-jobseeking-button'));
       expect(button, findsOneWidget);
       expect(
-        find.descendant(of: button, matching: find.text('구인구직')),
+        find.descendant(of: button, matching: find.text('구인·구직 현황')),
         findsOneWidget,
       );
       await tester.tap(button);

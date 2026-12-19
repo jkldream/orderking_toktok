@@ -185,7 +185,7 @@ void main() {
       final teamButton = find.byKey(const Key('team-status-button'));
       expect(teamButton, findsOneWidget);
       expect(
-        find.descendant(of: teamButton, matching: find.text('구인구직')),
+        find.descendant(of: teamButton, matching: find.text('구인·구직 현황')),
         findsOneWidget,
       );
       // 팀 탭에는 팀장/팀원 수동 전환 토글이 없다 — 내 팀 상태로 자동 분기.
